@@ -48,6 +48,18 @@ test("Mass-edit scenes", async ({ page, stash }) => {
   expect(stash.studioOf("Dog Beach")).toBe("Test Studio C");
 });
 
+test("Mass-edit scenes: another group for a scene", async ({ page, stash }) => {
+  await open(page, stash, "Travel/Beach");
+  const d = await menu(page, "Actions", "Mass-edit scenes");
+  const row = d.locator("tbody tr", { hasText: "Dog Beach" });
+  await expect(row.locator(".gm-gs-toggle")).toHaveCount(2);
+  const at = (await row.locator(".gm-gs-toggle").allTextContents()).findIndex((t) => t.includes("Travel/Beach"));
+  await pick(row, at, "Travel/Islands");
+  await finish(page, d, "Save");
+  await stash.load();
+  expect(stash.groupsOf("Dog Beach")).toEqual(["Pets/Dogs", "Travel/Islands"]);
+});
+
 test("Move scenes: all of them, and the emptied sub-group is deleted", async ({ page, stash }) => {
   await open(page, stash, "Travel/Snow");
   const d = await menu(page, "Actions", "Move scenes");

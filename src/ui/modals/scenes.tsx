@@ -1,7 +1,7 @@
 // Modals for scenes: Mass-edit scenes, Move scenes, Manage group(s) and the review queue.
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, Form, Spinner } from "react-bootstrap";
-import type { Library } from "../../model/types";
+import type { Library, Scene } from "../../model/types";
 import { sortScenes, type Pick } from "../../model/marks";
 import { findSibling, nearby, sceneLabel } from "../../model/names";
 import { deleteScene, editScenes, moveScenes, scenesIn, setSceneGroups, ungroupedScenes, type SceneEdit } from "../../actions/scenes";
@@ -39,16 +39,53 @@ interface Ticked {
 }
 
 // ---------- Mass-edit scenes ----------
+interface SceneRow {
+  title: string;
+  studioId: string | null;
+  /** in the order of the scene's own groups: one dropdown each */
+  groupIds: string[];
+}
+
+const rowOf = (s: Scene): SceneRow => ({ title: s.title, studioId: s.studioId, groupIds: s.groupIds });
+
+/** Memo: a main group can have hundreds of rows, and typing changes one. */
+const SceneEditRow = React.memo<{ lib: Library; scene: Scene; row: SceneRow; set: (id: string, row: SceneRow) => void; onKey: (e: React.KeyboardEvent) => void }>(({ lib, scene: s, row, set, onKey }) => (
+  <tr>
+    <td className="gm-file">{s.file}</td>
+    <td>
+      <Form.Control size="sm" className="text-input" value={row.title} onKeyDown={onKey} onChange={(e: React.ChangeEvent<HTMLInputElement>) => set(s.id, { ...row, title: e.target.value })} />
+    </td>
+    <td>
+      <StudioSelect size="sm" lib={lib} value={row.studioId} onChange={(studioId) => set(s.id, { ...row, studioId })} />
+    </td>
+    <td className="gm-row-groups">
+      {s.groupIds.map((was, i) => (
+        <GroupSelect
+          key={was}
+          lib={lib}
+          value={row.groupIds[i]}
+          base={was}
+          onChange={(id) => set(s.id, { ...row, groupIds: row.groupIds.map((g, n) => (n === i ? (id ?? was) : g)) })}
+          exclude={[...s.groupIds, ...row.groupIds].filter((g) => g !== was && g !== row.groupIds[i])}
+          first={nearby(lib, was)}
+        />
+      ))}
+    </td>
+  </tr>
+));
+
 export const MassEditScenesModal: React.FC<Done & Ticked & Among & { groupId: string }> = ({ onHide, onSaved, groupId: first, among, ticked, loose, onUsed }) => {
   const { lib, error } = useLibrary();
   const saver = useSaver();
   const [groupId, setGroupId] = useState(first);
-  const [rows, setRows] = useState<Record<string, { title: string; studioId: string | null }>>({});
+  const [rows, setRows] = useState<Record<string, SceneRow>>({});
   const scenes = useMemo(() => (lib ? sortScenes(lib, scenesIn(lib, groupId, loose)).filter((id) => !ticked?.length || ticked.includes(id)).map((id) => lib.scenes[id]) : []), [lib, groupId]);
-  useEffect(() => setRows(Object.fromEntries(scenes.map((s) => [s.id, { title: s.title, studioId: s.studioId }]))), [scenes]);
+  useEffect(() => setRows(Object.fromEntries(scenes.map((s) => [s.id, rowOf(s)]))), [scenes]);
+  const regrouped = (s: Scene) => rows[s.id].groupIds.join() !== s.groupIds.join();
   const edits: SceneEdit[] = scenes
-    .filter((s) => rows[s.id] && (rows[s.id].title !== s.title || rows[s.id].studioId !== s.studioId))
-    .map((s) => ({ id: s.id, title: rows[s.id].title, studioId: rows[s.id].studioId }));
+    .filter((s) => rows[s.id] && (rows[s.id].title !== s.title || rows[s.id].studioId !== s.studioId || regrouped(s)))
+    .map((s) => ({ id: s.id, title: rows[s.id].title, studioId: rows[s.id].studioId, groupIds: regrouped(s) ? rows[s.id].groupIds : undefined }));
+  const set = useCallback((id: string, row: SceneRow) => setRows((all) => ({ ...all, [id]: row })), []);
   const save = () =>
     saver.run(
       async (ctx) => {
@@ -62,6 +99,9 @@ export const MassEditScenesModal: React.FC<Done & Ticked & Among & { groupId: st
       },
       (r) => scenesSaved(r.log.scenes.length),
     );
+  const enter = useRef<(e: React.KeyboardEvent) => void>(() => undefined);
+  enter.current = onEnter(save, edits.length > 0);
+  const onKey = useCallback((e: React.KeyboardEvent) => enter.current(e), []);
   return (
     <GmModal
       title={lib ? `Mass-edit scenes in ${lib.groups[groupId]?.name}` : "Mass-edit scenes"}
@@ -82,26 +122,17 @@ export const MassEditScenesModal: React.FC<Done & Ticked & Among & { groupId: st
     >
       {lib && !ticked?.length && <SubPick lib={lib} among={among} value={groupId} onChange={setGroupId} disabled={edits.length > 0} />}
       {lib && (
-        <GmTable>
+        <GmTable className="gm-mass-scenes">
           <thead>
             <tr>
               <th>File</th>
               <th>Title</th>
               <th>Studio</th>
+              <th>Group</th>
             </tr>
           </thead>
           <tbody>
-            {scenes.map((s) => (
-              <tr key={s.id}>
-                <td className="gm-file">{s.file}</td>
-                <td>
-                  <Form.Control size="sm" className="text-input" value={rows[s.id]?.title ?? ""} onKeyDown={onEnter(save, edits.length > 0)} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setRows({ ...rows, [s.id]: { ...rows[s.id], title: e.target.value } })} />
-                </td>
-                <td>
-                  <StudioSelect size="sm" lib={lib} value={rows[s.id]?.studioId ?? null} onChange={(v) => setRows({ ...rows, [s.id]: { ...rows[s.id], studioId: v } })} />
-                </td>
-              </tr>
-            ))}
+            {scenes.map((s) => rows[s.id] && <SceneEditRow key={s.id} lib={lib} scene={s} row={rows[s.id]} set={set} onKey={onKey} />)}
           </tbody>
         </GmTable>
       )}

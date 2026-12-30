@@ -16,6 +16,8 @@ export interface SceneEdit {
   id: string;
   title?: string;
   studioId?: string | null;
+  /** all its groups after the save */
+  groupIds?: string[];
 }
 
 export async function editScenes(ctx: Ctx, edits: SceneEdit[]): Promise<SaveResult> {
@@ -24,9 +26,11 @@ export async function editScenes(ctx: Ctx, edits: SceneEdit[]): Promise<SaveResu
     for (const e of edits) {
       const s = scene(lib, e.id);
       if (e.studioId && !lib.studios[e.studioId]) throw new RuleError("Studio not found");
+      for (const id of e.groupIds ?? []) need(lib, id);
       const w: SceneWrite = { id: s.id };
       if (e.title !== undefined && e.title !== s.title) w.title = e.title;
       if (e.studioId !== undefined && e.studioId !== s.studioId) w.studioId = e.studioId;
+      if (e.groupIds && e.groupIds.join() !== s.groupIds.join()) w.groupIds = [...new Set(e.groupIds)];
       if (Object.keys(w).length > 1) writes.push(w);
     }
     if (writes.length) await c.client.updateScenes(writes);

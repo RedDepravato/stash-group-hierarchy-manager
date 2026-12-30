@@ -610,9 +610,11 @@
       for (const e of edits) {
         const s = scene(lib, e.id);
         if (e.studioId && !lib.studios[e.studioId]) throw new RuleError("Studio not found");
+        for (const id of e.groupIds ?? []) need(lib, id);
         const w = { id: s.id };
         if (e.title !== void 0 && e.title !== s.title) w.title = e.title;
         if (e.studioId !== void 0 && e.studioId !== s.studioId) w.studioId = e.studioId;
+        if (e.groupIds && e.groupIds.join() !== s.groupIds.join()) w.groupIds = [...new Set(e.groupIds)];
         if (Object.keys(w).length > 1) writes.push(w);
       }
       if (writes.length) await c.client.updateScenes(writes);
@@ -1298,7 +1300,7 @@
     return /* @__PURE__ */ react_default.createElement(Dropdown, { className: clearable ? "gm-gs gm-gs-has-x" : "gm-gs", show: open, onToggle: show }, /* @__PURE__ */ react_default.createElement(Dropdown.Toggle, { ref: toggle, variant: "secondary", className: "gm-gs-toggle input-control", disabled }, value && lib.groups[value] && /* @__PURE__ */ react_default.createElement("span", { className: "gm-gs-dot", style: { background: colour(lib.groups[value]) } }), /* @__PURE__ */ react_default.createElement("span", { className: "gm-gs-label" }, /* @__PURE__ */ react_default.createElement("span", null, label || "\xA0"), value && lib.groups[value] && count2(value))), clearable && /* @__PURE__ */ react_default.createElement("button", { type: "button", className: "gm-gs-clear", title: "Clear", onClick: () => {
       onChange(null);
       show(false);
-    } }, "\xD7"), /* @__PURE__ */ react_default.createElement(Dropdown.Menu, { className: "gm-gs-menu", popperConfig: { strategy: "fixed", modifiers: [{ name: "offset", options: { offset: [0, 6] } }] } }, /* @__PURE__ */ react_default.createElement(
+    } }, "\xD7"), /* @__PURE__ */ react_default.createElement(Dropdown.Menu, { className: "gm-gs-menu", popperConfig: { strategy: "fixed", modifiers: [{ name: "offset", options: { offset: [0, 6] } }] } }, open && /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(
       Form.Control,
       {
         size: "sm",
@@ -1309,7 +1311,7 @@
         onChange: (e) => search(e.target.value),
         onKeyDown: onKey
       }
-    ), /* @__PURE__ */ react_default.createElement("div", { className: "gm-gs-list", ref: list, style: { maxHeight: room } }, none2 !== void 0 && !q && entry(NONE, "gm-gs-main", none2 || "\xA0", false), extra && !q && entry(EXTRA, "gm-gs-main", extra.label, value === extra.value), top.length > 0 && /* @__PURE__ */ react_default.createElement("div", { className: "gm-gs-family" }, top.map((g) => item(g, "gm-gs-main", topKey(g.id)))), families.map(({ main, subs }) => /* @__PURE__ */ react_default.createElement("div", { key: main.id, className: "gm-gs-family", style: { borderLeftColor: colour(main) } }, item(main, "gm-gs-main gm-gs-head"), subs.map((x) => item(x, "gm-gs-sub")))))));
+    ), /* @__PURE__ */ react_default.createElement("div", { className: "gm-gs-list", ref: list, style: { maxHeight: room } }, none2 !== void 0 && !q && entry(NONE, "gm-gs-main", none2 || "\xA0", false), extra && !q && entry(EXTRA, "gm-gs-main", extra.label, value === extra.value), top.length > 0 && /* @__PURE__ */ react_default.createElement("div", { className: "gm-gs-family" }, top.map((g) => item(g, "gm-gs-main", topKey(g.id)))), families.map(({ main, subs }) => /* @__PURE__ */ react_default.createElement("div", { key: main.id, className: "gm-gs-family", style: { borderLeftColor: colour(main) } }, item(main, "gm-gs-main gm-gs-head"), subs.map((x) => item(x, "gm-gs-sub"))))))));
   };
   var GroupTree = ({ lib, ids: ids2, onRemove, onRemoveAll, mark = {} }) => {
     const rows = [];
@@ -4875,14 +4877,29 @@
 
   // src/ui/modals/scenes.tsx
   var StudioSelect = ({ lib, value, onChange, size }) => /* @__PURE__ */ react_default.createElement(Form.Control, { as: "select", size, className: "input-control", value: value ?? "", onChange: (e) => onChange(e.target.value || null) }, /* @__PURE__ */ react_default.createElement("option", { value: "" }, "<empty studio>"), Object.values(lib.studios).sort((a, b) => a.name.localeCompare(b.name)).map((s) => /* @__PURE__ */ react_default.createElement("option", { key: s.id, value: s.id }, s.name)));
+  var rowOf = (s) => ({ title: s.title, studioId: s.studioId, groupIds: s.groupIds });
+  var SceneEditRow = react_default.memo(({ lib, scene: s, row, set: set2, onKey }) => /* @__PURE__ */ react_default.createElement("tr", null, /* @__PURE__ */ react_default.createElement("td", { className: "gm-file" }, s.file), /* @__PURE__ */ react_default.createElement("td", null, /* @__PURE__ */ react_default.createElement(Form.Control, { size: "sm", className: "text-input", value: row.title, onKeyDown: onKey, onChange: (e) => set2(s.id, { ...row, title: e.target.value }) })), /* @__PURE__ */ react_default.createElement("td", null, /* @__PURE__ */ react_default.createElement(StudioSelect, { size: "sm", lib, value: row.studioId, onChange: (studioId) => set2(s.id, { ...row, studioId }) })), /* @__PURE__ */ react_default.createElement("td", { className: "gm-row-groups" }, s.groupIds.map((was, i) => /* @__PURE__ */ react_default.createElement(
+    GroupSelect,
+    {
+      key: was,
+      lib,
+      value: row.groupIds[i],
+      base: was,
+      onChange: (id) => set2(s.id, { ...row, groupIds: row.groupIds.map((g, n) => n === i ? id ?? was : g) }),
+      exclude: [...s.groupIds, ...row.groupIds].filter((g) => g !== was && g !== row.groupIds[i]),
+      first: nearby(lib, was)
+    }
+  )))));
   var MassEditScenesModal = ({ onHide, onSaved, groupId: first, among, ticked, loose, onUsed }) => {
     const { lib, error } = useLibrary();
     const saver = useSaver();
     const [groupId, setGroupId] = useState(first);
     const [rows, setRows] = useState({});
     const scenes = useMemo(() => lib ? sortScenes(lib, scenesIn(lib, groupId, loose)).filter((id) => !ticked?.length || ticked.includes(id)).map((id) => lib.scenes[id]) : [], [lib, groupId]);
-    useEffect(() => setRows(Object.fromEntries(scenes.map((s) => [s.id, { title: s.title, studioId: s.studioId }]))), [scenes]);
-    const edits = scenes.filter((s) => rows[s.id] && (rows[s.id].title !== s.title || rows[s.id].studioId !== s.studioId)).map((s) => ({ id: s.id, title: rows[s.id].title, studioId: rows[s.id].studioId }));
+    useEffect(() => setRows(Object.fromEntries(scenes.map((s) => [s.id, rowOf(s)]))), [scenes]);
+    const regrouped = (s) => rows[s.id].groupIds.join() !== s.groupIds.join();
+    const edits = scenes.filter((s) => rows[s.id] && (rows[s.id].title !== s.title || rows[s.id].studioId !== s.studioId || regrouped(s))).map((s) => ({ id: s.id, title: rows[s.id].title, studioId: rows[s.id].studioId, groupIds: regrouped(s) ? rows[s.id].groupIds : void 0 }));
+    const set2 = useCallback((id, row) => setRows((all) => ({ ...all, [id]: row })), []);
     const save = () => saver.run(
       async (ctx) => {
         const r = await editScenes(ctx, edits);
@@ -4895,6 +4912,9 @@
       },
       (r) => scenesSaved(r.log.scenes.length)
     );
+    const enter = useRef(() => void 0);
+    enter.current = onEnter(save, edits.length > 0);
+    const onKey = useCallback((e) => enter.current(e), []);
     return /* @__PURE__ */ react_default.createElement(
       GmModal,
       {
@@ -4908,7 +4928,7 @@
         footer: /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(CloseButton, null), /* @__PURE__ */ react_default.createElement(Button, { onClick: save, disabled: !edits.length }, "Save"))
       },
       lib && !ticked?.length && /* @__PURE__ */ react_default.createElement(SubPick, { lib, among, value: groupId, onChange: setGroupId, disabled: edits.length > 0 }),
-      lib && /* @__PURE__ */ react_default.createElement(GmTable, null, /* @__PURE__ */ react_default.createElement("thead", null, /* @__PURE__ */ react_default.createElement("tr", null, /* @__PURE__ */ react_default.createElement("th", null, "File"), /* @__PURE__ */ react_default.createElement("th", null, "Title"), /* @__PURE__ */ react_default.createElement("th", null, "Studio"))), /* @__PURE__ */ react_default.createElement("tbody", null, scenes.map((s) => /* @__PURE__ */ react_default.createElement("tr", { key: s.id }, /* @__PURE__ */ react_default.createElement("td", { className: "gm-file" }, s.file), /* @__PURE__ */ react_default.createElement("td", null, /* @__PURE__ */ react_default.createElement(Form.Control, { size: "sm", className: "text-input", value: rows[s.id]?.title ?? "", onKeyDown: onEnter(save, edits.length > 0), onChange: (e) => setRows({ ...rows, [s.id]: { ...rows[s.id], title: e.target.value } }) })), /* @__PURE__ */ react_default.createElement("td", null, /* @__PURE__ */ react_default.createElement(StudioSelect, { size: "sm", lib, value: rows[s.id]?.studioId ?? null, onChange: (v) => setRows({ ...rows, [s.id]: { ...rows[s.id], studioId: v } }) }))))))
+      lib && /* @__PURE__ */ react_default.createElement(GmTable, { className: "gm-mass-scenes" }, /* @__PURE__ */ react_default.createElement("thead", null, /* @__PURE__ */ react_default.createElement("tr", null, /* @__PURE__ */ react_default.createElement("th", null, "File"), /* @__PURE__ */ react_default.createElement("th", null, "Title"), /* @__PURE__ */ react_default.createElement("th", null, "Studio"), /* @__PURE__ */ react_default.createElement("th", null, "Group"))), /* @__PURE__ */ react_default.createElement("tbody", null, scenes.map((s) => rows[s.id] && /* @__PURE__ */ react_default.createElement(SceneEditRow, { key: s.id, lib, scene: s, row: rows[s.id], set: set2, onKey }))))
     );
   };
   var NEW = "new";
@@ -5468,7 +5488,7 @@
       /* @__PURE__ */ react_default.createElement(Item, { k: "merge" }, sub ? "Merge sub-group" : "Merge sub-groups"),
       /* @__PURE__ */ react_default.createElement(Item, { k: "delete" }, sub ? "Delete sub-group" : "Delete groups"),
       /* @__PURE__ */ react_default.createElement(Dropdown.Divider, null),
-      /* @__PURE__ */ react_default.createElement(Item, { k: "scenes", disabled: sub || loose ? all === 0 : !ticked.length }, "Mass-edit ", some2(ticked)),
+      /* @__PURE__ */ react_default.createElement(Item, { k: "scenes", disabled: all === 0 }, "Mass-edit ", some2(ticked)),
       /* @__PURE__ */ react_default.createElement(Item, { k: "movescenes", disabled: all === 0 }, "Move ", some2(ticked)),
       /* @__PURE__ */ react_default.createElement(Item, { k: "mark", disabled: all === 0 }, ticked.length ? `Mark ${some2(ticked)} for moving` : "Mark for moving"),
       /* @__PURE__ */ react_default.createElement(Item, { k: "here" }, "Move scenes here", marked !== null ? ` (${marked} marked)` : ""),

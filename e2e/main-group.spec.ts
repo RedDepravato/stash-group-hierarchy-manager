@@ -33,6 +33,18 @@ test("Mass-edit groups: only this group and its sub-groups", async ({ page, stas
   expect(stash.groupsOf("Scale Practice")).toEqual(["Music/Rehearsal"]);
 });
 
+test("Mass-edit scenes: the group's and its sub-groups' scenes, another group for one", async ({ page, stash }) => {
+  await open(page, stash, "Music");
+  const d = await menu(page, "Actions", "Mass-edit scenes");
+  await expect(d.locator("tbody tr")).toHaveCount(8);
+  const row = d.locator("tbody tr", { hasText: "Festival Recap" });
+  await expect(row.locator(".gm-gs-toggle")).toHaveText("Music");
+  await pick(row, 0, "Music/Live");
+  await finish(page, d, "Save");
+  await stash.load();
+  expect(stash.groupsOf("Festival Recap")).toEqual(["Music/Live"]);
+});
+
 test("Move: a sub-group to a main group that has one with that name", async ({ page, stash }) => {
   await open(page, stash, "Travel");
   const d = await menu(page, "Actions", "Move a sub-group");

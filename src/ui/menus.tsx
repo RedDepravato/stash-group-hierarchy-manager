@@ -243,8 +243,7 @@ export const ActionsMenu: React.FC<{ main: { id: string; name: string }; sub: { 
         <Item k="merge">{sub ? "Merge sub-group" : "Merge sub-groups"}</Item>
         <Item k="delete">{sub ? "Delete sub-group" : "Delete groups"}</Item>
         <Dropdown.Divider />
-        {/* a main group's scenes can be hundreds of rows, so there only the ticked ones */}
-        <Item k="scenes" disabled={sub || loose ? all === 0 : !ticked.length}>
+        <Item k="scenes" disabled={all === 0}>
           Mass-edit {some(ticked)}
         </Item>
         <Item k="movescenes" disabled={all === 0}>

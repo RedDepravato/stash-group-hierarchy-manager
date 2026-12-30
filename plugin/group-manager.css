@@ -34,6 +34,14 @@
 .gm-delete-to { display: flex; align-items: center; gap: 0.75rem; flex: 1 1 18rem; max-width: 46rem; margin-right: auto; }
 .gm-delete-to .gm-gs { flex: 1 1 14rem; width: auto; min-width: 14rem; }
 .gm-file { word-break: break-all; opacity: 0.75; }
+.gm-mass-scenes td:last-child { width: 28%; min-width: 11rem; }
+.gm-row-groups .gm-gs + .gm-gs { margin-top: 0.3rem; }
+.gm-row-groups .gm-gs-toggle { padding-top: 0.3rem; padding-bottom: 0.3rem; font-size: 0.875rem; }
+@media (max-width: 991px) {
+  .gm-mass-scenes thead { display: none; }
+  .gm-mass-scenes tr { display: block; padding: 0.35rem 0; }
+  .gm-mass-scenes td, .gm-mass-scenes.table td:last-child { display: block; width: auto; border: 0; padding-top: 0.15rem; padding-bottom: 0.15rem; }
+}
 .gm-scene-row { display: flex; align-items: center; margin-bottom: 0.25rem; }
 .gm-scene-row .form-check { flex: 1; min-width: 0; }
 .gm-scene-row .form-check-input { top: 50%; margin-top: 0; transform: translateY(-50%); }

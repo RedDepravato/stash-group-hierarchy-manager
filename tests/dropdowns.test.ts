@@ -336,6 +336,13 @@ describe("Manage sub-group (a sub-group's page)", () => {
     expect(log.scenes.find((s: { id: string }) => s.id === "101")).toMatchObject({ before: { studio: { name: "Studio One" } }, after: { studio: { name: "Studio Two" } } });
   });
 
+  it("Mass-edit scenes: another group per row, the source left empty is offered for deletion", async () => {
+    const r = await editScenes(ctx, [{ id: "111", groupIds: ["11"] }, { id: "112", groupIds: fake.lib.scenes["112"].groupIds.map((g) => (g === "12" ? "11" : g)) }]);
+    expect(fake.sceneGroups("111")).toEqual(["Sports/Live"]);
+    expect(fake.sceneGroups("112")).toEqual(["Cooking", "Sports/Live"]);
+    expect(r.emptied).toEqual(["12"]);
+  });
+
   it("Move scenes: other groups stay, the source left empty is offered for deletion", async () => {
     const r = await moveScenes(ctx, { sceneIds: ["111", "112"], fromId: "12", toId: "11" });
     expect(fake.sceneGroups("111")).toEqual(["Sports/Live"]);

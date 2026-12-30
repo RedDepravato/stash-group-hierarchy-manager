@@ -256,26 +256,31 @@ export const GroupSelect: React.FC<
         </button>
       )}
       <Dropdown.Menu className="gm-gs-menu" popperConfig={{ strategy: "fixed", modifiers: [{ name: "offset", options: { offset: [0, 6] } }] }}>
-        <Form.Control
-          size="sm"
-          className="text-input gm-gs-search"
-          ref={field}
-          placeholder="Search"
-          value={q}
-          onChange={(e: React.ChangeEvent<HTMLInputElement>) => search(e.target.value)}
-          onKeyDown={onKey}
-        />
-        <div className="gm-gs-list" ref={list} style={{ maxHeight: room }}>
-          {none !== undefined && !q && entry(NONE, "gm-gs-main", none || "\u00a0", false)}
-          {extra && !q && entry(EXTRA, "gm-gs-main", extra.label, value === extra.value)}
-          {top.length > 0 && <div className="gm-gs-family">{top.map((g) => item(g, "gm-gs-main", topKey(g.id)))}</div>}
-          {families.map(({ main, subs }) => (
-            <div key={main.id} className="gm-gs-family" style={{ borderLeftColor: colour(main) }}>
-              {item(main, "gm-gs-main gm-gs-head")}
-              {subs.map((x) => item(x, "gm-gs-sub"))}
+        {/* closed it's empty: Mass-edit scenes has hundreds of these */}
+        {open && (
+          <>
+            <Form.Control
+              size="sm"
+              className="text-input gm-gs-search"
+              ref={field}
+              placeholder="Search"
+              value={q}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => search(e.target.value)}
+              onKeyDown={onKey}
+            />
+            <div className="gm-gs-list" ref={list} style={{ maxHeight: room }}>
+              {none !== undefined && !q && entry(NONE, "gm-gs-main", none || "\u00a0", false)}
+              {extra && !q && entry(EXTRA, "gm-gs-main", extra.label, value === extra.value)}
+              {top.length > 0 && <div className="gm-gs-family">{top.map((g) => item(g, "gm-gs-main", topKey(g.id)))}</div>}
+              {families.map(({ main, subs }) => (
+                <div key={main.id} className="gm-gs-family" style={{ borderLeftColor: colour(main) }}>
+                  {item(main, "gm-gs-main gm-gs-head")}
+                  {subs.map((x) => item(x, "gm-gs-sub"))}
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
+          </>
+        )}
       </Dropdown.Menu>
     </Dropdown>
   );
