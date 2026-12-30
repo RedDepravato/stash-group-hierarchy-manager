@@ -1,4 +1,5 @@
 // The plugin's link to the running Stash UI: GraphQL through Stash's own Apollo client, and a refresh after saves.
+import { liveMarks } from "../model/marks";
 import { gql } from "@apollo/client";
 import { PluginApi } from "../shim/api";
 import { GraphqlClient, type Exec } from "../client/graphql";
@@ -69,6 +70,21 @@ export async function refreshSettings(): Promise<void> {
 export async function countScenes(filter: Record<string, unknown>): Promise<number> {
   const d = await exec("query($f: SceneFilterType) { findScenes(scene_filter: $f, filter: { per_page: 0 }) { count } }", { f: filter });
   return d.findScenes.count;
+}
+
+/** How many scenes are marked for moving, without loading the library. */
+export async function countMarked(): Promise<number> {
+  const marks = await client.getMarks();
+  const ids = [...new Set(marks.flatMap((b) => b.sceneIds))].map(Number);
+  if (!ids.length) return 0;
+  type S = { id: string; groups: { group: { id: string; containing_groups: { group: { id: string } }[] } }[] };
+  const d = await exec("query($ids: [Int!]) { findScenes(scene_ids: $ids, filter: { per_page: -1 }) { scenes { id groups { group { id containing_groups { group { id } } } } } } }", { ids });
+  const scenes: Record<string, { groupIds: string[] }> = {}, parents: Record<string, string> = {};
+  for (const s of d.findScenes.scenes as S[]) {
+    scenes[s.id] = { groupIds: s.groups.map((g) => g.group.id) };
+    for (const { group: g } of s.groups) if (g.containing_groups[0]) parents[g.id] = g.containing_groups[0].group.id;
+  }
+  return new Set(liveMarks(marks, scenes, (id) => parents[id]).flatMap((b) => b.sceneIds)).size;
 }
 
 export function errorText(e: unknown): string {

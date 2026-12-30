@@ -1,6 +1,7 @@
 // Scene functions: Mass-edit scenes, Move scenes (Manage sub-group), Manage group(s) and the review queue.
-import type { Ctx, SceneWrite } from "../client/types";
+import type { Ctx, SceneWrite, StashClient } from "../client/types";
 import type { Library } from "../model/types";
+import { addMarks, herePlan, liveMarks, movedMarks, parentsIn, type Pick } from "../model/marks";
 import { need, RuleError } from "../model/rules";
 import { runAction, type SaveResult } from "./run";
 import { addGroup } from "./groups";
@@ -55,6 +56,33 @@ export async function moveScenes(
     if (writes.length) await c.client.updateScenes(writes);
     return to;
   });
+}
+
+/** Mark for moving: no scene changes. `from`: the group they're marked in. */
+export async function markScenes(client: StashClient, lib: Library, from: string, sceneIds: string[]): Promise<void> {
+  const parent = parentsIn(lib);
+  await client.setMarks(addMarks(liveMarks(await client.getMarks(), lib.scenes, parent), { id: String(Date.now()), from, sceneIds }, parent));
+}
+
+/** Mark for moving on the scene's own page: it will leave all its groups. Needs no library. */
+export async function markScene(client: StashClient, sceneId: string): Promise<void> {
+  await client.setMarks(addMarks(await client.getMarks(), { id: String(Date.now()), from: null, sceneIds: [sceneId] }, () => null));
+}
+
+/** Move scenes here: picked scenes from any groups into one. What was marked and moved is no longer marked. */
+export async function moveScenesHere(ctx: Ctx, input: { toId: string; picks: Pick[] }): Promise<SaveResult> {
+  const r = await runAction(ctx, "moveScenesHere", input, async (lib, c) => {
+    need(lib, input.toId);
+    for (const p of input.picks) scene(lib, p.sceneId);
+    const { edits } = herePlan(lib, input.toId, input.picks);
+    if (edits.length) await c.client.updateScenes(edits);
+  });
+  try {
+    await ctx.client.setMarks(liveMarks(movedMarks(await ctx.client.getMarks(), input.picks), r.library.scenes, parentsIn(r.library)));
+  } catch {
+    // the scenes are moved: a mark that stays can be removed by hand
+  }
+  return r;
 }
 
 /** Manage group(s) and the queue's Save: replaces the scene's groups, with its title and studio. */

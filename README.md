@@ -23,13 +23,20 @@ You find it in the top menu, right after Groups, or at `/group-manager`. Stash's
 
 - **All groups:** shows your main groups with the number of scenes and sub-groups. Hover the arrow next to the name to see the 10 biggest sub-groups.
 - **A main group:** shows all scenes in the group, using Stash's own scene list. Click a sub-group at the top to only see scenes from that sub-group. Shift-click to pick more than one.
-- **Group Actions:** new group, mass-edit, move, merge and delete. Inside a main group you can also edit the group and review its scenes, and the actions only show that group's sub-groups.
-- **Sub-group Actions:** edit, move, merge, mass-edit scenes, move scenes, review scenes and delete. Pick one sub-group first.
+- **Group Actions:** new group, mass-edit, move, merge and delete. Inside a main group you can also edit the group, mark scenes for moving, move scenes here and review its scenes, and the actions only show that group's sub-groups.
+- **Sub-group Actions:** edit, move, merge, mass-edit scenes, move scenes, mark for moving, move scenes here, delete and review scenes. Pick one sub-group first.
 
 ## Scenes
 On a scene's page, click **Manage group(s)** to change the title, studio and groups. Click a group to add or remove it. Use + to create a new sub-group.
 
 **Review ungrouped scenes** goes through all scenes without a group, one by one. If you skip a scene, it will be shown last the next time.
+
+## Moving scenes between groups
+1. Use **Mark for moving** in a main group or sub-group to pick scenes, or on a scene's page to mark that scene. This doesn't change any groups yet.
+2. Go to the group you want them in and choose **Move scenes here**. Tick scenes from **Marked for moving**, or use **Find scenes** to pick scenes from any group.
+3. Click Move, check the preview and click Move again.
+
+A scene leaves the group it was marked or found in and keeps its other groups. If you picked it in a main group, it leaves that group and its sub-groups. A scene marked on its own page leaves all its groups. Marked scenes stay in the list until you move them or remove them with ×. They also disappear if they're no longer in the group they were marked in.
 
 ## Moving, merging and deleting
 - There are two levels, main groups and sub-groups. A main group with sub-groups can't be moved into another group, but it can be merged into another main group.
@@ -49,6 +56,7 @@ You can change these in Group Hierarchy → Settings, or in Stash under Settings
 ## What it saves in Stash
 - A sub-group is saved as `Main/Sub`, with the main group as its containing group.
 - Each main group with sub-groups gets a saved scene filter called `<Main> – all`.
+- Scenes marked for moving are saved in Stash's own settings, so you see the same list in every browser.
 - Icons and colours are saved in the group's custom fields, `gm_icon`, `gm_colour`, `gm_shade` and `gm_cover`.
 
 ## Change log

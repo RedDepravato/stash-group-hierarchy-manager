@@ -1,0 +1,259 @@
+// Mark for moving, and Move scenes here: scenes from any groups into one, with a confirm step.
+import React, { useEffect, useMemo, useState } from "react";
+import { Button, Form, Nav } from "react-bootstrap";
+import type { Library } from "../../model/types";
+import { herePlan, liveMarks, parentsIn, removeMarks, sortScenes, type Batch, type Pick } from "../../model/marks";
+import { sceneLabel } from "../../model/names";
+import { groupScenes, markScenes, moveScenesHere } from "../../actions/scenes";
+import { CloseButton, GmModal, useLibrary, useSaver } from "../components/GmModal";
+import { GroupSelect, PreviewSection, PreviewTable, SceneCheck, SceneList, SectionHeader } from "../components/shared";
+import { client, errorText } from "../stash";
+import type { Done } from "./groups";
+
+const has = (picks: Pick[], sceneId: string, from: string | null) => picks.some((p) => p.sceneId === sceneId && p.from === from);
+const count = (n: number) => `${n} ${n === 1 ? "scene" : "scenes"}`;
+
+// ---------- Mark for moving ----------
+export const MarkScenesModal: React.FC<{ groupId: string; onHide: () => void }> = ({ groupId, onHide }) => {
+  const { lib, error } = useLibrary();
+  const saver = useSaver();
+  const [picked, setPicked] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const scenes = useMemo(() => (lib ? sortScenes(lib, groupScenes(lib, groupId, true)) : []), [lib, groupId]);
+  const save = () => {
+    setBusy(true);
+    saver.setError(null);
+    markScenes(client, lib!, groupId, picked).then(onHide, (e) => {
+      saver.setError(errorText(e));
+      setBusy(false);
+    });
+  };
+  return (
+    <GmModal
+      title={lib ? `Mark scenes in ${lib.groups[groupId]?.name} for moving` : "Mark for moving"}
+      onHide={onHide}
+      dirty={picked.length > 0}
+      saver={saver}
+      busy={busy || null}
+      loading={!lib}
+      loadError={error}
+      footer={
+        <>
+          <CloseButton />
+          <Button onClick={save} disabled={!picked.length}>
+            Mark
+          </Button>
+        </>
+      }
+    >
+      {lib && <SceneList lib={lib} ids={scenes} picked={picked} onChange={setPicked} />}
+    </GmModal>
+  );
+};
+
+// ---------- Move scenes here ----------
+/** Where a batch was marked. On a scene's own page: the groups it's in. */
+const batchName = (lib: Library, b: Batch) =>
+  b.from ? lib.groups[b.from].name : lib.scenes[b.sceneIds[0]].groupIds.map((id) => lib.groups[id]?.name).filter(Boolean).sort().join(", ") || "No group";
+
+export const MoveHereModal: React.FC<Done & { groupId: string }> = ({ groupId, onHide, onSaved }) => {
+  const { lib, error } = useLibrary();
+  const saver = useSaver();
+  const [marks, setMarks] = useState<Batch[] | null>(null);
+  const [tab, setTab] = useState<"marked" | "find">("marked");
+  const [find, setFind] = useState<string | null>(null);
+  const [picks, setPicks] = useState<Pick[]>([]);
+  const [closed, setClosed] = useState<string[]>([]);
+  const [confirm, setConfirm] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!lib) return;
+    client.getMarks().then(
+      (m) => {
+        const live = liveMarks(m, lib.scenes, parentsIn(lib));
+        setMarks(live);
+        if (!live.length) setTab("find");
+      },
+      (e) => setLoadError(errorText(e)),
+    );
+  }, [lib]);
+
+  /** scenes in this group already */
+  const here = (id: string) => !!lib && lib.scenes[id].groupIds.includes(groupId);
+  /** sets the picks from one place to exactly `ids` of `among` */
+  const setFrom = (from: string | null, among: string[], ids: string[]) =>
+    setPicks((ps) => [...ps.filter((p) => p.from !== from || !among.includes(p.sceneId)), ...ids.map((sceneId) => ({ sceneId, from }))]);
+  const pickedOf = (from: string | null, among: string[]) => among.filter((id) => has(picks, id, from));
+  const free = (b: Batch) => b.sceneIds.filter((id) => !here(id));
+
+  const unmark = async (b: Batch, ids: string[]) => {
+    saver.setError(null);
+    try {
+      await client.setMarks(removeMarks(await client.getMarks(), b.id, ids));
+    } catch (e) {
+      return saver.setError(errorText(e));
+    }
+    setMarks((m) => m && removeMarks(m, b.id, ids));
+    setFrom(b.from, ids, []);
+  };
+  const save = () =>
+    saver.run(
+      (ctx) => moveScenesHere(ctx, { toId: groupId, picks }),
+      (r) => {
+        onSaved?.(r.library);
+        onHide();
+      },
+    );
+
+  const target = lib?.groups[groupId]?.name ?? "";
+  const chosen = lib ? sortScenes(lib, [...new Set(picks.map((p) => p.sceneId))]) : [];
+  const allFree = (marks ?? []).flatMap((b) => free(b).map((sceneId) => ({ sceneId, from: b.from })));
+  const allPicked = allFree.length > 0 && allFree.every((p) => has(picks, p.sceneId, p.from));
+  const found = useMemo(() => (lib && find ? sortScenes(lib, groupScenes(lib, find, true)) : []), [lib, find]);
+  return (
+    <GmModal
+      className="gm-pair gm-here"
+      title={`Move scenes into ${target}`}
+      onHide={onHide}
+      dirty={picks.length > 0}
+      saver={saver}
+      loading={!lib || !marks}
+      loadError={error ?? loadError}
+      footer={
+        <>
+          {confirm && (
+            <Button variant="secondary" onClick={() => setConfirm(false)}>
+              Back
+            </Button>
+          )}
+          <CloseButton asks={confirm} />
+          {/* detail: the second click of a double-click must not run through the confirm step */}
+          <Button onClick={(e: React.MouseEvent) => (confirm ? e.detail < 2 && save() : setConfirm(true))} disabled={!picks.length}>
+            Move
+          </Button>
+        </>
+      }
+    >
+      {lib && marks && !confirm && (
+        <>
+          <Nav variant="tabs" className="mb-3" activeKey={tab} onSelect={(k: string | null) => setTab(k as "marked" | "find")}>
+            <Nav.Item>
+              <Nav.Link eventKey="marked">Marked for moving</Nav.Link>
+            </Nav.Item>
+            <Nav.Item>
+              <Nav.Link eventKey="find">Find scenes</Nav.Link>
+            </Nav.Item>
+          </Nav>
+          {tab === "marked" &&
+            (marks.length ? (
+              <>
+                <Form.Check
+                  id="gm-marked-all"
+                  type="checkbox"
+                  label="All"
+                  className="mb-2"
+                  disabled={!allFree.length}
+                  checked={allPicked}
+                  onChange={() => marks.forEach((b) => setFrom(b.from, b.sceneIds, allPicked ? [] : free(b)))}
+                />
+                <div className="gm-mt gm-here-list">
+                  {marks.map((b) => {
+                    const on = pickedOf(b.from, free(b)), open = !closed.includes(b.id);
+                    const name = `${batchName(lib, b)}, ${count(b.sceneIds.length)}`;
+                    return (
+                      <React.Fragment key={b.id}>
+                        <SectionHeader
+                          title={name}
+                          open={open}
+                          onToggle={() => setClosed(open ? [...closed, b.id] : closed.filter((x) => x !== b.id))}
+                          check={{ checked: on.length > 0 && on.length === free(b).length, some: on.length > 0, disabled: !free(b).length, onChange: (all) => setFrom(b.from, b.sceneIds, all ? free(b) : []) }}
+                          onRemove={() => unmark(b, b.sceneIds)}
+                          many
+                        />
+                        {open &&
+                          b.sceneIds.map((id) => (
+                            <SceneCheck
+                              key={id}
+                              id={`gm-m-${b.id}-${id}`}
+                              scene={lib.scenes[id]}
+                              disabled={here(id)}
+                              checked={on.includes(id)}
+                              onToggle={() => setFrom(b.from, [id], on.includes(id) ? [] : [id])}
+                              onRemove={() => unmark(b, [id])}
+                            />
+                          ))}
+                      </React.Fragment>
+                    );
+                  })}
+                </div>
+              </>
+            ) : (
+              <p>No scenes are marked for moving</p>
+            ))}
+          {tab === "find" && (
+            <>
+              <Form.Group>
+                <Form.Label>Group</Form.Label>
+                <GroupSelect lib={lib} value={find} onChange={setFind} exclude={[groupId].filter((id) => lib.groups[id].parentId)} counts />
+              </Form.Group>
+              {find && (
+                <div className="gm-here-list">
+                  <SceneList lib={lib} ids={found} off={here} picked={pickedOf(find, found)} onChange={(ids) => setFrom(find, found, ids)} />
+                </div>
+              )}
+            </>
+          )}
+          {chosen.length > 0 && (
+            <div className="gm-here-chosen">
+              <h6>
+                To move into {target} ({chosen.length})
+              </h6>
+              <div className="gm-here-pills">
+                {chosen.map((id) => (
+                  <span key={id} className="gm-chip gm-pill">
+                    {sceneLabel(lib.scenes[id])}
+                    <button type="button" aria-label={`Remove ${sceneLabel(lib.scenes[id])}`} onClick={() => setPicks(picks.filter((p) => p.sceneId !== id))}>
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </>
+      )}
+      {lib && confirm && <HerePreview lib={lib} toId={groupId} picks={picks} />}
+    </GmModal>
+  );
+};
+
+/** The confirm step: a section per group the scenes leave, then what this group has already. */
+const HerePreview: React.FC<{ lib: Library; toId: string; picks: Pick[] }> = ({ lib, toId, picks }) => {
+  const { edits, sources } = herePlan(lib, toId, picks);
+  const own = sortScenes(lib, groupScenes(lib, toId));
+  const label = (id: string) => sceneLabel(lib.scenes[id]);
+  const groups = sources.filter((s) => s.groupId).length;
+  return (
+    <PreviewTable
+      left={<b>{groups === 1 && sources.length === 1 ? lib.groups[sources[0].groupId!].name : groups ? `${groups} ${groups === 1 ? "group" : "groups"}` : "No group"}</b>}
+      right={<b>{lib.groups[toId].name}</b>}
+    >
+      <div className="gm-mt-row gm-mt-count gm-here-total">
+        <div>{count(edits.length)}</div>
+        <div />
+        <div>
+          {own.length} → <span className="text-success">{own.length + edits.length}</span> {own.length + edits.length === 1 ? "scene" : "scenes"}
+        </div>
+      </div>
+      {sources.map((s) => (
+        <PreviewSection
+          key={s.groupId ?? "none"}
+          title={`${s.groupId ? lib.groups[s.groupId].name : "No group"} (${s.sceneIds.length})`}
+          rows={s.sceneIds.map((id) => ({ k: id, left: label(id), right: label(id), isNew: true }))}
+          many
+        />
+      ))}
+      {own.length > 0 && <PreviewSection title={`Already in ${lib.groups[toId].name} (${own.length})`} rows={own.map((id) => ({ k: id, left: null, right: label(id), isNew: false }))} many />}
+    </PreviewTable>
+  );
+};

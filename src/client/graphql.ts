@@ -1,5 +1,6 @@
 // StashClient over Stash's GraphQL API (v0.32.1), through the Apollo client the Stash UI itself uses.
 import type { GroupWrite, SavedGroupFilter, SceneWrite, Settings, StashClient } from "./types";
+import type { Batch } from "../model/marks";
 import type { Group, Library } from "../model/types";
 import { FILTER_SUFFIX } from "../actions/run";
 
@@ -189,6 +190,17 @@ export class GraphqlClient implements StashClient {
 
   async setCoversSeen(seen: boolean): Promise<void> {
     await this.exec("mutation($v: Any) { configureUISetting(key: \"groupManagerCovers\", value: $v) }", { v: seen });
+  }
+
+  // as text: Stash changes the keys of maps in its UI settings
+  async getMarks(): Promise<Batch[]> {
+    const d = await this.exec("{ configuration { ui } }");
+    const t = d.configuration?.ui?.groupManagerMarks;
+    return typeof t === "string" && t ? JSON.parse(t) : [];
+  }
+
+  async setMarks(batches: Batch[]): Promise<void> {
+    await this.exec("mutation($v: Any) { configureUISetting(key: \"groupManagerMarks\", value: $v) }", { v: JSON.stringify(batches) });
   }
 
   async groupFilters(): Promise<{ id: string; name: string }[]> {

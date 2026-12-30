@@ -5,7 +5,7 @@ import type { Library } from "../../model/types";
 import { findSibling, nearby, sceneLabel } from "../../model/names";
 import { deleteScene, editScenes, moveScenes, setSceneGroups, ungroupedScenes, type SceneEdit } from "../../actions/scenes";
 import { CloseButton, ConfirmModal, GmModal, useLibrary, useSaver } from "../components/GmModal";
-import { GroupPicker, GroupSelect, GroupTree } from "../components/shared";
+import { GroupPicker, GroupSelect, GroupTree, SceneList } from "../components/shared";
 import { PluginApi } from "../../shim/api";
 import { createGroup } from "../../actions/groups";
 import { errorText, makeCtx, refreshStash } from "../stash";
@@ -108,7 +108,6 @@ export const MoveScenesModal: React.FC<Done & { groupId: string }> = ({ onHide, 
   useEffect(() => {
     if (lib && !main) setMain(lib.groups[groupId]?.parentId ?? groupId);
   }, [lib]);
-  const toggle = (id: string) => setPicked(picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]);
   const isNew = to === NEW;
   const taken = lib && isNew && main && name.trim() ? findSibling(lib, main, name) : null;
   const ready = picked.length > 0 && (isNew ? !!main && !!name.trim() && !taken : !!to);
@@ -177,30 +176,7 @@ export const MoveScenesModal: React.FC<Done & { groupId: string }> = ({ onHide, 
               </Form.Group>
             </div>
           )}
-          <Form.Check
-            id="gm-all"
-            type="checkbox"
-            label="All"
-            checked={picked.length === scenes.length && scenes.length > 0}
-            onChange={() => setPicked(picked.length === scenes.length ? [] : scenes.map((s) => s.id))}
-          />
-          <hr className="my-2" />
-          {scenes.map((s) => (
-            <Form.Check
-              key={s.id}
-              id={`gm-s-${s.id}`}
-              type="checkbox"
-              className="gm-scene-row"
-              label={
-                <>
-                  <img className="gm-thumb" src={`/scene/${s.id}/screenshot`} alt="" loading="lazy" />
-                  {sceneLabel(s)}
-                </>
-              }
-              checked={picked.includes(s.id)}
-              onChange={() => toggle(s.id)}
-            />
-          ))}
+          <SceneList lib={lib} ids={scenes.map((s) => s.id)} picked={picked} onChange={setPicked} />
         </>
       )}
     </GmModal>

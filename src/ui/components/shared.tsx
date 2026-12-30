@@ -1,8 +1,8 @@
-// Shared pieces of every modal: SavingOverlay, ConfirmButton, GroupSelect, GroupTree, GroupPicker, GroupPreview.
+// Shared pieces of every modal: SavingOverlay, ConfirmButton, GroupSelect, GroupTree, GroupPicker, GroupPreview, SceneList.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button, Dropdown, Form, Overlay, Popover, ProgressBar, Spinner } from "react-bootstrap";
 import { pictureOf } from "../../actions/picture";
-import type { Group, Library } from "../../model/types";
+import type { Group, Library, Scene } from "../../model/types";
 import { checkTypedName, findSibling, mains, sceneLabel, shortName, subsOf } from "../../model/names";
 import { bestPick, pickList, sceneTotals, topKey, type PickOptions } from "../../model/pickList";
 import { splitColumns, tileWeight } from "../columns";
@@ -500,19 +500,102 @@ interface PreviewProps {
   counts?: boolean;
 }
 
-export const GroupPreview: React.FC<PreviewProps & { left: React.ReactNode; right: React.ReactNode; middle?: React.ReactNode }> = ({ left, right, middle = "→", ...p }) => (
+/** The table's frame: `left` and `right` on top, the sections under them. */
+export const PreviewTable: React.FC<{ left: React.ReactNode; right: React.ReactNode; middle?: React.ReactNode; children?: React.ReactNode }> = ({ left, right, middle = "→", children }) => (
   <div className="gm-mt">
     <div className="gm-mt-row gm-mt-head">
       <div>{left}</div>
       <div className="gm-mt-arrow">{middle}</div>
       <div>{right}</div>
     </div>
-    {(p.fromId || p.intoId) && p.fromId !== p.intoId && <PreviewRows {...p} />}
+    {children}
   </div>
 );
 
+/** A header that opens and closes what's under it, and stays in view while scrolling. `children`: rows inside it. */
+export const SectionHeader: React.FC<{
+  title: string;
+  open: boolean;
+  onToggle: () => void;
+  check?: { checked: boolean; some: boolean; disabled?: boolean; onChange: (all: boolean) => void };
+  onRemove?: () => void;
+  /** the second of two: it waits at the bottom edge, then sits under the first */
+  second?: boolean;
+  /** any number of them: each takes the place of the one before */
+  many?: boolean;
+  children?: React.ReactNode;
+}> = ({ title, open, onToggle, check, onRemove, second, many, children }) => (
+  <div className={`gm-mt-section${second ? " gm-mt-second" : ""}${many ? " gm-mt-many" : ""}`}>
+    {check && (
+      <input
+        type="checkbox"
+        aria-label={title}
+        checked={check.checked}
+        disabled={check.disabled}
+        ref={(el) => {
+          if (el) el.indeterminate = check.some && !check.checked;
+        }}
+        onChange={() => check.onChange(!check.checked)}
+      />
+    )}
+    <button type="button" className="gm-mt-toggle" aria-expanded={open} onClick={onToggle}>
+      <div className="gm-mt-title">
+        <span className="gm-mt-caret" />
+        {title}
+      </div>
+      {children}
+    </button>
+    {onRemove && <RemoveMark name={title} onClick={onRemove} />}
+  </div>
+);
+
+const RemoveMark: React.FC<{ name: string; onClick: () => void }> = ({ name, onClick }) => (
+  <button type="button" className="gm-unmark" title="Remove" aria-label={`Remove ${name}`} onClick={onClick}>
+    ×
+  </button>
+);
+
+export interface PreviewRow {
+  k: string;
+  left: string | null;
+  right: React.ReactNode;
+  isNew: boolean;
+}
+
+/** One section of the table. Rows: `left` → `right` (green when new there), or only `right`. */
+export const PreviewSection: React.FC<{ title: string; rows: PreviewRow[]; arrows?: boolean; second?: boolean; many?: boolean; children?: React.ReactNode }> = ({
+  title,
+  rows,
+  arrows = true,
+  second,
+  many,
+  children,
+}) => {
+  const [open, setOpen] = useState(true);
+  return (
+    <>
+      <SectionHeader title={title} open={open} onToggle={() => setOpen(!open)} second={second} many={many}>
+        {children}
+      </SectionHeader>
+      {open &&
+        rows.map((r, n) => (
+          <div key={r.k} className={`gm-mt-row${n % 2 ? " gm-mt-alt" : ""}`}>
+            <div>{r.left}</div>
+            <div className="gm-mt-arrow">{arrows && r.left !== null && "→"}</div>
+            <div className={arrows && r.isNew ? "gm-mt-new text-success" : ""}>{r.right}</div>
+          </div>
+        ))}
+    </>
+  );
+};
+
+export const GroupPreview: React.FC<PreviewProps & { left: React.ReactNode; right: React.ReactNode; middle?: React.ReactNode }> = ({ left, right, middle, ...p }) => (
+  <PreviewTable left={left} right={right} middle={middle}>
+    {(p.fromId || p.intoId) && p.fromId !== p.intoId && <PreviewRows {...p} />}
+  </PreviewTable>
+);
+
 const PreviewRows: React.FC<PreviewProps> = ({ lib, fromId, intoId, move, counts }) => {
-  const [closed, setClosed] = useState<string[]>([]);
   const key = (g: Group) => shortName(lib, g).toLocaleLowerCase();
   const both = !!fromId && !!intoId;
   const intoSubs = intoId ? subsOf(lib, intoId) : [];
@@ -520,8 +603,7 @@ const PreviewRows: React.FC<PreviewProps> = ({ lib, fromId, intoId, move, counts
   const scenesOf = (ids: (string | null)[]) => Object.values(lib.scenes).filter((s) => s.groupIds.some((id) => ids.includes(id)));
   const fromScenes = scenesOf([fromId]), intoScenes = scenesOf([intoId, ...(move ? intoSubs.map((s) => s.id) : [])]);
   const intoSceneIds = new Set(intoScenes.map((s) => s.id));
-  type Row = { left: string | null; right: React.ReactNode; isNew: boolean; k: string };
-  const rows = (left: { k: string; name: string; right?: React.ReactNode; there: boolean }[], rest: { k: string; name: string }[]): Row[] => [
+  const rows = (left: { k: string; name: string; right?: React.ReactNode; there: boolean }[], rest: { k: string; name: string }[]): PreviewRow[] => [
     ...left.map((x) => ({ left: x.name, right: x.right ?? x.name, isNew: !x.there, k: x.k })),
     ...rest.map((x) => ({ left: null, right: x.name, isNew: false, k: x.k })),
   ];
@@ -554,40 +636,18 @@ const PreviewRows: React.FC<PreviewProps> = ({ lib, fromId, intoId, move, counts
     intoScenes.filter((s) => !fromSceneIds.has(s.id)).map((s) => ({ k: "s" + s.id, name: sceneLabel(s) })),
   );
   // headers and rows side by side, not in a box per section: a sticky header can't leave its own box
-  const section = (title: string, rs: Row[], totals: { left: React.ReactNode; right: React.ReactNode }[], second = false) => {
-    if (!rs.length) return null;
-    const open = !closed.includes(title);
-    return (
-      <>
-        <button
-          type="button"
-          className={`gm-mt-section${second ? " gm-mt-second" : ""}`}
-          aria-expanded={open}
-          onClick={() => setClosed(open ? [...closed, title] : closed.filter((t) => t !== title))}
-        >
-          <div className="gm-mt-title">
-            <span className="gm-mt-caret" />
-            {title}
+  const section = (title: string, rs: PreviewRow[], totals: { left: React.ReactNode; right: React.ReactNode }[], second = false) =>
+    rs.length > 0 && (
+      <PreviewSection key={title} title={title} rows={intoId ? rs : rs.map((x) => ({ ...x, right: null }))} arrows={both} second={second}>
+        {totals.map((t, n) => (
+          <div key={n} className="gm-mt-row gm-mt-count">
+            <div>{fromId && t.left}</div>
+            <div />
+            <div>{intoId && t.right}</div>
           </div>
-          {totals.map((t, n) => (
-            <div key={n} className="gm-mt-row gm-mt-count">
-              <div>{fromId && t.left}</div>
-              <div />
-              <div>{intoId && t.right}</div>
-            </div>
-          ))}
-        </button>
-        {open &&
-          rs.map((r, n) => (
-            <div key={r.k} className={`gm-mt-row${n % 2 ? " gm-mt-alt" : ""}`}>
-              <div>{r.left}</div>
-              <div className="gm-mt-arrow">{both && r.left !== null && "→"}</div>
-              <div className={both && r.isNew ? "gm-mt-new text-success" : ""}>{intoId && r.right}</div>
-            </div>
-          ))}
-      </>
+        ))}
+      </PreviewSection>
     );
-  };
   if (both && !move && !subRows.length && !sceneRows.length) return <div className="gm-mt-empty">Both groups are empty, merging will delete {lib.groups[fromId].name}</div>;
   /** a count row: what each side has, the right one before → after the save */
   const total = (left: number, had: number, after: number, unit: string) => ({
@@ -599,7 +659,7 @@ const PreviewRows: React.FC<PreviewProps> = ({ lib, fromId, intoId, move, counts
       </>
     ),
   });
-  const added = (rs: Row[]) => (both ? rs.filter((r) => r.isNew).length : 0);
+  const added = (rs: PreviewRow[]) => (both ? rs.filter((r) => r.isNew).length : 0);
   return (
     <>
       {section("Sub-groups", subRows, [
@@ -607,6 +667,49 @@ const PreviewRows: React.FC<PreviewProps> = ({ lib, fromId, intoId, move, counts
         total(inSubs(fromSubs), inSubs(intoSubs), inSubs([...intoSubs, ...fromSubs]), "unique scene"),
       ])}
       {section("Scenes", sceneRows, [total(fromScenes.length, intoScenes.length, intoScenes.length + added(sceneRows), "scene")], subRows.length > 0)}
+    </>
+  );
+};
+
+// ---------- scenes to pick ----------
+/** One scene with a checkbox and its picture. */
+export const SceneCheck: React.FC<{ id: string; scene: Scene; checked: boolean; disabled?: boolean; onToggle: () => void; onRemove?: () => void }> = ({ id, scene, checked, disabled, onToggle, onRemove }) => (
+  <div className={`gm-scene-row${disabled ? " gm-off" : ""}`}>
+    <Form.Check
+      id={id}
+      type="checkbox"
+      label={
+        <>
+          <img className="gm-thumb" src={`/scene/${scene.id}/screenshot`} alt="" loading="lazy" />
+          {sceneLabel(scene)}
+        </>
+      }
+      disabled={disabled}
+      checked={checked}
+      onChange={onToggle}
+    />
+    {onRemove && <RemoveMark name={sceneLabel(scene)} onClick={onRemove} />}
+  </div>
+);
+
+/** Scenes to pick from, with All on top. `off`: shown, but can't be picked. */
+export const SceneList: React.FC<{ lib: Library; ids: string[]; picked: string[]; onChange: (ids: string[]) => void; off?: (id: string) => boolean }> = ({ lib, ids, picked, onChange, off }) => {
+  const free = off ? ids.filter((id) => !off(id)) : ids;
+  const all = free.length > 0 && picked.length === free.length;
+  return (
+    <>
+      <Form.Check id="gm-all" type="checkbox" label="All" disabled={!free.length} checked={all} onChange={() => onChange(all ? [] : free)} />
+      <hr className="my-2" />
+      {ids.map((id) => (
+        <SceneCheck
+          key={id}
+          id={`gm-s-${id}`}
+          scene={lib.scenes[id]}
+          disabled={off?.(id)}
+          checked={picked.includes(id)}
+          onToggle={() => onChange(picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id])}
+        />
+      ))}
     </>
   );
 };

@@ -104,3 +104,20 @@ test("Delete: the scenes go to the main group", async ({ page, stash }) => {
   for (const c of clips) expect(stash.groupsOf(c)).toContain("Travel");
   await expectAt(page, stash, "Travel");
 });
+
+test("Mark for moving, then Move scenes here: one of the marked scenes, the other stays marked", async ({ page, stash }) => {
+  await open(page, stash, "Travel/Beach");
+  let d = await menu(page, "Sub-group Actions", "Mark for moving");
+  await d.getByLabel("All", { exact: true }).check();
+  await finish(page, d, "Mark");
+  await open(page, stash, "Nature/Lakes");
+  d = await menu(page, "Sub-group Actions", "Move scenes here");
+  await d.getByRole("checkbox", { name: "Beach Day" }).check();
+  await button(d, "Move").click();
+  await finish(page, d, "Move");
+  await stash.load();
+  expect(stash.groupsOf("Beach Day")).toEqual(["Nature/Lakes"]);
+  expect(stash.groupsOf("Dog Beach")).toEqual(["Pets/Dogs", "Travel/Beach"]);
+  d = await menu(page, "Sub-group Actions", "Move scenes here");
+  await expect(d.getByLabel("Travel/Beach, 2 scenes", { exact: true })).toBeVisible();
+});

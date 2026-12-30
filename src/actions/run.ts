@@ -75,6 +75,8 @@ export async function runAction<T>(ctx: Ctx, action: string, inputs: unknown, fn
     saveGroupFilter: (f, id) => c.saveGroupFilter(f, id),
     getCoversSeen: () => c.getCoversSeen(),
     setCoversSeen: (s) => c.setCoversSeen(s),
+    getMarks: () => c.getMarks(),
+    setMarks: (b) => c.setMarks(b),
   };
   const inner: Ctx = { ...ctx, client: rec };
 

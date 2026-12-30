@@ -1,5 +1,6 @@
 // An in-memory Stash for the tests: the same calls as GraphqlClient, applied to a Library.
 import type { Ctx, GroupWrite, SavedGroupFilter, SceneWrite, Settings, StashClient } from "../src/client/types";
+import type { Batch } from "../src/model/marks";
 import type { Library } from "../src/model/types";
 
 export class FakeClient implements StashClient {
@@ -123,6 +124,13 @@ export class FakeClient implements StashClient {
   }
   async setCoversSeen(seen: boolean) {
     this.coversSeen = seen;
+  }
+  marks: Batch[] = [];
+  async getMarks() {
+    return structuredClone(this.marks);
+  }
+  async setMarks(b: Batch[]) {
+    this.marks = structuredClone(b);
   }
   async groupFilters() {
     return this.savedGroupFilters.map((f) => ({ id: f.id, name: f.name }));

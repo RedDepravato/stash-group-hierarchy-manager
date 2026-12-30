@@ -1,5 +1,5 @@
 // A scene's own page: Manage group(s), and the Group Hierarchy menu.
-import { chip, dialog, expect, field, finish, menu, test, tile, type Stash } from "./helpers";
+import { button, chip, dialog, expect, field, finish, menu, open, test, tile, type Stash } from "./helpers";
 import type { Page } from "@playwright/test";
 
 async function manage(page: Page, stash: Stash, clip: string) {
@@ -45,4 +45,17 @@ test("Group Hierarchy menu: the review queue opens from here too", async ({ page
   const d = await menu(page, "Group Hierarchy", "Review ungrouped scenes");
   await expect(d.locator(".gm-queue-status")).toHaveText("1 of 5");
   await finish(page, d, "Stop");
+});
+
+test("Mark for moving: the scene leaves all its groups when it's moved", async ({ page, stash }) => {
+  await page.goto(`/scenes/${stash.scene("Gym Warmup").id}`);
+  await page.getByRole("button", { name: "Mark for moving" }).click();
+  await expect(page.getByRole("button", { name: "Marked for moving" })).toBeDisabled();
+  await open(page, stash, "Archive");
+  const d = await menu(page, "Group Actions", "Move scenes here");
+  await d.getByRole("checkbox", { name: "Gym Warmup" }).check();
+  await button(d, "Move").click();
+  await finish(page, d, "Move");
+  await stash.load();
+  expect(stash.groupsOf("Gym Warmup")).toEqual(["Archive"]);
 });

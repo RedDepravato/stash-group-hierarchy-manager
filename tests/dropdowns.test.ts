@@ -3,9 +3,10 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { FakeClient, ctxFor } from "./fake-client";
 import { library } from "./library";
 import { createGroup, deleteGroups, editGroups, groupsInScope, mergeGroups, moveGroup, renameGroup, TO_MAIN } from "../src/actions/groups";
-import { deleteScene, editScenes, groupScenes, moveScenes, setSceneGroups, ungroupedScenes } from "../src/actions/scenes";
+import { deleteScene, editScenes, groupScenes, markScene, markScenes, moveScenes, moveScenesHere, setSceneGroups, ungroupedScenes } from "../src/actions/scenes";
 import { ClashError, RuleError } from "../src/model/rules";
 import { mergePlan } from "../src/model/merge";
+import { herePlan, liveMarks, parentsIn } from "../src/model/marks";
 import { findSibling, nameClashes, nearby } from "../src/model/names";
 import { Jobs } from "../src/ui/jobs";
 import { drawAllCovers } from "../src/actions/run";
@@ -663,5 +664,51 @@ describe("The plugin's page: /group-manager", () => {
   it("chips show the sub-group's own name", () => {
     expect(shortName("Music", "Music/Live")).toBe("Live");
     expect(shortName("Music", "Musicals")).toBe("Musicals");
+  });
+});
+
+describe("Mark for moving and Move scenes here", () => {
+  const live = () => liveMarks(fake.marks, fake.lib.scenes, parentsIn(fake.lib)).map((b) => [b.from, b.sceneIds]);
+
+  it("marking changes no scene and writes no log, the newest batch is first, marked again = in the newest", async () => {
+    await markScenes(fake, fake.lib, "12", ["111", "112"]);
+    await markScenes(fake, fake.lib, "2", ["100", "101"]);
+    await markScenes(fake, fake.lib, "12", ["112"]);
+    expect(live()).toEqual([["12", ["112"]], ["2", ["100", "101"]], ["12", ["111"]]]);
+    await markScenes(fake, fake.lib, "10", ["111"]); // the main group covers its sub-group
+    expect(live()).toEqual([["10", ["111"]], ["12", ["112"]], ["2", ["100", "101"]]]);
+    expect(fake.log).toEqual([]);
+    expect(fake.sceneGroups("112")).toEqual(["Cooking", "Sports/Running"]);
+  });
+
+  it("moving: a scene leaves the group it was marked in, the others stay, only moved ones are unmarked", async () => {
+    await markScenes(fake, fake.lib, "12", ["111", "112"]);
+    await moveScenesHere(ctx, { toId: "21", picks: [{ sceneId: "112", from: "12" }] });
+    expect(fake.sceneGroups("112")).toEqual(["Cooking", "Travel/Live"]);
+    expect(live()).toEqual([["12", ["111"]]]);
+    expect(fake.lastLog().action).toBe("moveScenesHere");
+  });
+
+  it("moving: from a main group a scene leaves its sub-groups too, from its own page all groups", async () => {
+    await markScene(fake, "122");
+    await moveScenesHere(ctx, { toId: "50", picks: [{ sceneId: "122", from: null }, { sceneId: "101", from: "1" }, { sceneId: "190", from: null }] });
+    expect(fake.sceneGroups("122")).toEqual(["Archive"]);
+    expect(fake.sceneGroups("101")).toEqual(["Archive", "Sports/Live"]);
+    expect(fake.sceneGroups("190")).toEqual(["Archive"]);
+    expect(fake.marks).toEqual([]);
+  });
+
+  it("the preview: one source per group left, a scene picked twice is one edit", () => {
+    const p = herePlan(fake.lib, "50", [{ sceneId: "101", from: "2" }, { sceneId: "101", from: "11" }, { sceneId: "100", from: "1" }, { sceneId: "190", from: null }]);
+    expect(p.sources).toEqual([{ groupId: null, sceneIds: ["190"] }, { groupId: "2", sceneIds: ["100", "101"] }, { groupId: "11", sceneIds: ["101"] }]);
+    expect(p.edits.map((e) => e.id)).toEqual(["101", "100", "190"]);
+  });
+
+  it("deleted scenes, and scenes that left the group in another way, are no longer marked", async () => {
+    await markScenes(fake, fake.lib, "12", ["111", "112"]);
+    await markScenes(fake, fake.lib, "3", ["102"]);
+    await deleteScene(ctx, fake.lib, "102");
+    await setSceneGroups(ctx, { sceneId: "111", groupIds: ["30"] });
+    expect(live()).toEqual([["12", ["112"]]]);
   });
 });

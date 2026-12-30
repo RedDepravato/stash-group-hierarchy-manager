@@ -1,4 +1,5 @@
 // Everything the actions read from and write to Stash. GraphqlClient talks to Stash, tests use FakeClient.
+import type { Batch } from "../model/marks";
 import type { Library, OwnPicture, Picture } from "../model/types";
 
 export interface GroupWrite {
@@ -43,6 +44,9 @@ export interface StashClient {
   /** the plugin has dealt with the covers setting being on (off: false), see coversTurnedOn */
   getCoversSeen(): Promise<boolean>;
   setCoversSeen(seen: boolean): Promise<void>;
+  /** scenes marked for moving, newest batch first */
+  getMarks(): Promise<Batch[]>;
+  setMarks(batches: Batch[]): Promise<void>;
 }
 
 /** A key that's missing = never set: the setup window hasn't been answered yet. */
