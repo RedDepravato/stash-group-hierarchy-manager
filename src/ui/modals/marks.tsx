@@ -5,7 +5,7 @@ import type { Library } from "../../model/types";
 import { liveMarks, parentsIn, removeMarks, sortScenes, type Batch, type Pick } from "../../model/marks";
 import { sceneLabel, shortName } from "../../model/names";
 import { groupsInScope } from "../../actions/groups";
-import { groupScenes, markScenes, moveScenesHere } from "../../actions/scenes";
+import { markScenes, moveScenesHere, scenesIn } from "../../actions/scenes";
 import { CloseButton, GmModal, useLibrary, useSaver } from "../components/GmModal";
 import { ChosenScenes, FindScenes, pickedOf, withPicks } from "../components/FindScenes";
 import { GmTable, SceneCheck, SectionHeader } from "../components/shared";
@@ -18,12 +18,12 @@ const has = (picks: Pick[], sceneId: string, from: string | null) => picks.some(
 const count = (n: number) => `${n} ${n === 1 ? "scene" : "scenes"}`;
 
 // ---------- Mark for moving ----------
-export const MarkScenesModal: React.FC<{ groupId: string; onHide: () => void }> = ({ groupId, onHide }) => {
+export const MarkScenesModal: React.FC<{ groupId: string; loose?: boolean; onHide: () => void }> = ({ groupId, loose, onHide }) => {
   const { lib, error } = useLibrary();
   const saver = useSaver();
   const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  const scenes = useMemo(() => (lib ? sortScenes(lib, groupScenes(lib, groupId, true)) : []), [lib, groupId]);
+  const scenes = useMemo(() => (lib ? sortScenes(lib, scenesIn(lib, groupId, loose)) : []), [lib, groupId]);
   const save = () => {
     setBusy(true);
     saver.setError(null);

@@ -1,5 +1,5 @@
 // The plugin's page itself: tiles, chips and addresses.
-import { expect, expectAt, open, test } from "./helpers";
+import { expect, expectAt, finish, menu, open, pick, test } from "./helpers";
 
 test("Main groups as tiles, with their sub-groups behind the caret", async ({ page, stash }) => {
   await page.goto("/");
@@ -35,4 +35,42 @@ test("Chips pick sub-groups, and the address keeps them", async ({ page, stash }
   // a sub-group's own address opens its main group with it picked
   await page.goto(`/group-manager/${cats}`);
   await expect(page).toHaveURL(new RegExp(`/group-manager/${pets}/${cats}(\\?|$)`));
+});
+
+test("Card size: the main groups and the scenes each remember theirs", async ({ page, stash }) => {
+  const width = (sel: string) => page.locator(sel).first().evaluate((e) => e.getBoundingClientRect().width);
+  await open(page, stash);
+  const tile = await width(".gm-main");
+  await page.getByLabel("Card size").fill("3");
+  await expect.poll(() => width(".gm-main")).toBeGreaterThan(tile + 100);
+  await page.reload();
+  await expect(page.getByLabel("Card size")).toHaveValue("3");
+  await expect.poll(() => width(".gm-main")).toBeGreaterThan(tile + 100);
+
+  await open(page, stash, "Pets");
+  const slider = page.locator("input.zoom-slider");
+  await expect(slider).toHaveValue("1");
+  await slider.fill("0");
+  await expect(page).toHaveURL(/[?&]z=0/);
+  await page.locator(".gm-band .gm-chip").getByText("Dogs", { exact: true }).click();
+  await expect(page).toHaveURL(/[?&]z=0/);
+  await expect(slider).toHaveValue("0");
+  await open(page, stash, "Travel");
+  await expect(slider).toHaveValue("0");
+});
+
+test("No sub-group: only the main group's own scenes, on the page and in Move scenes", async ({ page, stash }) => {
+  await open(page, stash, "Travel");
+  await page.locator(".gm-band .gm-chip").getByText("No sub-group", { exact: true }).click();
+  const cards = page.locator(".scene-card");
+  await expect(cards).toHaveCount(1);
+  await expect(cards).toContainText("World Map");
+  const d = await menu(page, "Actions", "Move scenes");
+  await expect(d.locator(".gm-scene-row")).toHaveCount(1);
+  await d.getByRole("checkbox", { name: "World Map" }).check();
+  await pick(d, 0, "Travel/Museums");
+  await finish(page, d, "Move");
+  await expect(page.getByText("No scenes without a sub-group")).toBeVisible();
+  await stash.load();
+  expect(stash.groupsOf("World Map")).toEqual(["Travel/Museums"]);
 });

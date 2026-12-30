@@ -4,7 +4,7 @@ import { Button, Form, Spinner } from "react-bootstrap";
 import type { Library } from "../../model/types";
 import { sortScenes, type Pick } from "../../model/marks";
 import { findSibling, nearby, sceneLabel } from "../../model/names";
-import { deleteScene, editScenes, groupScenes, moveScenes, setSceneGroups, ungroupedScenes, type SceneEdit } from "../../actions/scenes";
+import { deleteScene, editScenes, moveScenes, scenesIn, setSceneGroups, ungroupedScenes, type SceneEdit } from "../../actions/scenes";
 import { CloseButton, ConfirmModal, GmModal, useLibrary, useSaver } from "../components/GmModal";
 import { GmTable, GroupPicker, GroupSelect, GroupTree } from "../components/shared";
 import { ChosenScenes, FindScenes } from "../components/FindScenes";
@@ -32,16 +32,18 @@ const StudioSelect: React.FC<{ lib: Library; value: string | null; onChange: (id
 /** Scenes ticked on the page. None: the window has all of the group's. */
 interface Ticked {
   ticked?: string[];
+  /** only the main group's scenes in none of its sub-groups */
+  loose?: boolean;
   /** they're saved: the page's ticks can go */
   onUsed?: () => void;
 }
 
 // ---------- Mass-edit scenes ----------
-export const MassEditScenesModal: React.FC<Done & Ticked & { groupId: string }> = ({ onHide, onSaved, groupId, ticked, onUsed }) => {
+export const MassEditScenesModal: React.FC<Done & Ticked & { groupId: string }> = ({ onHide, onSaved, groupId, ticked, loose, onUsed }) => {
   const { lib, error } = useLibrary();
   const saver = useSaver();
   const [rows, setRows] = useState<Record<string, { title: string; studioId: string | null }>>({});
-  const scenes = useMemo(() => (lib ? sortScenes(lib, groupScenes(lib, groupId, true)).filter((id) => !ticked?.length || ticked.includes(id)).map((id) => lib.scenes[id]) : []), [lib, groupId]);
+  const scenes = useMemo(() => (lib ? sortScenes(lib, scenesIn(lib, groupId, loose)).filter((id) => !ticked?.length || ticked.includes(id)).map((id) => lib.scenes[id]) : []), [lib, groupId]);
   useEffect(() => setRows(Object.fromEntries(scenes.map((s) => [s.id, { title: s.title, studioId: s.studioId }]))), [scenes]);
   const edits: SceneEdit[] = scenes
     .filter((s) => rows[s.id] && (rows[s.id].title !== s.title || rows[s.id].studioId !== s.studioId))
@@ -179,7 +181,7 @@ const FromTo: React.FC<{ lib: Library; to: ReturnType<typeof useDestination>; ne
   </>
 );
 
-export const MoveScenesModal: React.FC<Done & Ticked & { groupId: string }> = ({ onHide, onSaved, groupId, ticked: preset = [], onUsed }) => {
+export const MoveScenesModal: React.FC<Done & Ticked & { groupId: string }> = ({ onHide, onSaved, groupId, ticked: preset = [], loose, onUsed }) => {
   const { lib, error } = useLibrary();
   const saver = useSaver();
   const [ticked, setTicked] = useState<Pick[]>(() => preset.map((sceneId) => ({ sceneId, from: groupId })));
@@ -189,7 +191,7 @@ export const MoveScenesModal: React.FC<Done & Ticked & { groupId: string }> = ({
   useEffect(() => {
     if (!lib) return;
     // ticked on the page, but no longer in the group
-    const own = new Set(groupScenes(lib, groupId, true));
+    const own = new Set(scenesIn(lib, groupId, loose));
     setTicked((t) => t.filter((p) => own.has(p.sceneId)));
   }, [lib]);
   /** scenes in the picked group already */
@@ -235,9 +237,9 @@ export const MoveScenesModal: React.FC<Done & Ticked & { groupId: string }> = ({
       {lib && (
         <>
           <FromTo lib={lib} to={dest} near={groupId} onKey={onEnter(save, ready)}>
-            {subs.length ? <GroupSelect lib={lib} value={from} onChange={(id) => setFrom(id ?? groupId)} ids={[groupId, ...subs]} base={groupId} counts /> : <Fixed text={lib.groups[groupId].name} />}
+            {subs.length && !loose ? <GroupSelect lib={lib} value={from} onChange={(id) => setFrom(id ?? groupId)} ids={[groupId, ...subs]} base={groupId} counts /> : <Fixed text={lib.groups[groupId].name + (loose ? " (no sub-group)" : "")} />}
           </FromTo>
-          <FindScenes lib={lib} from={from} picks={picks} onPicks={setTicked} off={there} />
+          <FindScenes lib={lib} from={from} loose={loose} picks={picks} onPicks={setTicked} off={there} />
           <ChosenScenes lib={lib} to={dest.label} picks={picks} onPicks={setTicked} />
         </>
       )}

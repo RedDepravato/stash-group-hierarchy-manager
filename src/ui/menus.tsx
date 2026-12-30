@@ -7,9 +7,9 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { PluginApi } from "../shim/api";
 import type { Library } from "../model/types";
 import { PAGE, pageUrl } from "../actions/page";
-import { groupScenes, markScene, markScenes } from "../actions/scenes";
+import { groupScenes, markScene, markScenes, scenesIn } from "../actions/scenes";
 import { DeleteGroupsModal, EditGroupModal, MassEditGroupsModal, MergeGroupsModal, MoveGroupModal, NewGroupModal } from "./modals/groups";
-import { client, countMarked, countScenes, errorText } from "./stash";
+import { client, countMarked, countScenes, errorText, looseFilter } from "./stash";
 import { scenesMarked } from "../model/messages";
 import { clearTicked, useTicked } from "./selection";
 import { toast } from "./toast";
@@ -83,7 +83,7 @@ function useMarked(): [number | null, () => void] {
 const selected = (ids: string[]) => (ids.length ? ` (${ids.length} selected)` : "");
 
 /** The group's scenes, or only the ones ticked on the page. */
-const scenesOf = (groupId: string, ticked: string[]) => (l: Library) => groupScenes(l, groupId, true).filter((id) => !ticked.length || ticked.includes(id));
+const scenesOf = (groupId: string, ticked: string[], loose = false) => (l: Library) => scenesIn(l, groupId, loose).filter((id) => !ticked.length || ticked.includes(id));
 
 /** Mark for moving with scenes ticked: at once, without a window. */
 async function markTicked(groupId: string, ticked: string[]) {
@@ -183,19 +183,22 @@ interface Target {
   name: string;
   /** a sub-group, not the main group */
   sub: boolean;
+  /** the main group's scenes in none of its sub-groups */
+  loose: boolean;
 }
 
-/** Acts on the one picked sub-group (`sub`), or else on the main group. `subs`: all its sub-groups. */
-export const ActionsMenu: React.FC<{ main: { id: string; name: string }; sub: { id: string; name: string } | null; subs: string[] }> = ({ main, sub, subs }) => {
+/** Acts on the one picked sub-group (`sub`), or else on the main group. `subs`: all its sub-groups.
+ *  `loose`: the page shows only the scenes in none of them, so the scene items are about those. */
+export const ActionsMenu: React.FC<{ main: { id: string; name: string }; sub: { id: string; name: string } | null; subs: string[]; loose: boolean }> = ({ main, sub, subs, loose }) => {
   const [open, setOpen] = useState<Open>(null);
-  const at: Target = sub ? { ...sub, sub: true } : { ...main, sub: false };
+  const at: Target = sub ? { ...sub, sub: true, loose: false } : { ...main, sub: false, loose };
   /** what a window was opened for: it stays when a save takes that group off the page */
   const [on, setOn] = useState<Target>(at);
   const goTo = useGoTo();
   const follow = useFollow();
   const count = (depth: number) => ({ groups: { value: [at.id], modifier: "INCLUDES", depth } });
-  const [own, recountOwn] = useCount(sub ? null : count(0));
-  const [all, recountAll] = useCount(count(-1));
+  const [own, recountOwn] = useCount(sub || loose ? null : count(0));
+  const [all, recountAll] = useCount(loose ? looseFilter(main.id, subs) : count(-1));
   const [marked, recountMarked] = useMarked();
   const ticked = useTicked();
   /** the ticks when the window was opened */
@@ -217,7 +220,7 @@ export const ActionsMenu: React.FC<{ main: { id: string; name: string }; sub: { 
     if (info?.created && l.groups[info.created]) goTo(pageUrl(main.id, [info.created]));
   };
   const scenes = { groupId: on.id, onHide: close, onSaved: saved };
-  const withTicks = { ...scenes, ticked: use, onUsed: clearTicked };
+  const withTicks = { ...scenes, loose: on.loose, ticked: use, onUsed: clearTicked };
   const review = { scope: on.name, onHide: close };
   return (
     <>
@@ -239,7 +242,7 @@ export const ActionsMenu: React.FC<{ main: { id: string; name: string }; sub: { 
         <Item k="delete">{sub ? "Delete sub-group" : "Delete groups"}</Item>
         <Dropdown.Divider />
         {/* a main group's scenes can be hundreds of rows, so there only the ticked ones */}
-        <Item k="scenes" disabled={sub ? all === 0 : !ticked.length}>
+        <Item k="scenes" disabled={sub || loose ? all === 0 : !ticked.length}>
           Mass-edit scenes{selected(ticked)}
         </Item>
         <Item k="movescenes" disabled={all === 0}>
@@ -255,6 +258,10 @@ export const ActionsMenu: React.FC<{ main: { id: string; name: string }; sub: { 
         ) : sub ? (
           <Item k="reviewall" disabled={all === 0}>
             Review scenes in sub-group{n(all)}
+          </Item>
+        ) : loose ? (
+          <Item k="reviewall" disabled={all === 0}>
+            Review scenes without a sub-group{n(all)}
           </Item>
         ) : (
           <>
@@ -275,11 +282,11 @@ export const ActionsMenu: React.FC<{ main: { id: string; name: string }; sub: { 
       {open === "delete" && <DeleteGroupsModal {...(on.sub ? { groupId: on.id } : { mainId: on.id })} onHide={close} onSaved={saved} />}
       {open === "scenes" && <MassEditScenesModal {...withTicks} />}
       {open === "movescenes" && <MoveScenesModal {...withTicks} />}
-      {open === "mark" && <MarkScenesModal groupId={on.id} onHide={close} />}
+      {open === "mark" && <MarkScenesModal groupId={on.id} loose={on.loose} onHide={close} />}
       {open === "here" && <MoveHereModal {...scenes} />}
       {open === "review" && <ReviewQueue title={`Review scenes in ${on.name}`} scenes={(l) => groupScenes(l, on.id)} {...review} />}
       {open === "reviewall" && (
-        <ReviewQueue title={`Review scenes in ${on.name}${on.sub || use.length ? "" : " and its sub-groups"}`} scenes={scenesOf(on.id, use)} onUsed={clearTicked} {...review} />
+        <ReviewQueue title={`Review scenes in ${on.name}${on.sub || use.length ? "" : on.loose ? " without a sub-group" : " and its sub-groups"}`} scenes={scenesOf(on.id, use, on.loose)} onUsed={clearTicked} {...review} />
       )}
     </>
   );

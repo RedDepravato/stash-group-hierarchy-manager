@@ -6,7 +6,7 @@ import { sortScenes, type Pick } from "../../model/marks";
 import type { PickOptions } from "../../model/pickList";
 import { noScenes } from "../../model/messages";
 import { sceneLabel } from "../../model/names";
-import { groupScenes } from "../../actions/scenes";
+import { scenesIn } from "../../actions/scenes";
 import { GroupSelect, SceneList } from "./shared";
 
 /** The ticked ones of `among`, as picked from this place. */
@@ -26,12 +26,14 @@ export const FindScenes: React.FC<{
   onFrom?: (id: string | null) => void;
   /** which groups the dropdown lists */
   groups?: PickOptions;
+  /** only the scenes in none of its sub-groups */
+  loose?: boolean;
   picks: Pick[];
   onPicks: (picks: Pick[]) => void;
   /** scenes that can't be ticked */
   off: (id: string) => boolean;
-}> = ({ lib, from, onFrom, groups, picks, onPicks, off }) => {
-  const found = useMemo(() => (from ? sortScenes(lib, groupScenes(lib, from, true)) : []), [lib, from]);
+}> = ({ lib, from, onFrom, groups, loose, picks, onPicks, off }) => {
+  const found = useMemo(() => (from ? sortScenes(lib, scenesIn(lib, from, loose)) : []), [lib, from, loose]);
   return (
     <>
       {onFrom && (
@@ -40,7 +42,7 @@ export const FindScenes: React.FC<{
           <GroupSelect lib={lib} value={from} onChange={onFrom} {...groups} counts />
         </Form.Group>
       )}
-      {from && !found.length && <p className="mb-0">{noScenes(!!lib.groups[from].parentId)}</p>}
+      {from && !found.length && <p className="mb-0">{noScenes(!!lib.groups[from].parentId, loose)}</p>}
       {found.length > 0 && (
         <div className="gm-here-list">
           <SceneList lib={lib} ids={found} off={off} picked={pickedOf(picks, from, found)} onChange={(ids) => onPicks(withPicks(picks, from, found, ids))} />

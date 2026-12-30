@@ -66,6 +66,9 @@ export async function refreshSettings(): Promise<void> {
   await apollo().refetchQueries({ include: ["Configuration"] });
 }
 
+/** Stash's filter for a main group's scenes in none of its sub-groups. */
+export const looseFilter = (mainId: string, subs: string[]) => ({ groups: { value: [mainId], excludes: subs, modifier: "INCLUDES", depth: 0 } });
+
 /** How many scenes match a scene filter (one count query, no scenes loaded). */
 export async function countScenes(filter: Record<string, unknown>): Promise<number> {
   const d = await exec("query($f: SceneFilterType) { findScenes(scene_filter: $f, filter: { per_page: 0 }) { count } }", { f: filter });

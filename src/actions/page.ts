@@ -2,6 +2,9 @@
 // /group-manager/<main>/<sub>,<sub> (the picked sub-groups). A path, not ?sub=: Stash's scene list owns the query string.
 export const PAGE = "/group-manager";
 
+/** In the address instead of sub-groups: the main group's scenes that are in none of them. */
+export const LOOSE = "none";
+
 export interface PageGroup {
   id: string;
   name: string;
@@ -26,7 +29,7 @@ export const pageUrl = (id?: string, subs: string[] = []) =>
 
 /** The main group the page shows and the picked sub-groups (only its own), null if the id isn't a group.
  *  A sub-group's id stands for its main group with that sub-group picked. */
-export function resolvePage(groups: PageGroup[], at: PageAddress): { main: string; subs: string[] } | null {
+export function resolvePage(groups: PageGroup[], at: PageAddress): { main: string; subs: string[]; loose?: true } | null {
   const by = new Map(groups.map((g) => [g.id, g]));
   let g = by.get(at.id);
   if (!g) return null;
@@ -38,15 +41,17 @@ export function resolvePage(groups: PageGroup[], at: PageAddress): { main: strin
     g = up;
   }
   const main = g.id;
+  if (at.id === main && at.subs.join() === LOOSE && groups.some((x) => x.containing_groups.some((c) => c.group.id === main))) return { main, subs: [], loose: true };
   const own = (id: string) => by.get(id)?.containing_groups.some((c) => c.group.id === main) ?? false;
   const subs = [...(main === at.id ? [] : [at.id]), ...at.subs].filter(own);
   return { main, subs: [...new Set(subs)] };
 }
 
-/** A chip click: on its own it picks just that sub-group (again: all of them), with shift it adds or removes it. */
+/** A chip click: on its own it picks just that sub-group (again: all of them), with shift it adds or removes it.
+ *  LOOSE is always on its own. */
 export function pickSub(picked: string[], id: string | null, shift: boolean): string[] {
   if (id === null) return [];
-  if (!shift) return picked.length === 1 && picked[0] === id ? [] : [id];
+  if (!shift || id === LOOSE || picked.includes(LOOSE)) return picked.length === 1 && picked[0] === id ? [] : [id];
   return picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id];
 }
 

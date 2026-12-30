@@ -1,13 +1,14 @@
 // The plugin's own page and its top-menu item. Groups come through Stash's Apollo client, so they follow every save,
 // the scenes are Stash's own scene list (sorting, filters, pagination), with the group as a fixed filter.
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { setCardSubs, useCardSubs } from "./cardSubs";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { PluginApi } from "../shim/api";
-import { PAGE, pageUrl, parsePage, pickSub, resolvePage, shortName, type PageGroup } from "../actions/page";
+import { LOOSE, PAGE, pageUrl, parsePage, pickSub, resolvePage, shortName, type PageGroup } from "../actions/page";
 import { ActionsMenu, GroupActionsMenu, GroupManagerMenu, Mount } from "./menus";
 import { noScenes } from "../model/messages";
-import { useSettings } from "./stash";
+import { NORMAL, savedSize, saveSize } from "./sizes";
+import { looseFilter, useSettings } from "./stash";
 
 interface G extends PageGroup {
   front_image_path: string | null;
@@ -23,6 +24,16 @@ function useGroups(): G[] | null {
   return data?.findGroups.groups ?? null;
 }
 
+const COUNT = "query($f: SceneFilterType) { findScenes(scene_filter: $f, filter: { per_page: 0 }) { count } }";
+
+/** Follows every save, like the groups. null: not known (yet), or nothing to count. */
+function useSceneCount(filter: Record<string, unknown> | null): number | null {
+  const { gql, useQuery } = PluginApi.libraries.Apollo;
+  const doc = React.useMemo(() => gql(COUNT), []);
+  const { data } = useQuery(doc, { variables: { f: filter }, skip: !filter, fetchPolicy: "cache-and-network" }) as { data?: { findScenes: { count: number } } };
+  return data?.findScenes.count ?? null;
+}
+
 const by = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
 const isMain = (g: G) => !g.containing_groups.length;
 const subsOf = (all: G[], id: string) => all.filter((g) => g.containing_groups[0]?.group.id === id).sort(by);
@@ -33,6 +44,7 @@ export const GroupManagerPage: React.FC = () => {
   const history = useHistory();
   const at = parsePage(pathname);
   const all = useGroups();
+  const [size, setSize] = useState(() => savedSize("groups"));
   const view = all && at ? resolvePage(all, at) : null;
   // a sub-group's own address becomes its main group's, with it picked
   useEffect(() => {
@@ -43,35 +55,68 @@ export const GroupManagerPage: React.FC = () => {
   const mains = all.filter(isMain).sort(by);
   const main = view && all.find((g) => g.id === view.main);
   const picked = view?.subs ?? [];
+  const loose = !!view?.loose;
   const names = picked.map((id) => all.find((g) => g.id === id)).filter((g): g is G => !!g);
   return (
-    <div className="gm-page">
+    <div className="gm-page" onInput={keepSize}>
       <div className="gm-page-bar">
         {main && (
           <h2>
-            <Link to={PAGE}>All groups</Link> › {picked.length ? <Link to={pageUrl(main.id)}>{main.name}</Link> : main.name}
+            <Link to={PAGE}>All groups</Link> › {picked.length || loose ? <Link to={pageUrl(main.id)}>{main.name}</Link> : main.name}
             {names.length > 0 && <> › {names.map((g) => shortName(main.name, g.name)).join(", ")}</>}
+            {loose && <> › {NO_SUB}</>}
           </h2>
         )}
+        {!at && <SizeSlider size={size} onChange={setSize} />}
         <GroupManagerMenu />
         {main ? (
-          <ActionsMenu main={main} sub={names.length === 1 ? names[0] : null} subs={subsOf(all, main.id).map((g) => g.id)} />
+          <ActionsMenu main={main} sub={names.length === 1 ? names[0] : null} subs={subsOf(all, main.id).map((g) => g.id)} loose={loose} />
         ) : (
           !at && <GroupActionsMenu />
         )}
       </div>
       {at && !main && <p>No group with id {at.id}.</p>}
-      {main ? <GroupView all={all} main={main} picked={picked} /> : !at && <MainTiles all={all} mains={mains} />}
+      {main ? <GroupView all={all} main={main} picked={loose ? [LOOSE] : picked} /> : !at && <MainTiles all={all} mains={mains} size={size} />}
     </div>
   );
 };
 
+/** The pill and heading for the main group's scenes in none of its sub-groups. */
+const NO_SUB = "No sub-group";
+
+/** The slider in Stash's scene list: the size is kept for the next group. */
+const keepSize = (e: React.FormEvent) => {
+  const el = e.target as HTMLInputElement;
+  if (el.matches(".gm-page input.zoom-slider:not(.gm-size)")) saveSize("scenes", Number(el.value));
+};
+
+/** Like the one in Stash's lists. */
+const SizeSlider: React.FC<{ size: number; onChange: (size: number) => void }> = ({ size, onChange }) => (
+  <div className="zoom-slider-container gm-size-box">
+    <input
+      type="range"
+      className="zoom-slider form-control-range gm-size"
+      aria-label="Card size"
+      min={0}
+      max={3}
+      value={size}
+      onChange={(e) => {
+        onChange(Number(e.target.value));
+        saveSize("groups", Number(e.target.value));
+      }}
+    />
+  </div>
+);
+
+/** The least width of a main group's card per size, they grow to fill the row. */
+const WIDTHS = ["11.5rem", "16rem", "21rem", "26.5rem"];
+
 const TOP_SUBS = 10;
 
-const MainTiles: React.FC<{ all: G[]; mains: G[] }> = ({ all, mains }) => {
+const MainTiles: React.FC<{ all: G[]; mains: G[]; size: number }> = ({ all, mains, size }) => {
   const { Link } = PluginApi.libraries.ReactRouterDOM;
   return (
-    <div className="gm-mains">
+    <div className="gm-mains" style={{ "--gm-size": WIDTHS[size] } as React.CSSProperties}>
       {mains.map((m) => {
         const n = subsOf(all, m.id).length;
         const subs = topSubs(subsOf(all, m.id));
@@ -122,7 +167,9 @@ const topSubs = (subs: G[]) => [...subs].sort((a, b) => b.scene_count - a.scene_
 const GroupView: React.FC<{ all: G[]; main: G; picked: string[] }> = ({ all, main, picked }) => {
   const history = PluginApi.libraries.ReactRouterDOM.useHistory();
   const subs = subsOf(all, main.id);
-  const shown = picked.length ? all.filter((g) => picked.includes(g.id)) : [main];
+  const loose = picked.includes(LOOSE);
+  const looseCount = useSceneCount(loose ? looseFilter(main.id, subs.map((s) => s.id)) : null);
+  const shown = picked.length && !loose ? all.filter((g) => picked.includes(g.id)) : [main];
   const allView = !picked.length && subs.length > 0;
   useEffect(() => {
     setCardSubs(allView ? { main: main.id, subs: new Map(subs.map((s) => [s.id, shortName(main.name, s.name)])) } : null);
@@ -133,7 +180,7 @@ const GroupView: React.FC<{ all: G[]; main: G; picked: string[] }> = ({ all, mai
     history.push(pageUrl(main.id, pickSub(picked, id, e.shiftKey)));
   };
   const chip = (id: string | null, text: string, on: boolean) => (
-    <a key={id ?? "all"} href={pageUrl(main.id, id ? [id] : [])} onClick={go(id)} onMouseDown={(e) => e.shiftKey && e.preventDefault()} className={on ? "gm-chip gm-chip-on" : "gm-chip"}>
+    <a key={id ?? "all"} href={pageUrl(main.id, id ? [id] : [])} onClick={go(id)} onMouseDown={(e) => e.shiftKey && e.preventDefault()} className={`gm-chip${on ? " gm-chip-on" : ""}${id === LOOSE ? " gm-chip-loose" : ""}`}>
       {text}
     </a>
   );
@@ -143,12 +190,13 @@ const GroupView: React.FC<{ all: G[]; main: G; picked: string[] }> = ({ all, mai
         <Mount selector=".gm-page .pagination-index-container" className="gm-band-host" after>
           <div className="gm-finder gm-band">
             {chip(null, "All", !picked.length)}
+            {chip(LOOSE, NO_SUB, loose)}
             {subs.map((s) => chip(s.id, shortName(main.name, s.name), picked.includes(s.id)))}
           </div>
         </Mount>
       )}
-      <Scenes key={shown.map((g) => g.id).join(",")} groups={shown} />
-      {shown.every((g) => !g.scene_count) && <p className="gm-no-scenes">{picked.length > 1 ? "No scenes in these sub-groups" : noScenes(picked.length > 0)}</p>}
+      <Scenes key={shown.map((g) => g.id).join(",") + (loose ? LOOSE : "")} groups={shown} without={loose ? subs : []} />
+      {(loose ? looseCount === 0 : shown.every((g) => !g.scene_count)) && <p className="gm-no-scenes">{picked.length > 1 ? "No scenes in these sub-groups" : noScenes(picked.length > 0, loose)}</p>}
     </>
   );
 };
@@ -167,18 +215,26 @@ export const SCENES_VIEW = "group_manager_scenes";
 
 /** Stash's scene list. The groups (their sub-groups' scenes included) are added to every query, not shown as a filter tag.
  *  Its own view name: Stash keeps the sidebar's open/closed per view, closed by default. */
-const Scenes: React.FC<{ groups: G[] }> = ({ groups }) => {
+const Scenes: React.FC<{ groups: G[]; without: G[] }> = ({ groups, without }) => {
+  const { useLocation, useHistory } = PluginApi.libraries.ReactRouterDOM;
+  const { pathname, search } = useLocation();
+  const history = useHistory();
+  // Stash keeps the card size only in the address: once it has written its own there, the saved size is added
+  useEffect(() => {
+    const size = savedSize("scenes");
+    if (search && size !== NORMAL && !new URLSearchParams(search).has("z")) history.replace(`${pathname}${search}&z=${size}`);
+  }, [search]);
   const loading = PluginApi.hooks.useLoadComponents([PluginApi.loadableComponents.SceneList]);
   const { FilteredSceneList, LoadingIndicator } = PluginApi.components;
   const hook = React.useCallback(
     (f: ListFilter) => {
       const c = f.makeCriterion("groups");
       c.modifier = "INCLUDES";
-      c.value = { items: groups.map((g) => ({ id: g.id, label: g.name })), excluded: [], depth: -1 };
+      c.value = { items: groups.map((g) => ({ id: g.id, label: g.name })), excluded: without.map((g) => ({ id: g.id, label: g.name })), depth: without.length ? 0 : -1 };
       f.criteria = [...f.criteria.filter((x) => x.criterionOption.type !== "groups"), c];
       return f;
     },
-    [groups.map((g) => g.id).join(",")],
+    [[...groups, ...without].map((g) => g.id).join(",")],
   );
   if (loading) return <LoadingIndicator />;
   return <FilteredSceneList filterHook={hook} alterQuery view={SCENES_VIEW} />;

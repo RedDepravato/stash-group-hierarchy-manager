@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { FakeClient, ctxFor } from "./fake-client";
 import { library } from "./library";
 import { createGroup, deleteGroups, editGroups, groupsInScope, mergeGroups, moveGroup, renameGroup, TO_MAIN } from "../src/actions/groups";
-import { deleteScene, editScenes, groupScenes, markScene, markScenes, moveScenes, moveScenesHere, setSceneGroups, ungroupedScenes } from "../src/actions/scenes";
+import { deleteScene, editScenes, groupScenes, markScene, markScenes, moveScenes, moveScenesHere, scenesIn, setSceneGroups, ungroupedScenes } from "../src/actions/scenes";
 import { ClashError, RuleError } from "../src/model/rules";
 import { mergePlan } from "../src/model/merge";
 import { groupMoved, groupsDeleted, join, scenesMoved, scenesSaved } from "../src/model/messages";
@@ -12,7 +12,7 @@ import { findSibling, nameClashes, nearby } from "../src/model/names";
 import { Jobs } from "../src/ui/jobs";
 import { drawAllCovers } from "../src/actions/run";
 import { applyMainGroups, coversTurnedOn, isOurDefault, MAIN_GROUPS, mainGroupsFilter } from "../src/actions/settings";
-import { pageUrl, parsePage, pickSub, resolvePage, shortName } from "../src/actions/page";
+import { LOOSE, pageUrl, parsePage, pickSub, resolvePage, shortName } from "../src/actions/page";
 import { CUSTOM_COVER, pictureOf, shadeOf } from "../src/actions/picture";
 import { splitColumns, tileWeight } from "../src/ui/columns";
 
@@ -354,6 +354,15 @@ describe("Manage sub-group (a sub-group's page)", () => {
     expect(fake.lastLog().action).toBe("moveScenes");
   });
 
+  it("No sub-group: a main group's scenes that are in none of its sub-groups", async () => {
+    fake.lib.scenes["112"].groupIds = ["10", "12"];
+    fake.lib.scenes["190"].groupIds = ["10", "21"];
+    const loose = scenesIn(fake.lib, "10", true);
+    expect(loose).toContain("190");
+    expect(loose).not.toContain("112");
+    expect(scenesIn(fake.lib, "10")).toEqual(expect.arrayContaining(["112", "190"]));
+  });
+
   it("Move scenes in a main group: into one of its own sub-groups", async () => {
     await moveScenes(ctx, { picks: [{ sceneId: "112", from: "10" }], toId: "11" });
     expect(fake.sceneGroups("112")).toEqual(["Cooking", "Sports/Live"]);
@@ -664,6 +673,11 @@ describe("The plugin's page: /group-manager", () => {
     expect(resolvePage(groups, { id: "2", subs: [] })).toEqual({ main: "1", subs: ["2"] });
     expect(resolvePage(groups, { id: "1", subs: ["2", "4", "5"] })).toEqual({ main: "1", subs: ["2", "4"] });
     expect(resolvePage(groups, { id: "9", subs: [] })).toBeNull();
+    expect(resolvePage(groups, { id: "1", subs: [LOOSE] })).toEqual({ main: "1", subs: [], loose: true });
+    expect(pageUrl("1", [LOOSE])).toBe("/group-manager/1/none");
+    expect(pickSub(["2"], LOOSE, true)).toEqual([LOOSE]);
+    expect(pickSub([LOOSE], "2", true)).toEqual(["2"]);
+    expect(pickSub([LOOSE], LOOSE, false)).toEqual([]);
   });
 
   it("chips: a click picks one (again: All), shift adds or removes", () => {

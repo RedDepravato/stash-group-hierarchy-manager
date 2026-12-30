@@ -119,6 +119,12 @@ export function groupScenes(lib: Library, groupId: string, withSubs = false): st
     .map((s) => s.id);
 }
 
+/** What a page or window lists: the group's scenes with its sub-groups', or (`loose`) only those in none of its sub-groups. */
+export function scenesIn(lib: Library, groupId: string, loose = false): string[] {
+  const inSub = (id: string) => lib.scenes[id].groupIds.some((g) => lib.groups[g]?.parentId === groupId);
+  return loose ? groupScenes(lib, groupId).filter((id) => !inSub(id)) : groupScenes(lib, groupId, true);
+}
+
 export function ungroupedScenes(lib: Library, skipped: string[] = []): string[] {
   const ids = Object.values(lib.scenes)
     .filter((s) => s.groupIds.length === 0)
