@@ -158,6 +158,8 @@ interface ListFilter {
   makeCriterion(type: string): Criterion;
 }
 
+export const SCENES_VIEW = "group_manager_scenes";
+
 /** Stash's scene list. The groups (their sub-groups' scenes included) are added to every query, not shown as a filter tag.
  *  Its own view name: Stash keeps the sidebar's open/closed per view, closed by default. */
 const Scenes: React.FC<{ groups: G[] }> = ({ groups }) => {
@@ -174,7 +176,7 @@ const Scenes: React.FC<{ groups: G[] }> = ({ groups }) => {
     [groups.map((g) => g.id).join(",")],
   );
   if (loading) return <LoadingIndicator />;
-  return <FilteredSceneList filterHook={hook} alterQuery view="group_manager_scenes" />;
+  return <FilteredSceneList filterHook={hook} alterQuery view={SCENES_VIEW} />;
 };
 
 /** "Group Hierarchy" in Stash's top menu, after Groups, while the setting is on. */

@@ -9,6 +9,8 @@ import { groupScenes, markScenes, moveScenesHere } from "../../actions/scenes";
 import { CloseButton, GmModal, useLibrary, useSaver } from "../components/GmModal";
 import { ChosenScenes, FindScenes, pickedOf, withPicks } from "../components/FindScenes";
 import { GmTable, SceneCheck, SectionHeader } from "../components/shared";
+import { scenesMarked, scenesMoved } from "../../model/messages";
+import { toast } from "../toast";
 import { client, errorText, sceneInfo, type SceneInfo } from "../stash";
 import type { Done } from "./groups";
 
@@ -25,10 +27,16 @@ export const MarkScenesModal: React.FC<{ groupId: string; onHide: () => void }> 
   const save = () => {
     setBusy(true);
     saver.setError(null);
-    markScenes(client, lib!, groupId, picked).then(onHide, (e) => {
-      saver.setError(errorText(e));
-      setBusy(false);
-    });
+    markScenes(client, lib!, groupId, picked).then(
+      () => {
+        onHide();
+        toast(scenesMarked(picked.length)!);
+      },
+      (e) => {
+        saver.setError(errorText(e));
+        setBusy(false);
+      },
+    );
   };
   return (
     <GmModal
@@ -144,6 +152,7 @@ export const MoveHereModal: React.FC<Done & { groupId: string }> = ({ groupId, o
         onSaved?.(r.library);
         onHide();
       },
+      (r) => scenesMoved(r.log.scenes.length, target),
     );
 
   const target = lib?.groups[groupId]?.name ?? "";

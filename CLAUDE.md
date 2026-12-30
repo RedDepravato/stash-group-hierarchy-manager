@@ -26,6 +26,8 @@ What it does, install, build and the change log format: `README.md`. Ask the own
 ## Stash plugin API (v0.32.1)
 - React, react-bootstrap 1.x (Bootstrap 4), Apollo and Font Awesome 7 come from `window.PluginApi`. `src/shim/` maps the imports to them (esbuild `alias`). Never bundle a second React.
 - Patched: `ScenePage`, `SceneCard.Details` and `MainNavBar.UtilityItems` (after), `MainNavBar.MenuItems` (before, its children are the menu items, keyed by `eventKey`). `register.route` adds the page. The scene header (`.scene-tabs > div:first-child`) and the chip band (after the list's `.pagination-index-container`) can't be patched, so `Mount` in `menus.tsx` portals into them.
+- Ticked scenes: `FilteredSceneList` is patched too, and `ReadTicks` (`src/ui/selection.tsx`) reads the `listSelect` prop of the toolbar Stash draws in it. `onSelectNone` clears them.
+- The message after a save is the `say` argument of `saver.run`, with its text from `src/model/messages.ts`.
 - `MainNavBar.UtilityItems` is drawn twice (wide and narrow screens). Anything with state there must run once (`CoversQuestion`, `CoversTurnedOn`).
 - The page's scenes are `PluginApi.components.FilteredSceneList` (after `useLoadComponents([loadableComponents.SceneList])`). Its `filterHook` adds the group through `filter.makeCriterion("groups")`. Its sidebar is `position: fixed`, so anything the page draws above the list moves over with it (CSS). Its `view` (`group_manager_scenes`) remembers if the sidebar is open. Without a view it opens on every load.
 - Dropdown menus need `popperConfig={{ strategy: "fixed" }}`, otherwise modals and Stash's headers cut them off. Stash limits `.dropdown-menu` to 300px with its own scrollbar, so a menu with its own scrolling list removes that limit.

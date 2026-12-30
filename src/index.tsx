@@ -4,7 +4,8 @@ import React from "react";
 import { PluginApi } from "./shim/api";
 import { SceneButton } from "./ui/menus";
 import { CoversQuestion, CoversTurnedOn, RedrawInStash } from "./ui/modals/setup";
-import { CardSubs, GroupManagerPage, MenuItem } from "./ui/page";
+import { CardSubs, GroupManagerPage, MenuItem, SCENES_VIEW } from "./ui/page";
+import { ReadTicks } from "./ui/selection";
 import { PAGE } from "./actions/page";
 import { applyMainGroups } from "./actions/settings";
 import { client, loadSettings, refreshSettings } from "./ui/stash";
@@ -70,6 +71,19 @@ patch.after("SceneCard.Details", (...args: Args) => {
   return (
     <>
       <CardSubs key="gm-card-subs" scene={props.scene} />
+      {result}
+    </>
+  );
+});
+
+// Stash's scene list on the plugin's page: which scenes are ticked
+patch.after("FilteredSceneList", (...args: Args) => {
+  const props = args[0] as { view?: string };
+  const result = args[args.length - 1] as React.ReactNode;
+  if (props.view !== SCENES_VIEW) return result;
+  return (
+    <>
+      <ReadTicks key="gm-ticks" list={result} />
       {result}
     </>
   );

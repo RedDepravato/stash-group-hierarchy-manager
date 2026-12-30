@@ -4,12 +4,14 @@ import React, { useEffect, useState } from "react";
 import { Alert, Button, Form, ProgressBar } from "react-bootstrap";
 import type { Picture } from "../../model/types";
 import { defaultPicture } from "../../actions/picture";
-import { drawAllCovers, type Redraw } from "../../actions/run";
+import { drawAllCovers, type Redraw, type SaveResult } from "../../actions/run";
 import { drawCover } from "../cover";
 import type { Settings } from "../../client/types";
 import { applyMainGroups, coversTurnedOn } from "../../actions/settings";
 import { askCovers, client, currentSettings, errorText, loadSettings, refreshStash, storeSettings } from "../stash";
 import { CloseButton, GmModal, useSaver } from "../components/GmModal";
+import { coversDrawn, join } from "../../model/messages";
+import { toast } from "../toast";
 import { ConfirmButton } from "../components/shared";
 
 /** The example tree: normal names, the covers the plugin would draw (a sub-group takes its main group's colour). */
@@ -67,6 +69,8 @@ const initial = (s: Settings | null): Record<Key, boolean> => ({
   onlyMainGroups: s?.onlyMainGroups !== false,
 });
 
+const drawn = (r: SaveResult & { value: number }) => coversDrawn(r.value);
+
 /** Stores the settings, sets or removes the Groups page default, and when covers is newly on, draws the missing covers and re-draws the plugin's own. */
 function useApply(onDone: () => void) {
   const saver = useSaver();
@@ -87,11 +91,14 @@ function useApply(onDone: () => void) {
       return;
     }
     setBusy(false);
-    if (v.covers && before?.covers !== true) saver.run((ctx) => drawAllCovers({ ...ctx, covers: true }, "drawn"), () => onDone());
-    else onDone();
+    if (v.covers && before?.covers !== true) saver.run((ctx) => drawAllCovers({ ...ctx, covers: true }, "drawn"), () => onDone(), (r) => join("Settings saved", coversDrawn(r.value)));
+    else {
+      onDone();
+      if (JSON.stringify(initial(before)) !== JSON.stringify(v)) toast("Settings saved");
+    }
   };
   /** the Re-draw all cover images button: at once, and the window stays open */
-  const redraw = (how: Redraw) => saver.run((ctx) => drawAllCovers(ctx, how), () => undefined);
+  const redraw = (how: Redraw) => saver.run((ctx) => drawAllCovers(ctx, how), () => undefined, drawn);
   return { saver, busy, err, apply, redraw };
 }
 
@@ -254,7 +261,7 @@ export const CoversTurnedOn: React.FC = () => {
     await client.setCoversSeen(true).catch(() => undefined);
     setShow(false);
   };
-  const redraw = (how: Redraw) => saver.run((ctx) => drawAllCovers({ ...ctx, covers: true }, how), close);
+  const redraw = (how: Redraw) => saver.run((ctx) => drawAllCovers({ ...ctx, covers: true }, how), close, drawn);
   return (
     <GmModal
       title="Re-draw cover images?"
@@ -297,8 +304,8 @@ export const RedrawInStash: React.FC = () => {
         label="Re-draw all cover images"
         confirm="Keep covers from elsewhere"
         disabled={saver.saving}
-        onConfirm={() => saver.run((ctx) => drawAllCovers({ ...ctx, covers: true }, "drawn"), () => undefined)}
-        other={{ label: "Replace every cover", onConfirm: () => saver.run((ctx) => drawAllCovers({ ...ctx, covers: true }, "all"), () => undefined) }}
+        onConfirm={() => saver.run((ctx) => drawAllCovers({ ...ctx, covers: true }, "drawn"), () => undefined, drawn)}
+        other={{ label: "Replace every cover", onConfirm: () => saver.run((ctx) => drawAllCovers({ ...ctx, covers: true }, "all"), () => undefined, drawn) }}
       />
       {saver.saving && <ProgressBar animated now={p?.total ? (p.done / p.total) * 100 : 0} />}
       {saver.error && <span className="text-danger">{saver.error}</span>}

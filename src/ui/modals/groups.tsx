@@ -13,6 +13,7 @@ import { PluginApi } from "../../shim/api";
 import { currentSettings } from "../stash";
 import { CoverFields, coverEdit, CoverPreview, coverReady, GroupForm, type CoverValue, type GroupFormValue } from "../components/GroupForm";
 import { PillSelect } from "../components/PillSelect";
+import { groupMoved, groupsDeleted, groupsSaved } from "../../model/messages";
 import { GmTable, GroupPreview, GroupSelect, TOP } from "../components/shared";
 
 export interface Done {
@@ -65,6 +66,8 @@ export const NewGroupModal: React.FC<Done & { parentId?: string | null; lockPare
         onSaved?.(r.library, { created: (r as { value?: string }).value });
         onHide();
       },
+      // made from inside another window: that one isn't finished yet
+      (r) => (library ? null : `${r.library.groups[r.value].name} created`),
     );
   return (
     <GmModal
@@ -168,6 +171,7 @@ export const MassEditGroupsModal: React.FC<Done & { mainId?: string }> = ({ onHi
         onSaved?.(r.library);
         onHide();
       },
+      () => groupsSaved(changed.length),
       (e) => {
         if (!(e instanceof ClashError) || !e.forId || !rows[e.forId]) return false;
         setRowError({ id: e.forId, text: e.message });
@@ -289,6 +293,7 @@ export const EditGroupModal: React.FC<Done & { groupId: string }> = ({ onHide, o
         onSaved?.(r.library);
         onHide();
       },
+      (r) => `${r.library.groups[edit.id].name} saved`,
     );
   return (
     <GmModal
@@ -362,6 +367,7 @@ export const MoveGroupModal: React.FC<Done & { groupId?: string; from?: string[]
         onSaved?.(r.library, { movedTo: onClash === "merge" ? clash! : id! });
         onHide();
       },
+      (r) => groupMoved(lib!, r.library, id!, onClash === "merge" ? clash! : undefined),
       (e) => {
         // a second clash (a typed name) keeps Merge on the first group
         if (!(e instanceof ClashError) || clash) return false;
@@ -588,6 +594,7 @@ export const MergeGroupsModal: React.FC<Done & { groupId?: string; from?: string
         onSaved?.(r.library, { movedTo: a! });
         onHide();
       },
+      (r) => `${shortName(lib!, lib!.groups[b!])} merged into ${r.library.groups[a!].name}`,
     );
   return (
     <GmModal
@@ -673,6 +680,7 @@ export const DeleteGroupsModal: React.FC<Done & { mainId?: string; groupId?: str
         onSaved?.(r.library);
         onHide();
       },
+      () => groupsDeleted(ids.length),
     );
   // what is deleted, a main group's sub-groups counted with it
   const roots = lib ? ids.map((id) => lib.groups[id]).filter((g) => !g.parentId || !ids.includes(g.parentId)) : [];

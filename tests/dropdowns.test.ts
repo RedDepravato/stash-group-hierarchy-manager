@@ -6,6 +6,7 @@ import { createGroup, deleteGroups, editGroups, groupsInScope, mergeGroups, move
 import { deleteScene, editScenes, groupScenes, markScene, markScenes, moveScenes, moveScenesHere, setSceneGroups, ungroupedScenes } from "../src/actions/scenes";
 import { ClashError, RuleError } from "../src/model/rules";
 import { mergePlan } from "../src/model/merge";
+import { groupMoved, groupsDeleted, join, scenesMoved, scenesSaved } from "../src/model/messages";
 import { hereEdits, liveMarks, parentsIn } from "../src/model/marks";
 import { findSibling, nameClashes, nearby } from "../src/model/names";
 import { Jobs } from "../src/ui/jobs";
@@ -677,6 +678,25 @@ describe("The plugin's page: /group-manager", () => {
   it("chips show the sub-group's own name", () => {
     expect(shortName("Music", "Music/Live")).toBe("Live");
     expect(shortName("Music", "Musicals")).toBe("Musicals");
+  });
+});
+
+describe("The message after a save", () => {
+  it("amounts, and nothing when nothing changed", () => {
+    expect(scenesMoved(1, "Travel/Beach")).toBe("1 scene moved to Travel/Beach");
+    expect(scenesMoved(3, "Archive")).toBe("3 scenes moved to Archive");
+    expect(scenesSaved(0)).toBeNull();
+    expect(join(scenesMoved(3, "Archive"), groupsDeleted(1))).toBe("3 scenes moved to Archive, 1 group deleted");
+    expect(join(null, groupsDeleted(0))).toBeNull();
+  });
+
+  it("a moved group: under a main group, on its own, or merged", async () => {
+    const before = structuredClone(fake.lib);
+    await moveGroup(ctx, { id: "12", parentId: "50" });
+    expect(groupMoved(before, fake.lib, "12")).toBe("Running moved to Archive");
+    await moveGroup(ctx, { id: "12", parentId: null });
+    expect(groupMoved(before, fake.lib, "12")).toBe("Running is now a main group");
+    expect(groupMoved(before, fake.lib, "12", "21")).toBe("Running merged into Travel/Live");
   });
 });
 

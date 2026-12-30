@@ -91,10 +91,29 @@ export async function open(page: Page, stash: Stash, group?: string) {
   await expect(page.getByRole("button", { name: "Group Actions", exact: true })).toBeVisible();
 }
 
+/** Ticks scenes on the page with Stash's own checkbox on their cards. */
+export async function tick(page: Page, clips: string[]) {
+  for (const c of clips) {
+    const box = page.locator(".scene-card", { hasText: c }).locator("input.card-check");
+    // an event, not a mouse click: the list can still be moving, and a click beside the box opens the scene
+    await box.dispatchEvent("click");
+    await expect(box).toBeChecked();
+  }
+}
+
+/** Clicks an item in one of the plugin's menus that opens no window. */
+export async function choose(page: Page, button: string, item: string) {
+  await page.locator(".gm-entry", { hasText: new RegExp(`${button}$`) }).click();
+  await page.locator(".gm-menu.show .dropdown-item").getByText(item, { exact: true }).click();
+}
+
+/** The message at the top of the page. */
+export const expectToast = (page: Page, text: string) => expect(page.locator(".gm-toast")).toHaveText(text);
+
 /** Picks an item in one of the plugin's menus and returns the window it opens, once loaded. */
 export async function menu(page: Page, button: "Group Hierarchy" | "Group Actions" | "Sub-group Actions", item: string): Promise<Locator> {
   await page.locator(".gm-entry", { hasText: new RegExp(`${button}$`) }).click();
-  await page.locator(".gm-menu.show .dropdown-item", { hasText: new RegExp(`^${item}( \\(\\d+( marked)?\\))?$`) }).click();
+  await page.locator(".gm-menu.show .dropdown-item", { hasText: new RegExp(`^${item}( \\(\\d+( marked| selected)?\\))?$`) }).click();
   return dialog(page);
 }
 

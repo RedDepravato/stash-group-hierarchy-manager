@@ -4,12 +4,14 @@ import { Button, Form, Spinner } from "react-bootstrap";
 import type { Library } from "../../model/types";
 import type { Pick } from "../../model/marks";
 import { findSibling, nearby, sceneLabel } from "../../model/names";
-import { deleteScene, editScenes, moveScenes, setSceneGroups, ungroupedScenes, type SceneEdit } from "../../actions/scenes";
+import { deleteScene, editScenes, groupScenes, moveScenes, setSceneGroups, ungroupedScenes, type SceneEdit } from "../../actions/scenes";
 import { CloseButton, ConfirmModal, GmModal, useLibrary, useSaver } from "../components/GmModal";
 import { GmTable, GroupPicker, GroupSelect, GroupTree } from "../components/shared";
 import { ChosenScenes, FindScenes } from "../components/FindScenes";
 import { PluginApi } from "../../shim/api";
 import { createGroup } from "../../actions/groups";
+import { scenesMoved, scenesSaved } from "../../model/messages";
+import { toast } from "../toast";
 import { errorText, makeCtx, refreshStash } from "../stash";
 import { Jobs, type SceneEdit as SceneEditInput } from "../jobs";
 import { NewGroupModal, onEnter, type Done } from "./groups";
@@ -32,23 +34,35 @@ const inGroup = (lib: Library, id: string) =>
     .filter((s) => s.groupIds.includes(id))
     .sort((a, b) => sceneLabel(a).localeCompare(sceneLabel(b)));
 
+/** Scenes ticked on the page. None: the window has all of the group's. */
+interface Ticked {
+  ticked?: string[];
+  /** they're saved: the page's ticks can go */
+  onUsed?: () => void;
+}
+
 // ---------- Mass-edit scenes ----------
-export const MassEditScenesModal: React.FC<Done & { groupId: string }> = ({ onHide, onSaved, groupId }) => {
+export const MassEditScenesModal: React.FC<Done & Ticked & { groupId: string }> = ({ onHide, onSaved, groupId, ticked, onUsed }) => {
   const { lib, error } = useLibrary();
   const saver = useSaver();
   const [rows, setRows] = useState<Record<string, { title: string; studioId: string | null }>>({});
-  const scenes = useMemo(() => (lib ? inGroup(lib, groupId) : []), [lib, groupId]);
+  const scenes = useMemo(() => (lib ? inGroup(lib, groupId).filter((s) => !ticked?.length || ticked.includes(s.id)) : []), [lib, groupId]);
   useEffect(() => setRows(Object.fromEntries(scenes.map((s) => [s.id, { title: s.title, studioId: s.studioId }]))), [scenes]);
   const edits: SceneEdit[] = scenes
     .filter((s) => rows[s.id] && (rows[s.id].title !== s.title || rows[s.id].studioId !== s.studioId))
     .map((s) => ({ id: s.id, title: rows[s.id].title, studioId: rows[s.id].studioId }));
   const save = () =>
     saver.run(
-      (ctx) => editScenes(ctx, edits),
+      async (ctx) => {
+        const r = await editScenes(ctx, edits);
+        onUsed?.();
+        return r;
+      },
       (r) => {
         onSaved?.(r.library);
         onHide();
       },
+      (r) => scenesSaved(r.log.scenes.length),
     );
   return (
     <GmModal
@@ -99,22 +113,27 @@ export const MassEditScenesModal: React.FC<Done & { groupId: string }> = ({ onHi
 // ---------- Move scenes ----------
 const NEW = "new";
 
-export const MoveScenesModal: React.FC<Done & { groupId: string }> = ({ onHide, onSaved, groupId }) => {
+export const MoveScenesModal: React.FC<Done & Ticked & { groupId: string }> = ({ onHide, onSaved, groupId, ticked: preset = [], onUsed }) => {
   const { lib, error } = useLibrary();
   const saver = useSaver();
-  const [ticked, setTicked] = useState<Pick[]>([]);
+  const [ticked, setTicked] = useState<Pick[]>(() => preset.map((sceneId) => ({ sceneId, from: groupId })));
   const [from, setFrom] = useState(groupId);
   const [to, setTo] = useState<string | null>(null);
   const [main, setMain] = useState<string | null>(null);
   const [name, setName] = useState("");
   useEffect(() => {
-    if (lib && !main) setMain(lib.groups[groupId]?.parentId ?? groupId);
+    if (!lib) return;
+    if (!main) setMain(lib.groups[groupId]?.parentId ?? groupId);
+    // ticked on the page, but no longer in the group
+    const own = new Set(groupScenes(lib, groupId, true));
+    setTicked((t) => t.filter((p) => own.has(p.sceneId)));
   }, [lib]);
   const isNew = to === NEW;
   const taken = lib && isNew && main && name.trim() ? findSibling(lib, main, name) : null;
   /** scenes in the picked group already */
   const there = (id: string) => !!lib && !!to && lib.scenes[id].groupIds.includes(to);
-  const picks = ticked.filter((p) => !there(p.sceneId));
+  const picks = ticked.filter((p) => lib?.scenes[p.sceneId] && !there(p.sceneId));
+  const changed = ticked.map((p) => p.sceneId + p.from).sort().join() !== preset.map((id) => id + groupId).sort().join();
   const subs = lib?.groups[groupId]?.subIds ?? [];
   const ready = picks.length > 0 && (isNew ? !!main && !!name.trim() && !taken : !!to);
   // the target's id from the move itself: after "Delete" on the emptied groups, the result is the delete's
@@ -124,19 +143,21 @@ export const MoveScenesModal: React.FC<Done & { groupId: string }> = ({ onHide, 
       async (ctx) => {
         const r = await moveScenes(ctx, isNew ? { picks, newGroup: { name, parentId: main! } } : { picks, toId: to! });
         target.current = r.value;
+        onUsed?.();
         return r;
       },
       (r) => {
         onSaved?.(r.library, { movedTo: target.current ?? undefined });
         onHide();
       },
+      (r) => scenesMoved(r.log.scenes.length, r.library.groups[r.value].name),
     );
   return (
     <GmModal
       className="gm-pair gm-here"
       title={lib ? `Move scenes from ${lib.groups[groupId]?.name}` : "Move scenes"}
       onHide={onHide}
-      dirty={ticked.length > 0 || !!to}
+      dirty={changed || !!to}
       saver={saver}
       loading={!lib}
       loadError={error}
@@ -309,6 +330,7 @@ export const SceneGroupsModal: React.FC<Done & { sceneId: string; queue?: QueueP
         onSaved?.(r.library);
         onHide();
       },
+      (r) => (r.log.scenes.length ? "Scene saved" : null),
     );
   };
   // Delete (the queue): the chain's saves finish first, then the scene and its video file are deleted and the next scene shows
@@ -479,7 +501,7 @@ const setSkipped = (ids: string[]) => localStorage.setItem(SKIPPED, JSON.stringi
 
 /** The scene queue. Without `scenes`: the ungrouped scenes, skipped ones last (remembered in the browser).
  *  With `scenes`: that list as it is when the queue opens, skips only for this run. */
-export const ReviewQueue: React.FC<Done & { title?: string; scope?: string; scenes?: (lib: Library) => string[] }> = ({ onHide, onSaved, title = "Review ungrouped scenes", scope, scenes }) => {
+export const ReviewQueue: React.FC<Done & { title?: string; scope?: string; scenes?: (lib: Library) => string[]; onUsed?: () => void }> = ({ onHide, onSaved, title = "Review ungrouped scenes", scope, scenes, onUsed }) => {
   const { lib: first, error } = useLibrary();
   const [lib, setLib] = useState<Library | null>(null);
   const [ids, setIds] = useState<string[] | null>(null);
@@ -492,6 +514,8 @@ export const ReviewQueue: React.FC<Done & { title?: string; scope?: string; scen
   const idsRef = useRef<string[]>([]);
   const failedRef = useRef(failed);
   failedRef.current = failed;
+  /** past the last scene, not stopped */
+  const finished = useRef(false);
   const jobsRef = useRef<Jobs | null>(null);
   if (!jobsRef.current)
     jobsRef.current = new Jobs({
@@ -513,6 +537,7 @@ export const ReviewQueue: React.FC<Done & { title?: string; scope?: string; scen
         setFailed({ edit, error: e });
         setIndex(idsRef.current.indexOf(edit.sceneId));
         setClosing(false);
+        finished.current = false;
       },
       onChange: () => redraw((n) => n + 1),
     });
@@ -530,8 +555,10 @@ export const ReviewQueue: React.FC<Done & { title?: string; scope?: string; scen
     setFailed(null);
     let i = index + 1;
     while (i < idsRef.current.length && jobs.has(idsRef.current[i])) i++;
-    if (i >= idsRef.current.length) setClosing(true);
-    else setIndex(i);
+    if (i >= idsRef.current.length) {
+      finished.current = true;
+      setClosing(true);
+    } else setIndex(i);
   };
   // closing waits for the saves under the full-window spinner, and a failed one brings its scene back instead
   useEffect(() => {
@@ -541,7 +568,12 @@ export const ReviewQueue: React.FC<Done & { title?: string; scope?: string; scen
       while (jobs.busy) await jobs.idle();
       if (!on || failedRef.current) return;
       await refreshStash();
-      if (on) onHide();
+      if (!on) return;
+      onHide();
+      if (!finished.current) return;
+      onUsed?.();
+      const text = scenesSaved(done.saved.size);
+      if (text) toast(text);
     })();
     return () => {
       on = false;

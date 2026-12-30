@@ -34,6 +34,8 @@ On a scene's page, click **Manage group(s)** to change the title, studio and gro
 ## Moving scenes between groups
 If you're in the group the scenes are in now, use **Move scenes**. Pick where they go, tick the scenes and click Move. In a main group you can choose all its scenes or only those in one sub-group.
 
+You can also tick scenes on the page first, using the checkbox on their cards. **Move scenes** then opens with those scenes already picked, and **Mark for moving** marks them at once. **Mass-edit scenes** and **Review scenes** only show the scenes you ticked.
+
 To collect scenes from several groups first:
 
 1. Use **Mark for moving** in a main group or sub-group to pick scenes, or on a scene's page to mark that scene. This doesn't change any groups yet.

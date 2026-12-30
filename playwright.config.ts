@@ -16,7 +16,7 @@ export default defineConfig({
   use: {
     viewport: { width: 1400, height: 1000 },
     actionTimeout: 15_000,
-    screenshot: "only-on-failure",
+    screenshot: process.env.CI ? "only-on-failure" : "off",
     trace: process.env.CI ? "retain-on-failure" : "off",
     launchOptions: { executablePath: local },
   },
