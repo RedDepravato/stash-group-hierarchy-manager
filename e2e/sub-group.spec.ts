@@ -105,19 +105,23 @@ test("Delete: the scenes go to the main group", async ({ page, stash }) => {
   await expectAt(page, stash, "Travel");
 });
 
-test("Mark for moving, then Move scenes here: one of the marked scenes, the other stays marked", async ({ page, stash }) => {
+test("Mark for moving", async ({ page, stash }) => {
   await open(page, stash, "Travel/Beach");
-  let d = await menu(page, "Sub-group Actions", "Mark for moving");
+  const d = await menu(page, "Sub-group Actions", "Mark for moving");
   await d.getByLabel("All", { exact: true }).check();
   await finish(page, d, "Mark");
+  expect(await stash.marked()).toEqual(["Travel/Beach: Beach Day, Beach Weekend, Dog Beach"]);
+});
+
+test("Move scenes here: one of the marked scenes, the others stay marked", async ({ page, stash }) => {
+  await stash.mark("Travel/Beach", ["Beach Day", "Beach Weekend", "Dog Beach"]);
   await open(page, stash, "Nature/Lakes");
-  d = await menu(page, "Sub-group Actions", "Move scenes here");
+  const d = await menu(page, "Sub-group Actions", "Move scenes here");
   await d.getByRole("checkbox", { name: "Beach Day" }).check();
   await button(d, "Move").click();
   await finish(page, d, "Move");
   await stash.load();
   expect(stash.groupsOf("Beach Day")).toEqual(["Nature/Lakes"]);
   expect(stash.groupsOf("Dog Beach")).toEqual(["Pets/Dogs", "Travel/Beach"]);
-  d = await menu(page, "Sub-group Actions", "Move scenes here");
-  await expect(d.getByLabel("Travel/Beach, 2 scenes", { exact: true })).toBeVisible();
+  expect(await stash.marked()).toEqual(["Travel/Beach: Beach Weekend, Dog Beach"]);
 });

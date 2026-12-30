@@ -93,16 +93,20 @@ test("Delete groups: this main group with its sub-groups, scenes end up without 
   await expect.poll(() => new URL(page.url()).pathname).toBe("/group-manager");
 });
 
-test("Mark for moving, then Move scenes here: marked and found scenes, with a confirm step", async ({ page, stash }) => {
+test("Mark for moving", async ({ page, stash }) => {
   await open(page, stash, "Sports");
-  let d = await menu(page, "Group Actions", "Mark for moving");
+  const d = await menu(page, "Group Actions", "Mark for moving");
   await d.getByRole("checkbox", { name: "Trail Race" }).check();
   await d.getByRole("checkbox", { name: "Lake Swim" }).check();
   await finish(page, d, "Mark");
+  expect(await stash.marked()).toEqual(["Sports: Lake Swim, Trail Race"]);
   expect(stash.log()).toEqual([]);
+});
 
+test("Move scenes here: marked and found scenes, with a confirm step", async ({ page, stash }) => {
+  await stash.mark("Sports", ["Trail Race", "Lake Swim"]);
   await open(page, stash, "Nature");
-  d = await menu(page, "Group Actions", "Move scenes here");
+  const d = await menu(page, "Group Actions", "Move scenes here");
   await d.getByLabel("Sports, 2 scenes", { exact: true }).check();
   await d.getByText("Find scenes").click();
   await pick(d, 0, "Pets");
@@ -119,7 +123,5 @@ test("Mark for moving, then Move scenes here: marked and found scenes, with a co
   expect(stash.groupsOf("Dog Beach")).toEqual(["Nature", "Travel/Beach"]);
   expect(stash.groupsOf("Lake Swim")).toEqual(["Nature"]);
   expect(stash.groupsOf("Trail Race")).toEqual(["Nature", "Travel/Mountains"]);
-  d = await menu(page, "Group Actions", "Move scenes here");
-  await d.getByText("Marked for moving").click();
-  await expect(d.getByText("No scenes are marked for moving")).toBeVisible();
+  expect(await stash.marked()).toEqual([]);
 });

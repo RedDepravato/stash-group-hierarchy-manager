@@ -17,8 +17,8 @@ What it does, install, build and the change log format: `README.md`. Ask the own
 ## Build and test
 - `npm run build` = typecheck + vitest + esbuild. Commit `plugin/group-manager.js` with the source.
 - Test Stash: a second Stash container called `stash-test` on port 9998, no key. `npm run seed-test` resets it to `tools/demo-library.json`, which the end-to-end tests also use. After a build, run `mutation{reloadPlugins}` on it and do a hard reload in the browser.
-- **End-to-end tests (`e2e/`):** when a change to functionality requires changing one, ask the owner first. Say which test and what changes. New functionality gets one main run from each place it can be used, no edge cases.
-- **After a change, run only `npm run build`** (it includes the unit tests). Don't run the end-to-end tests here: they run in the pull request.
+- **End-to-end tests (`e2e/`):** one test per item in each dropdown, because the same item in another dropdown is its own feature. A new item gets its test in the same change, no edge cases. When a change requires changing an existing test, ask the owner first. Say which test and what changes.
+- **After a change:** `npm run build` (it includes the unit tests), then only the end-to-end tests that are new, changed or about what you changed: `npx playwright test <file> -g "<name>"`. Never run all of them here. That happens in the pull request.
 
 ## Stash plugin API (v0.32.1)
 - React, react-bootstrap 1.x (Bootstrap 4), Apollo and Font Awesome 7 come from `window.PluginApi`. `src/shim/` maps the imports to them (esbuild `alias`). Never bundle a second React.

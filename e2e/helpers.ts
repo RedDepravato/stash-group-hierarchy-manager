@@ -1,6 +1,7 @@
 // What every end-to-end test starts from: a freshly seeded Stash, and short words for the plugin's windows.
 import { test as base, expect, type Locator, type Page } from "@playwright/test";
 import { GraphqlClient, type Exec } from "../src/client/graphql";
+import { markScenes } from "../src/actions/scenes";
 import type { Group, Library } from "../src/model/types";
 import { connect, seed, type Target } from "../tools/seed";
 import { docker, PLUGIN, target } from "./stash";
@@ -51,6 +52,14 @@ export class Stash {
   log(): { action: string; groups: unknown[]; scenes: unknown[]; error?: string }[] {
     const t = docker("exec", this.at.container, "sh", "-c", `cat ${LOG} 2>/dev/null || true`);
     return t.split("\n").filter(Boolean).map((l) => JSON.parse(l));
+  }
+  /** scenes marked for moving, as "group: clips", newest first */
+  async marked(): Promise<string[]> {
+    const clip = (id: string) => this.lib.scenes[id].file.replace(".mp4", "");
+    return (await new GraphqlClient(this.exec).getMarks()).map((b) => `${b.from ? this.lib.groups[b.from].name : "scene page"}: ${b.sceneIds.map(clip).sort().join(", ")}`);
+  }
+  async mark(group: string, clips: string[]) {
+    await markScenes(new GraphqlClient(this.exec), this.lib, this.group(group).id, clips.map((c) => this.scene(c).id));
   }
   files(): string[] {
     return docker("exec", this.at.container, "ls", "/videos").split("\n");

@@ -38,6 +38,7 @@ test("Move", async ({ page, stash }) => {
   await expect(d.getByText("A main group with sub-groups can't be moved")).toBeVisible();
   await pick(d, 0, "Gaming");
   await pick(d, 1, "Home");
+  await expect(d.locator(".gm-mt-new")).toHaveText(["Gaming", "Puzzle Level.mp4", "Racing Final.mp4"]);
   await finish(page, d, "Move");
   await stash.load();
   expect(stash.parent("Home/Gaming")).toBe("Home");
