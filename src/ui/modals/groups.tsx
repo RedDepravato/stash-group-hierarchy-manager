@@ -14,7 +14,7 @@ import { currentSettings } from "../stash";
 import { CoverFields, coverEdit, CoverPreview, coverReady, GroupForm, type CoverValue, type GroupFormValue } from "../components/GroupForm";
 import { PillSelect } from "../components/PillSelect";
 import { groupMoved, groupsDeleted, groupsSaved } from "../../model/messages";
-import { GmTable, GroupPreview, GroupSelect, TOP } from "../components/shared";
+import { GmTable, GroupPreview, GroupSelect, SubPick, TOP, type Among } from "../components/shared";
 
 export interface Done {
   onHide: () => void;
@@ -265,13 +265,15 @@ export const MassEditGroupsModal: React.FC<Done & { mainId?: string }> = ({ onHi
 };
 
 // ---------- Edit (one group) ----------
-export const EditGroupModal: React.FC<Done & { groupId: string }> = ({ onHide, onSaved, groupId }) => {
+export const EditGroupModal: React.FC<Done & Among & { groupId: string }> = ({ onHide, onSaved, groupId: first, among }) => {
   const { lib, error } = useLibrary();
   const saver = useSaver();
+  const [groupId, setGroupId] = useState(first);
   const [v, setV] = useState<GroupFormValue | null>(null);
+  const saved = (l: Library, x: Group): GroupFormValue => ({ name: shortName(l, x), description: x.description, picture: x.picture, custom: !!uploaded(x) });
   const g = lib?.groups[groupId];
   useEffect(() => {
-    if (lib && g && !v) setV({ name: shortName(lib, g), description: g.description, picture: g.picture, custom: !!uploaded(g) });
+    if (lib && g && !v) setV(saved(lib, g));
   }, [lib]);
   const covers = currentSettings()?.covers === true;
   const current = g ? uploaded(g) : null;
@@ -313,7 +315,20 @@ export const EditGroupModal: React.FC<Done & { groupId: string }> = ({ onHide, o
       }
     >
       {lib && v && (
+        <SubPick
+          lib={lib}
+          among={among}
+          value={groupId}
+          disabled={Object.keys(edit).length > 1}
+          onChange={(id) => {
+            setGroupId(id);
+            setV(saved(lib, lib.groups[id]));
+          }}
+        />
+      )}
+      {lib && v && (
         <GroupForm
+          key={groupId}
           value={v}
           onEnter={onEnter(save, ok)}
           nameError={taken ? `"${taken.name}" already exists` : null}
@@ -330,7 +345,7 @@ export const EditGroupModal: React.FC<Done & { groupId: string }> = ({ onHide, o
 };
 
 // ---------- Move ----------
-/** Move one group (fixed as `groupId`, or picked from `from`) under a main group, or make it a main group. */
+/** Move one group (picked from `from`, starting on `groupId`) under a main group, or make it a main group. */
 export const MoveGroupModal: React.FC<Done & { groupId?: string; from?: string[] }> = ({ onHide, onSaved, groupId, from }) => {
   const { lib, error } = useLibrary();
   const saver = useSaver();
@@ -390,7 +405,7 @@ export const MoveGroupModal: React.FC<Done & { groupId?: string; from?: string[]
   return (
     <GmModal
       className="gm-pair"
-      title={groupId && lib?.groups[groupId] ? `Move ${lib.groups[groupId].name} to…` : "Move"}
+      title={groupId && g ? `Move ${g.name} to…` : "Move"}
       onHide={onHide}
       dirty={id !== (groupId ?? null) || !!target}
       saver={saver}
@@ -427,7 +442,7 @@ export const MoveGroupModal: React.FC<Done & { groupId?: string; from?: string[]
             left={
               <>
                 <Form.Label>Group</Form.Label>
-                {groupId ? (
+                {groupId && !from ? (
                   <div className="form-control-plaintext">
                     <b>{g?.name}</b>
                   </div>
@@ -435,7 +450,9 @@ export const MoveGroupModal: React.FC<Done & { groupId?: string; from?: string[]
                   <GroupSelect
                     lib={lib}
                     value={id}
-                    onChange={(v) => {
+                    base={groupId}
+                    onChange={(x) => {
+                      const v = x ?? groupId ?? null;
                       setId(v);
                       if (!fits(v, target)) setTarget("");
                     }}
@@ -526,11 +543,11 @@ const MergeConfirm: React.FC<{ lib: Library; plan: MergePlan; from: string; into
   );
 };
 
-/** One group (the source: picked from `from`, or fixed as `groupId`) goes into another, any group. The source is deleted. */
+/** One group (the source: picked from `from`, starting on `groupId`) goes into another, any group. The source is deleted. */
 export const MergeGroupsModal: React.FC<Done & { groupId?: string; from?: string[]; label?: string }> = ({ onHide, onSaved, groupId, from, label = "Group" }) => {
   const { lib, error } = useLibrary();
   const saver = useSaver();
-  // own: fixed or picked from `from`, other: any group. Swapped: other goes into own, each keeping its own choices
+  // own: picked from `from`, other: any group. Swapped: other goes into own, each keeping its own choices
   const [own, setOwn] = useState<string | null>(groupId ?? null);
   const [other, setOther] = useState<string | null>(null);
   const [swapped, setSwapped] = useState(false);
@@ -558,7 +575,8 @@ export const MergeGroupsModal: React.FC<Done & { groupId?: string; from?: string
   }, [lib, own]);
   const [counts, setCounts] = useState(false);
   const hasSubs = [a, b].some((id) => id && lib?.groups[id]?.subIds.length);
-  const pickOwn = (v: string | null) => {
+  const pickOwn = (x: string | null) => {
+    const v = x ?? groupId ?? null;
     setOwn(v);
     if (!v) return setOther(other === onlyTwin(own) ? null : other);
     // the other pick stays, unless it was picked by itself or can't go with the new one
@@ -570,11 +588,7 @@ export const MergeGroupsModal: React.FC<Done & { groupId?: string; from?: string
   const fromSide = {
     off: (id: string) => (id === a ? "" : a && lib && mergeError(lib, id, a) ? "not mergable because it has sub-groups" : null),
   };
-  const ownField = groupId ? (
-    lib && <GroupSelect lib={lib} value={own} onChange={pickOwn} counts disabled />
-  ) : (
-    lib && <GroupSelect lib={lib} value={own} onChange={pickOwn} ids={from} counts {...(swapped ? intoSide : fromSide)} />
-  );
+  const ownField = lib && <GroupSelect lib={lib} value={own} onChange={pickOwn} ids={from} base={groupId} counts {...(swapped ? intoSide : fromSide)} />;
   const otherField = lib && <GroupSelect lib={lib} value={other} onChange={setOther} first={twins(own)} counts {...(swapped ? fromSide : intoSide)} />;
   /** the confirm step, for a merged group with sub-groups */
   const [plan, setPlan] = useState<MergePlan | null>(null);
@@ -654,8 +668,8 @@ export const MergeGroupsModal: React.FC<Done & { groupId?: string; from?: string
 };
 
 // ---------- Delete ----------
-/** Pick groups in the same tree as Mass-edit (all of them, or one main group's), or the one sub-group in `groupId`. */
-export const DeleteGroupsModal: React.FC<Done & { mainId?: string; groupId?: string }> = ({ onHide, onSaved, mainId, groupId }) => {
+/** Pick groups in the same tree as Mass-edit (all of them, or one main group's), or one of the sub-groups in `among`, starting on `groupId`. */
+export const DeleteGroupsModal: React.FC<Done & Among & { mainId?: string; groupId?: string }> = ({ onHide, onSaved, mainId, groupId, among }) => {
   const { lib, error } = useLibrary();
   const saver = useSaver();
   const [ids, setIds] = useState<string[]>(groupId ? [groupId] : []);
@@ -710,7 +724,7 @@ export const DeleteGroupsModal: React.FC<Done & { mainId?: string; groupId?: str
   const main = mainId && lib?.groups[mainId];
   return (
     <GmModal
-      title={groupId && lib ? `Delete ${lib.groups[groupId]?.name}` : main ? `Delete groups in ${main.name}` : "Delete groups"}
+      title={groupId && lib ? `Delete ${lib.groups[ids[0]]?.name}` : main ? `Delete groups in ${main.name}` : "Delete groups"}
       size={groupId ? "lg" : "xl"}
       className="gm-delete"
       onHide={onHide}
@@ -728,6 +742,7 @@ export const DeleteGroupsModal: React.FC<Done & { mainId?: string; groupId?: str
         </>
       }
     >
+      {groupId && lib && <SubPick lib={lib} among={among} value={ids[0]} onChange={(id) => setIds([id])} />}
       {groupId && moveTo}
       {order.length > 0 && lib && (
         <GmTable className={`gm-mass${covers ? " gm-covers" : ""}`}>

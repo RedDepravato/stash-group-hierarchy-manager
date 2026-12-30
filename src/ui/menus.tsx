@@ -80,7 +80,8 @@ function useMarked(): [number | null, () => void] {
   return [n, () => void countMarked().then(setN, () => setN(null))];
 }
 
-const selected = (ids: string[]) => (ids.length ? ` (${ids.length} selected)` : "");
+/** "2 scenes" for the scenes ticked on the page, "scenes" without any. */
+const some = (ids: string[]) => (!ids.length ? "scenes" : ids.length === 1 ? "1 scene" : `${ids.length} scenes`);
 
 /** The group's scenes, or only the ones ticked on the page. */
 const scenesOf = (groupId: string, ticked: string[], loose = false) => (l: Library) => scenesIn(l, groupId, loose).filter((id) => !ticked.length || ticked.includes(id));
@@ -219,7 +220,8 @@ export const ActionsMenu: React.FC<{ main: { id: string; name: string }; sub: { 
   const created = (l: Library, info?: { created?: string }) => {
     if (info?.created && l.groups[info.created]) goTo(pageUrl(main.id, [info.created]));
   };
-  const scenes = { groupId: on.id, onHide: close, onSaved: saved };
+  const among = on.sub ? subs : undefined;
+  const scenes = { groupId: on.id, among, onHide: close, onSaved: saved };
   const withTicks = { ...scenes, loose: on.loose, ticked: use, onUsed: clearTicked };
   const review = { scope: on.name, onHide: close };
   return (
@@ -243,18 +245,18 @@ export const ActionsMenu: React.FC<{ main: { id: string; name: string }; sub: { 
         <Dropdown.Divider />
         {/* a main group's scenes can be hundreds of rows, so there only the ticked ones */}
         <Item k="scenes" disabled={sub || loose ? all === 0 : !ticked.length}>
-          Mass-edit scenes{selected(ticked)}
+          Mass-edit {some(ticked)}
         </Item>
         <Item k="movescenes" disabled={all === 0}>
-          Move scenes{selected(ticked)}
+          Move {some(ticked)}
         </Item>
         <Item k="mark" disabled={all === 0}>
-          Mark for moving{selected(ticked)}
+          {ticked.length ? `Mark ${some(ticked)} for moving` : "Mark for moving"}
         </Item>
         <Item k="here">Move scenes here{marked !== null ? ` (${marked} marked)` : ""}</Item>
         <Dropdown.Divider />
         {ticked.length ? (
-          <Item k="reviewall">Review scenes{selected(ticked)}</Item>
+          <Item k="reviewall">Review {some(ticked)}</Item>
         ) : sub ? (
           <Item k="reviewall" disabled={all === 0}>
             Review scenes in sub-group{n(all)}
@@ -275,14 +277,14 @@ export const ActionsMenu: React.FC<{ main: { id: string; name: string }; sub: { 
         )}
       </Menu>
       {open === "new" && <NewGroupModal parentId={main.id} lockParent onHide={close} onSaved={created} />}
-      {open === "edit" && <EditGroupModal groupId={on.id} onHide={close} onSaved={saved} />}
+      {open === "edit" && <EditGroupModal groupId={on.id} among={among} onHide={close} onSaved={saved} />}
       {open === "mass" && <MassEditGroupsModal mainId={main.id} onHide={close} />}
-      {open === "move" && <MoveGroupModal {...(on.sub ? { groupId: on.id } : { from: subs })} onHide={close} onSaved={follow} />}
-      {open === "merge" && <MergeGroupsModal {...(on.sub ? { groupId: on.id } : { from: subs })} label="Sub-group" onHide={close} onSaved={follow} />}
-      {open === "delete" && <DeleteGroupsModal {...(on.sub ? { groupId: on.id } : { mainId: on.id })} onHide={close} onSaved={saved} />}
+      {open === "move" && <MoveGroupModal groupId={on.sub ? on.id : undefined} from={subs} onHide={close} onSaved={follow} />}
+      {open === "merge" && <MergeGroupsModal groupId={on.sub ? on.id : undefined} from={subs} label="Sub-group" onHide={close} onSaved={follow} />}
+      {open === "delete" && <DeleteGroupsModal {...(on.sub ? { groupId: on.id, among } : { mainId: on.id })} onHide={close} onSaved={saved} />}
       {open === "scenes" && <MassEditScenesModal {...withTicks} />}
       {open === "movescenes" && <MoveScenesModal {...withTicks} />}
-      {open === "mark" && <MarkScenesModal groupId={on.id} loose={on.loose} onHide={close} />}
+      {open === "mark" && <MarkScenesModal groupId={on.id} among={among} loose={on.loose} onHide={close} />}
       {open === "here" && <MoveHereModal {...scenes} />}
       {open === "review" && <ReviewQueue title={`Review scenes in ${on.name}`} scenes={(l) => groupScenes(l, on.id)} {...review} />}
       {open === "reviewall" && (

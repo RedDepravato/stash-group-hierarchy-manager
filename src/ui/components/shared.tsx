@@ -733,3 +733,20 @@ export const SceneList: React.FC<{ lib: Library; ids: string[]; picked: string[]
     </>
   );
 };
+
+/** The sub-groups a window opened for one of them can change to. */
+export interface Among {
+  among?: string[];
+}
+
+/** The sub-group a window is about. Without others to pick there's no dropdown. */
+export const SubPick: React.FC<Among & { lib: Library; value: string; onChange: (id: string) => void; disabled?: boolean; label?: string }> = ({ lib, among, value, onChange, disabled, label = "Sub-group" }) => {
+  const [first] = useState(value);
+  if (!among || among.length < 2) return null;
+  return (
+    <Form.Group>
+      <Form.Label>{label}</Form.Label>
+      <GroupSelect lib={lib} value={value} onChange={(id) => onChange(id ?? first)} ids={among} base={first} disabled={disabled} counts />
+    </Form.Group>
+  );
+};

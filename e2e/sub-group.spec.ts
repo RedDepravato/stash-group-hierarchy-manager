@@ -15,7 +15,7 @@ test("Edit", async ({ page, stash }) => {
 test("Move: it becomes a main group", async ({ page, stash }) => {
   await open(page, stash, "Sports/Gym");
   const d = await menu(page, "Actions", "Move sub-group");
-  await d.locator(".gm-gs-toggle").click();
+  await d.locator(".gm-gs-toggle").nth(1).click();
   await d.locator(".gm-gs-menu.show").getByRole("button", { name: "Main group", exact: true }).click();
   await finish(page, d, "Move");
   await stash.load();
@@ -51,7 +51,7 @@ test("Mass-edit scenes", async ({ page, stash }) => {
 test("Move scenes: all of them, and the emptied sub-group is deleted", async ({ page, stash }) => {
   await open(page, stash, "Travel/Snow");
   const d = await menu(page, "Actions", "Move scenes");
-  await pick(d, 0, "Nature/Forest");
+  await pick(d, 1, "Nature/Forest");
   await d.getByLabel("All", { exact: true }).check();
   await button(d, "Move").click();
   await expect(d.getByText("Empty groups")).toBeVisible();
@@ -66,7 +66,7 @@ test("Move scenes: all of them, and the emptied sub-group is deleted", async ({ 
 test("Move scenes: one scene to a new sub-group", async ({ page, stash }) => {
   await open(page, stash, "Travel/Beach");
   const d = await menu(page, "Actions", "Move scenes");
-  await d.locator(".gm-gs-toggle").click();
+  await d.locator(".gm-gs-toggle").nth(1).click();
   await d.locator(".gm-gs-menu.show").getByRole("button", { name: "New sub-group", exact: true }).click();
   await field(d, "Name").fill("Sunbathing");
   await d.getByLabel("Beach Day").check();
@@ -94,7 +94,7 @@ test("Review scenes in sub-group", async ({ page, stash }) => {
 test("Delete: the scenes go to the main group", async ({ page, stash }) => {
   await open(page, stash, "Travel/Snow");
   const d = await menu(page, "Actions", "Delete sub-group");
-  await expect(d.locator(".gm-gs-toggle")).toHaveText("Travel (main group)");
+  await expect(d.locator(".gm-gs-toggle").nth(1)).toHaveText("Travel (main group)");
   await finish(page, d, "Delete");
   const snow = stash.group("Travel/Snow").id;
   const clips = Object.values(stash.lib.scenes).filter((s) => s.groupIds.includes(snow)).map((s) => s.file.replace(".mp4", ""));
@@ -134,4 +134,28 @@ test("New sub-group: next to the picked one, in the same main group", async ({ p
   await stash.load();
   expect(stash.parent("Pets/Birds")).toBe("Pets");
   await expectAt(page, stash, "Pets", "Pets/Birds");
+});
+
+test("Another sub-group can be picked in every window", async ({ page, stash }) => {
+  await open(page, stash, "Pets/Cats");
+  for (const item of ["Move sub-group", "Merge sub-group", "Delete sub-group", "Mass-edit scenes", "Move scenes", "Mark for moving", "Move scenes here", "Edit sub-group"]) {
+    const d = await menu(page, "Actions", item);
+    await expect(d.locator(".gm-gs-toggle").first()).toContainText("Pets/Cats");
+    await pick(d, 0, "Pets/Dogs");
+    if (item === "Mass-edit scenes") await expect(d.locator("tbody tr")).toHaveCount(2);
+    if (item !== "Edit sub-group") {
+      await d.getByRole("button", { name: "Cancel", exact: true }).click();
+      const discard = page.getByRole("button", { name: "Discard", exact: true });
+      await expect(async () => {
+        if (await discard.isVisible()) await discard.click();
+        await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 500 });
+      }).toPass();
+      continue;
+    }
+    await field(d, "Description").fill("Good dogs");
+    await finish(page, d, "Save");
+  }
+  await stash.load();
+  expect(stash.group("Pets/Dogs").description).toBe("Good dogs");
+  expect(stash.group("Pets/Cats").description).toBe("");
 });

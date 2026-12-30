@@ -113,7 +113,7 @@ export const expectToast = (page: Page, text: string) => expect(page.locator(".g
 /** Picks an item in one of the plugin's menus and returns the window it opens, once loaded. */
 export async function menu(page: Page, button: "Group Hierarchy" | "Actions", item: string): Promise<Locator> {
   await page.locator(".gm-entry", { hasText: new RegExp(`${button}$`) }).click();
-  await page.locator(".gm-menu.show .dropdown-item", { hasText: new RegExp(`^${item}( \\(\\d+( marked| selected)?\\))?$`) }).click();
+  await page.locator(".gm-menu.show .dropdown-item", { hasText: new RegExp(`^${item}( \\(\\d+( marked)?\\))?$`) }).click();
   return dialog(page);
 }
 

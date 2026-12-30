@@ -6,7 +6,7 @@ import { sortScenes, type Pick } from "../../model/marks";
 import { findSibling, nearby, sceneLabel } from "../../model/names";
 import { deleteScene, editScenes, moveScenes, scenesIn, setSceneGroups, ungroupedScenes, type SceneEdit } from "../../actions/scenes";
 import { CloseButton, ConfirmModal, GmModal, useLibrary, useSaver } from "../components/GmModal";
-import { GmTable, GroupPicker, GroupSelect, GroupTree } from "../components/shared";
+import { GmTable, GroupPicker, GroupSelect, GroupTree, SubPick, type Among } from "../components/shared";
 import { ChosenScenes, FindScenes } from "../components/FindScenes";
 import { PluginApi } from "../../shim/api";
 import { createGroup } from "../../actions/groups";
@@ -39,9 +39,10 @@ interface Ticked {
 }
 
 // ---------- Mass-edit scenes ----------
-export const MassEditScenesModal: React.FC<Done & Ticked & { groupId: string }> = ({ onHide, onSaved, groupId, ticked, loose, onUsed }) => {
+export const MassEditScenesModal: React.FC<Done & Ticked & Among & { groupId: string }> = ({ onHide, onSaved, groupId: first, among, ticked, loose, onUsed }) => {
   const { lib, error } = useLibrary();
   const saver = useSaver();
+  const [groupId, setGroupId] = useState(first);
   const [rows, setRows] = useState<Record<string, { title: string; studioId: string | null }>>({});
   const scenes = useMemo(() => (lib ? sortScenes(lib, scenesIn(lib, groupId, loose)).filter((id) => !ticked?.length || ticked.includes(id)).map((id) => lib.scenes[id]) : []), [lib, groupId]);
   useEffect(() => setRows(Object.fromEntries(scenes.map((s) => [s.id, { title: s.title, studioId: s.studioId }]))), [scenes]);
@@ -79,6 +80,7 @@ export const MassEditScenesModal: React.FC<Done & Ticked & { groupId: string }> 
         </>
       }
     >
+      {lib && !ticked?.length && <SubPick lib={lib} among={among} value={groupId} onChange={setGroupId} disabled={edits.length > 0} />}
       {lib && (
         <GmTable>
           <thead>
@@ -181,7 +183,7 @@ const FromTo: React.FC<{ lib: Library; to: ReturnType<typeof useDestination>; ne
   </>
 );
 
-export const MoveScenesModal: React.FC<Done & Ticked & { groupId: string }> = ({ onHide, onSaved, groupId, ticked: preset = [], loose, onUsed }) => {
+export const MoveScenesModal: React.FC<Done & Ticked & Among & { groupId: string }> = ({ onHide, onSaved, groupId, among, ticked: preset = [], loose, onUsed }) => {
   const { lib, error } = useLibrary();
   const saver = useSaver();
   const [ticked, setTicked] = useState<Pick[]>(() => preset.map((sceneId) => ({ sceneId, from: groupId })));
@@ -198,8 +200,14 @@ export const MoveScenesModal: React.FC<Done & Ticked & { groupId: string }> = ({
   const there = (id: string) => !!lib && !!to && lib.scenes[id].groupIds.includes(to);
   const picks = ticked.filter((p) => lib?.scenes[p.sceneId] && !there(p.sceneId));
   const changed = ticked.map((p) => p.sceneId + p.from).sort().join() !== preset.map((id) => id + groupId).sort().join();
-  const subs = lib?.groups[groupId]?.subIds ?? [];
+  const main = !!lib && !lib.groups[groupId]?.parentId;
+  /** what From lists */
+  const froms = !lib ? [] : main ? [groupId, ...lib.groups[groupId].subIds] : (among ?? []);
   const ready = picks.length > 0 && dest.ready;
+  const pickFrom = (id: string | null) => {
+    setFrom(id ?? groupId);
+    if (!main && to === (id ?? groupId)) dest.setTo(null);
+  };
   // the target's id from the move itself: after "Delete" on the emptied groups, the result is the delete's
   const target = useRef<string | null>(null);
   const save = () =>
@@ -219,7 +227,7 @@ export const MoveScenesModal: React.FC<Done & Ticked & { groupId: string }> = ({
   return (
     <GmModal
       className="gm-pair gm-here"
-      title={lib ? `Move scenes from ${lib.groups[groupId]?.name}` : "Move scenes"}
+      title={main ? `Move scenes from ${lib.groups[groupId]?.name}` : "Move scenes"}
       onHide={onHide}
       dirty={changed || !!to}
       saver={saver}
@@ -236,8 +244,8 @@ export const MoveScenesModal: React.FC<Done & Ticked & { groupId: string }> = ({
     >
       {lib && (
         <>
-          <FromTo lib={lib} to={dest} near={groupId} onKey={onEnter(save, ready)}>
-            {subs.length && !loose ? <GroupSelect lib={lib} value={from} onChange={(id) => setFrom(id ?? groupId)} ids={[groupId, ...subs]} base={groupId} counts /> : <Fixed text={lib.groups[groupId].name + (loose ? " (main group only)" : "")} />}
+          <FromTo lib={lib} to={dest} near={groupId} exclude={main ? [] : [from]} onKey={onEnter(save, ready)}>
+            {froms.length > 1 && !loose ? <GroupSelect lib={lib} value={from} onChange={pickFrom} ids={froms} base={groupId} counts /> : <Fixed text={lib.groups[groupId].name + (loose ? " (main group only)" : "")} />}
           </FromTo>
           <FindScenes lib={lib} from={from} loose={loose} picks={picks} onPicks={setTicked} off={there} />
           <ChosenScenes lib={lib} to={dest.label} picks={picks} onPicks={setTicked} />

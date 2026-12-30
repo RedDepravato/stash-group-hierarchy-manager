@@ -180,7 +180,7 @@ const GroupView: React.FC<{ all: G[]; main: G; picked: string[] }> = ({ all, mai
     history.push(pageUrl(main.id, pickSub(picked, id, e.shiftKey)));
   };
   const chip = (id: string | null, text: string, on: boolean) => (
-    <a key={id ?? "all"} href={pageUrl(main.id, id ? [id] : [])} onClick={go(id)} onMouseDown={(e) => e.shiftKey && e.preventDefault()} className={`gm-chip${on ? " gm-chip-on" : ""}${id === LOOSE ? " gm-chip-loose" : ""}`}>
+    <a key={id ?? "all"} href={pageUrl(main.id, id ? [id] : [])} onClick={go(id)} onMouseDown={(e) => e.shiftKey && e.preventDefault()} className={on ? "gm-chip gm-chip-on" : "gm-chip"}>
       {text}
     </a>
   );
@@ -191,6 +191,7 @@ const GroupView: React.FC<{ all: G[]; main: G; picked: string[] }> = ({ all, mai
           <div className="gm-finder gm-band">
             {chip(null, "All scenes", !picked.length)}
             {chip(LOOSE, MAIN_ONLY, loose)}
+            <div className="gm-band-break" />
             {subs.map((s) => chip(s.id, shortName(main.name, s.name), picked.includes(s.id)))}
           </div>
         </Mount>

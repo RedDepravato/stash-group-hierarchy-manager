@@ -8,7 +8,7 @@ import { groupsInScope } from "../../actions/groups";
 import { markScenes, moveScenesHere, scenesIn } from "../../actions/scenes";
 import { CloseButton, GmModal, useLibrary, useSaver } from "../components/GmModal";
 import { ChosenScenes, FindScenes, pickedOf, withPicks } from "../components/FindScenes";
-import { GmTable, SceneCheck, SectionHeader } from "../components/shared";
+import { GmTable, SceneCheck, SectionHeader, SubPick, type Among } from "../components/shared";
 import { scenesMarked, scenesMoved } from "../../model/messages";
 import { toast } from "../toast";
 import { client, errorText, sceneInfo, type SceneInfo } from "../stash";
@@ -18,9 +18,10 @@ const has = (picks: Pick[], sceneId: string, from: string | null) => picks.some(
 const count = (n: number) => `${n} ${n === 1 ? "scene" : "scenes"}`;
 
 // ---------- Mark for moving ----------
-export const MarkScenesModal: React.FC<{ groupId: string; loose?: boolean; onHide: () => void }> = ({ groupId, loose, onHide }) => {
+export const MarkScenesModal: React.FC<Among & { groupId: string; loose?: boolean; onHide: () => void }> = ({ groupId: first, among, loose, onHide }) => {
   const { lib, error } = useLibrary();
   const saver = useSaver();
+  const [groupId, setGroupId] = useState(first);
   const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const scenes = useMemo(() => (lib ? sortScenes(lib, scenesIn(lib, groupId, loose)) : []), [lib, groupId]);
@@ -56,7 +57,8 @@ export const MarkScenesModal: React.FC<{ groupId: string; loose?: boolean; onHid
         </>
       }
     >
-      {lib && <MarkTable lib={lib} groupId={groupId} ids={scenes} picked={picked} onChange={setPicked} />}
+      {lib && <SubPick lib={lib} among={among} value={groupId} onChange={setGroupId} disabled={picked.length > 0} />}
+      {lib && <MarkTable key={groupId} lib={lib} groupId={groupId} ids={scenes} picked={picked} onChange={setPicked} />}
     </GmModal>
   );
 };
@@ -107,9 +109,10 @@ const groupNames = (lib: Library, sceneId: string) => lib.scenes[sceneId].groupI
 const batchName = (lib: Library, b: Batch) =>
   b.from ? lib.groups[b.from].name : groupNames(lib, b.sceneIds[0]) || "No group";
 
-export const MoveHereModal: React.FC<Done & { groupId: string }> = ({ groupId, onHide, onSaved }) => {
+export const MoveHereModal: React.FC<Done & Among & { groupId: string }> = ({ groupId: first, among, onHide, onSaved }) => {
   const { lib, error } = useLibrary();
   const saver = useSaver();
+  const [groupId, setGroupId] = useState(first);
   const [marks, setMarks] = useState<Batch[] | null>(null);
   const [tab, setTab] = useState<"marked" | "find">("marked");
   const [find, setFind] = useState<string | null>(null);
@@ -131,6 +134,12 @@ export const MoveHereModal: React.FC<Done & { groupId: string }> = ({ groupId, o
 
   /** scenes in this group already */
   const here = (id: string) => !!lib && lib.scenes[id].groupIds.includes(groupId);
+  /** another target: scenes in it already can't be picked */
+  const pickTo = (id: string) => {
+    setGroupId(id);
+    setPicks((ps) => ps.filter((p) => !lib!.scenes[p.sceneId].groupIds.includes(id)));
+    if (find === id) setFind(null);
+  };
   /** sets the picks from one place to exactly `ids` of `among` */
   const setFrom = (from: string | null, among: string[], ids: string[]) => setPicks((ps) => withPicks(ps, from, among, ids));
   const free = (b: Batch) => b.sceneIds.filter((id) => !here(id));
@@ -185,6 +194,7 @@ export const MoveHereModal: React.FC<Done & { groupId: string }> = ({ groupId, o
     >
       {lib && marks && !confirm && (
         <>
+          <SubPick lib={lib} among={among} value={groupId} onChange={pickTo} label="To" />
           <Nav variant="tabs" className="mb-3" activeKey={tab} onSelect={(k: string | null) => setTab(k as "marked" | "find")}>
             <Nav.Item>
               <Nav.Link eventKey="marked">Marked for moving</Nav.Link>

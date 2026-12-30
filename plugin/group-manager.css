@@ -198,7 +198,6 @@ div.gm-video { aspect-ratio: 16 / 9; }
 .gm-main-subs a.gm-chip-more { border-style: dashed; opacity: 0.8; }
 .gm-finder { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0 0 0.75rem; }
 .gm-finder a.gm-chip { color: inherit; text-decoration: none; font-size: 0.95rem; padding: 0.15rem 0.7rem; }
-.gm-finder a.gm-chip-loose { border-style: dashed; }
 .gm-finder a.gm-chip:hover, .gm-finder a.gm-chip-on { background: var(--primary); color: #fff; border-color: var(--primary); }
 /* Stash's scene list sidebar is fixed on the left: the page's bar and chips move over with the list */
 @media (min-width: 768px) {
@@ -216,6 +215,7 @@ div.gm-video { aspect-ratio: 16 / 9; }
 .gm-page .pagination-index-container .paginationIndex br { display: none; }
 .gm-band-host { margin: 0.25rem 0 0.75rem; }
 /* full bleed: the background runs to the window's edges (under the sidebar when it's open) without widening the page */
+.gm-band-break { flex: 0 0 100%; }
 .gm-finder.gm-band { margin: 0; padding: 0.65rem 0; background: #1a232a; box-shadow: 0 0 0 100vmax #1a232a; clip-path: inset(0 -100vmax); }
 
 /* GroupSelect: one family per main group, its colour down the left, sub-groups indented */

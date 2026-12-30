@@ -1398,9 +1398,9 @@
       }
     )));
   };
-  var GroupPicker = ({ lib, selected: selected2, onChange, onCreate, onNewMain }) => {
-    const pick = (id) => onChange(selected2.includes(id) ? selected2.filter((x) => x !== id) : [...selected2, id]);
-    const on = (id) => selected2.includes(id) ? "gm-on" : "";
+  var GroupPicker = ({ lib, selected, onChange, onCreate, onNewMain }) => {
+    const pick = (id) => onChange(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
+    const on = (id) => selected.includes(id) ? "gm-on" : "";
     const box = useRef(null);
     const n = useColumnCount(box);
     const list = mains(lib);
@@ -1411,7 +1411,7 @@
       const m = list[i];
       if (!m)
         return /* @__PURE__ */ react_default.createElement("div", { key: "gm-new-main", className: "gm-tile gm-tile-new", onClick: onNewMain }, "+ New group");
-      return /* @__PURE__ */ react_default.createElement(Tile, { key: m.id, lib, m, on, pick, onCreate, onPickNew: (id) => !selected2.includes(id) && onChange([...selected2, id]) });
+      return /* @__PURE__ */ react_default.createElement(Tile, { key: m.id, lib, m, on, pick, onCreate, onPickNew: (id) => !selected.includes(id) && onChange([...selected, id]) });
     };
     return /* @__PURE__ */ react_default.createElement("div", { className: "gm-picker", ref: box, onMouseDown: (e) => e.shiftKey && e.preventDefault() }, cols.map((c, k) => /* @__PURE__ */ react_default.createElement("div", { key: k, className: "gm-col" }, c.map(tile))));
   };
@@ -1511,6 +1511,11 @@
         onToggle: () => onChange(picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id])
       }
     ))));
+  };
+  var SubPick = ({ lib, among, value, onChange, disabled, label = "Sub-group" }) => {
+    const [first] = useState(value);
+    if (!among || among.length < 2) return null;
+    return /* @__PURE__ */ react_default.createElement(Form.Group, null, /* @__PURE__ */ react_default.createElement(Form.Label, null, label), /* @__PURE__ */ react_default.createElement(GroupSelect, { lib, value, onChange: (id) => onChange(id ?? first), ids: among, base: first, disabled, counts: true }));
   };
 
   // src/ui/components/GmModal.tsx
@@ -3957,13 +3962,15 @@
       })))
     );
   };
-  var EditGroupModal = ({ onHide, onSaved, groupId }) => {
+  var EditGroupModal = ({ onHide, onSaved, groupId: first, among }) => {
     const { lib, error } = useLibrary();
     const saver = useSaver();
+    const [groupId, setGroupId] = useState(first);
     const [v, setV] = useState(null);
+    const saved = (l, x) => ({ name: shortName2(l, x), description: x.description, picture: x.picture, custom: !!uploaded(x) });
     const g = lib?.groups[groupId];
     useEffect(() => {
-      if (lib && g && !v) setV({ name: shortName2(lib, g), description: g.description, picture: g.picture, custom: !!uploaded(g) });
+      if (lib && g && !v) setV(saved(lib, g));
     }, [lib]);
     const covers = currentSettings()?.covers === true;
     const current2 = g ? uploaded(g) : null;
@@ -3998,8 +4005,22 @@
         footer: /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(CloseButton, null), /* @__PURE__ */ react_default.createElement(Button, { onClick: save, disabled: !ok }, "Save"))
       },
       lib && v && /* @__PURE__ */ react_default.createElement(
+        SubPick,
+        {
+          lib,
+          among,
+          value: groupId,
+          disabled: Object.keys(edit).length > 1,
+          onChange: (id) => {
+            setGroupId(id);
+            setV(saved(lib, lib.groups[id]));
+          }
+        }
+      ),
+      lib && v && /* @__PURE__ */ react_default.createElement(
         GroupForm,
         {
+          key: groupId,
           value: v,
           onEnter: onEnter(save, ok),
           nameError: taken ? `"${taken.name}" already exists` : null,
@@ -4061,7 +4082,7 @@
       GmModal,
       {
         className: "gm-pair",
-        title: groupId && lib?.groups[groupId] ? `Move ${lib.groups[groupId].name} to\u2026` : "Move",
+        title: groupId && g ? `Move ${g.name} to\u2026` : "Move",
         onHide,
         dirty: id !== (groupId ?? null) || !!target,
         saver,
@@ -4076,12 +4097,14 @@
           move: true,
           fromId: subsError ? null : id,
           intoId: target || null,
-          left: /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Form.Label, null, "Group"), groupId ? /* @__PURE__ */ react_default.createElement("div", { className: "form-control-plaintext" }, /* @__PURE__ */ react_default.createElement("b", null, g?.name)) : /* @__PURE__ */ react_default.createElement(
+          left: /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Form.Label, null, "Group"), groupId && !from ? /* @__PURE__ */ react_default.createElement("div", { className: "form-control-plaintext" }, /* @__PURE__ */ react_default.createElement("b", null, g?.name)) : /* @__PURE__ */ react_default.createElement(
             GroupSelect,
             {
               lib,
               value: id,
-              onChange: (v) => {
+              base: groupId,
+              onChange: (x) => {
+                const v = x ?? groupId ?? null;
                 setId(v);
                 if (!fits(v, target)) setTarget("");
               },
@@ -4149,7 +4172,8 @@
     }, [lib, own]);
     const [counts, setCounts] = useState(false);
     const hasSubs = [a, b].some((id) => id && lib?.groups[id]?.subIds.length);
-    const pickOwn = (v) => {
+    const pickOwn = (x) => {
+      const v = x ?? groupId ?? null;
       setOwn(v);
       if (!v) return setOther(other === onlyTwin(own) ? null : other);
       const fits = lib && v && other && !(swapped ? mergeError(lib, other, v) : mergeError(lib, v, other));
@@ -4159,7 +4183,7 @@
     const fromSide = {
       off: (id) => id === a ? "" : a && lib && mergeError(lib, id, a) ? "not mergable because it has sub-groups" : null
     };
-    const ownField = groupId ? lib && /* @__PURE__ */ react_default.createElement(GroupSelect, { lib, value: own, onChange: pickOwn, counts: true, disabled: true }) : lib && /* @__PURE__ */ react_default.createElement(GroupSelect, { lib, value: own, onChange: pickOwn, ids: from, counts: true, ...swapped ? intoSide : fromSide });
+    const ownField = lib && /* @__PURE__ */ react_default.createElement(GroupSelect, { lib, value: own, onChange: pickOwn, ids: from, base: groupId, counts: true, ...swapped ? intoSide : fromSide });
     const otherField = lib && /* @__PURE__ */ react_default.createElement(GroupSelect, { lib, value: other, onChange: setOther, first: twins(own), counts: true, ...swapped ? fromSide : intoSide });
     const [plan, setPlan] = useState(null);
     const pair = `${b}>${a}`;
@@ -4205,7 +4229,7 @@
       )
     );
   };
-  var DeleteGroupsModal = ({ onHide, onSaved, mainId, groupId }) => {
+  var DeleteGroupsModal = ({ onHide, onSaved, mainId, groupId, among }) => {
     const { lib, error } = useLibrary();
     const saver = useSaver();
     const [ids2, setIds] = useState(groupId ? [groupId] : []);
@@ -4247,7 +4271,7 @@
     return /* @__PURE__ */ react_default.createElement(
       GmModal,
       {
-        title: groupId && lib ? `Delete ${lib.groups[groupId]?.name}` : main ? `Delete groups in ${main.name}` : "Delete groups",
+        title: groupId && lib ? `Delete ${lib.groups[ids2[0]]?.name}` : main ? `Delete groups in ${main.name}` : "Delete groups",
         size: groupId ? "lg" : "xl",
         className: "gm-delete",
         onHide,
@@ -4257,6 +4281,7 @@
         dirty: !groupId && ids2.length > 0 || to !== void 0,
         footer: /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, !groupId && moveTo, /* @__PURE__ */ react_default.createElement(CloseButton, null), /* @__PURE__ */ react_default.createElement(Button, { variant: "danger", onClick: save, disabled: !ids2.length }, "Delete"))
       },
+      groupId && lib && /* @__PURE__ */ react_default.createElement(SubPick, { lib, among, value: ids2[0], onChange: (id) => setIds([id]) }),
       groupId && moveTo,
       order.length > 0 && lib && /* @__PURE__ */ react_default.createElement(GmTable, { className: `gm-mass${covers ? " gm-covers" : ""}` }, /* @__PURE__ */ react_default.createElement("thead", null, /* @__PURE__ */ react_default.createElement("tr", null, /* @__PURE__ */ react_default.createElement("th", null), covers && /* @__PURE__ */ react_default.createElement("th", null, "Cover"), /* @__PURE__ */ react_default.createElement("th", null, "Name"), /* @__PURE__ */ react_default.createElement("th", null, "Description"))), /* @__PURE__ */ react_default.createElement("tbody", null, order.map((id) => {
         const g = lib.groups[id];
@@ -4577,9 +4602,10 @@
   // src/ui/modals/marks.tsx
   var has = (picks, sceneId, from) => picks.some((p) => p.sceneId === sceneId && p.from === from);
   var count = (n) => `${n} ${n === 1 ? "scene" : "scenes"}`;
-  var MarkScenesModal = ({ groupId, loose, onHide }) => {
+  var MarkScenesModal = ({ groupId: first, among, loose, onHide }) => {
     const { lib, error } = useLibrary();
     const saver = useSaver();
+    const [groupId, setGroupId] = useState(first);
     const [picked, setPicked] = useState([]);
     const [busy, setBusy] = useState(false);
     const scenes = useMemo(() => lib ? sortScenes(lib, scenesIn(lib, groupId, loose)) : [], [lib, groupId]);
@@ -4609,7 +4635,8 @@
         loadError: error,
         footer: /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(CloseButton, null), /* @__PURE__ */ react_default.createElement(Button, { onClick: save, disabled: !picked.length }, "Mark"))
       },
-      lib && /* @__PURE__ */ react_default.createElement(MarkTable, { lib, groupId, ids: scenes, picked, onChange: setPicked })
+      lib && /* @__PURE__ */ react_default.createElement(SubPick, { lib, among, value: groupId, onChange: setGroupId, disabled: picked.length > 0 }),
+      lib && /* @__PURE__ */ react_default.createElement(MarkTable, { key: groupId, lib, groupId, ids: scenes, picked, onChange: setPicked })
     );
   };
   var MarkTable = ({ lib, groupId, ids: ids2, picked, onChange }) => {
@@ -4633,9 +4660,10 @@
   };
   var groupNames = (lib, sceneId) => lib.scenes[sceneId].groupIds.map((id) => lib.groups[id]?.name).filter(Boolean).sort().join(", ");
   var batchName = (lib, b) => b.from ? lib.groups[b.from].name : groupNames(lib, b.sceneIds[0]) || "No group";
-  var MoveHereModal = ({ groupId, onHide, onSaved }) => {
+  var MoveHereModal = ({ groupId: first, among, onHide, onSaved }) => {
     const { lib, error } = useLibrary();
     const saver = useSaver();
+    const [groupId, setGroupId] = useState(first);
     const [marks, setMarks] = useState(null);
     const [tab, setTab] = useState("marked");
     const [find, setFind] = useState(null);
@@ -4655,7 +4683,12 @@
       );
     }, [lib]);
     const here = (id) => !!lib && lib.scenes[id].groupIds.includes(groupId);
-    const setFrom = (from, among, ids2) => setPicks((ps) => withPicks(ps, from, among, ids2));
+    const pickTo = (id) => {
+      setGroupId(id);
+      setPicks((ps) => ps.filter((p) => !lib.scenes[p.sceneId].groupIds.includes(id)));
+      if (find === id) setFind(null);
+    };
+    const setFrom = (from, among2, ids2) => setPicks((ps) => withPicks(ps, from, among2, ids2));
     const free = (b) => b.sceneIds.filter((id) => !here(id));
     const unmark = async (b, ids2) => {
       saver.setError(null);
@@ -4691,7 +4724,7 @@
         loadError: error ?? loadError,
         footer: /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, confirm && /* @__PURE__ */ react_default.createElement(Button, { variant: "secondary", onClick: () => setConfirm(false) }, "Back"), /* @__PURE__ */ react_default.createElement(CloseButton, { asks: confirm }), /* @__PURE__ */ react_default.createElement(Button, { onClick: (e) => confirm ? e.detail < 2 && save() : setConfirm(true), disabled: !picks.length }, "Move"))
       },
-      lib && marks && !confirm && /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Nav, { variant: "tabs", className: "mb-3", activeKey: tab, onSelect: (k) => setTab(k) }, /* @__PURE__ */ react_default.createElement(Nav.Item, null, /* @__PURE__ */ react_default.createElement(Nav.Link, { eventKey: "marked" }, "Marked for moving")), /* @__PURE__ */ react_default.createElement(Nav.Item, null, /* @__PURE__ */ react_default.createElement(Nav.Link, { eventKey: "find" }, "Find scenes"))), tab === "marked" && (marks.length ? /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(
+      lib && marks && !confirm && /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(SubPick, { lib, among, value: groupId, onChange: pickTo, label: "To" }), /* @__PURE__ */ react_default.createElement(Nav, { variant: "tabs", className: "mb-3", activeKey: tab, onSelect: (k) => setTab(k) }, /* @__PURE__ */ react_default.createElement(Nav.Item, null, /* @__PURE__ */ react_default.createElement(Nav.Link, { eventKey: "marked" }, "Marked for moving")), /* @__PURE__ */ react_default.createElement(Nav.Item, null, /* @__PURE__ */ react_default.createElement(Nav.Link, { eventKey: "find" }, "Find scenes"))), tab === "marked" && (marks.length ? /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(
         Form.Check,
         {
           id: "gm-marked-all",
@@ -4842,9 +4875,10 @@
 
   // src/ui/modals/scenes.tsx
   var StudioSelect = ({ lib, value, onChange, size }) => /* @__PURE__ */ react_default.createElement(Form.Control, { as: "select", size, className: "input-control", value: value ?? "", onChange: (e) => onChange(e.target.value || null) }, /* @__PURE__ */ react_default.createElement("option", { value: "" }, "<empty studio>"), Object.values(lib.studios).sort((a, b) => a.name.localeCompare(b.name)).map((s) => /* @__PURE__ */ react_default.createElement("option", { key: s.id, value: s.id }, s.name)));
-  var MassEditScenesModal = ({ onHide, onSaved, groupId, ticked, loose, onUsed }) => {
+  var MassEditScenesModal = ({ onHide, onSaved, groupId: first, among, ticked, loose, onUsed }) => {
     const { lib, error } = useLibrary();
     const saver = useSaver();
+    const [groupId, setGroupId] = useState(first);
     const [rows, setRows] = useState({});
     const scenes = useMemo(() => lib ? sortScenes(lib, scenesIn(lib, groupId, loose)).filter((id) => !ticked?.length || ticked.includes(id)).map((id) => lib.scenes[id]) : [], [lib, groupId]);
     useEffect(() => setRows(Object.fromEntries(scenes.map((s) => [s.id, { title: s.title, studioId: s.studioId }]))), [scenes]);
@@ -4873,6 +4907,7 @@
         dirty: edits.length > 0,
         footer: /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(CloseButton, null), /* @__PURE__ */ react_default.createElement(Button, { onClick: save, disabled: !edits.length }, "Save"))
       },
+      lib && !ticked?.length && /* @__PURE__ */ react_default.createElement(SubPick, { lib, among, value: groupId, onChange: setGroupId, disabled: edits.length > 0 }),
       lib && /* @__PURE__ */ react_default.createElement(GmTable, null, /* @__PURE__ */ react_default.createElement("thead", null, /* @__PURE__ */ react_default.createElement("tr", null, /* @__PURE__ */ react_default.createElement("th", null, "File"), /* @__PURE__ */ react_default.createElement("th", null, "Title"), /* @__PURE__ */ react_default.createElement("th", null, "Studio"))), /* @__PURE__ */ react_default.createElement("tbody", null, scenes.map((s) => /* @__PURE__ */ react_default.createElement("tr", { key: s.id }, /* @__PURE__ */ react_default.createElement("td", { className: "gm-file" }, s.file), /* @__PURE__ */ react_default.createElement("td", null, /* @__PURE__ */ react_default.createElement(Form.Control, { size: "sm", className: "text-input", value: rows[s.id]?.title ?? "", onKeyDown: onEnter(save, edits.length > 0), onChange: (e) => setRows({ ...rows, [s.id]: { ...rows[s.id], title: e.target.value } }) })), /* @__PURE__ */ react_default.createElement("td", null, /* @__PURE__ */ react_default.createElement(StudioSelect, { size: "sm", lib, value: rows[s.id]?.studioId ?? null, onChange: (v) => setRows({ ...rows, [s.id]: { ...rows[s.id], studioId: v } }) }))))))
     );
   };
@@ -4915,7 +4950,7 @@
       counts: true
     }
   ))), d.isNew && /* @__PURE__ */ react_default.createElement("div", { className: "gm-ab-pick" }, /* @__PURE__ */ react_default.createElement(Form.Group, null, /* @__PURE__ */ react_default.createElement(Form.Label, null, "Main group"), /* @__PURE__ */ react_default.createElement(GroupSelect, { lib, value: d.main, onChange: d.setMain, only: "mains", counts: true })), /* @__PURE__ */ react_default.createElement(Form.Group, null, /* @__PURE__ */ react_default.createElement(Form.Label, null, "Name"), /* @__PURE__ */ react_default.createElement(Form.Control, { className: "text-input", autoFocus: true, value: d.name, isInvalid: !!d.taken, onKeyDown: onKey, onChange: (e) => d.setName(e.target.value) }), d.taken && /* @__PURE__ */ react_default.createElement(Form.Control.Feedback, { type: "invalid" }, '"', d.taken.name, '" already exists'))));
-  var MoveScenesModal = ({ onHide, onSaved, groupId, ticked: preset = [], loose, onUsed }) => {
+  var MoveScenesModal = ({ onHide, onSaved, groupId, among, ticked: preset = [], loose, onUsed }) => {
     const { lib, error } = useLibrary();
     const saver = useSaver();
     const [ticked, setTicked] = useState(() => preset.map((sceneId) => ({ sceneId, from: groupId })));
@@ -4930,8 +4965,13 @@
     const there = (id) => !!lib && !!to && lib.scenes[id].groupIds.includes(to);
     const picks = ticked.filter((p) => lib?.scenes[p.sceneId] && !there(p.sceneId));
     const changed = ticked.map((p) => p.sceneId + p.from).sort().join() !== preset.map((id) => id + groupId).sort().join();
-    const subs = lib?.groups[groupId]?.subIds ?? [];
+    const main = !!lib && !lib.groups[groupId]?.parentId;
+    const froms = !lib ? [] : main ? [groupId, ...lib.groups[groupId].subIds] : among ?? [];
     const ready = picks.length > 0 && dest.ready;
+    const pickFrom = (id) => {
+      setFrom(id ?? groupId);
+      if (!main && to === (id ?? groupId)) dest.setTo(null);
+    };
     const target = useRef(null);
     const save = () => saver.run(
       async (ctx) => {
@@ -4950,7 +4990,7 @@
       GmModal,
       {
         className: "gm-pair gm-here",
-        title: lib ? `Move scenes from ${lib.groups[groupId]?.name}` : "Move scenes",
+        title: main ? `Move scenes from ${lib.groups[groupId]?.name}` : "Move scenes",
         onHide,
         dirty: changed || !!to,
         saver,
@@ -4958,7 +4998,7 @@
         loadError: error,
         footer: /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(CloseButton, null), /* @__PURE__ */ react_default.createElement(Button, { onClick: save, disabled: !ready }, "Move"))
       },
-      lib && /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(FromTo, { lib, to: dest, near: groupId, onKey: onEnter(save, ready) }, subs.length && !loose ? /* @__PURE__ */ react_default.createElement(GroupSelect, { lib, value: from, onChange: (id) => setFrom(id ?? groupId), ids: [groupId, ...subs], base: groupId, counts: true }) : /* @__PURE__ */ react_default.createElement(Fixed, { text: lib.groups[groupId].name + (loose ? " (main group only)" : "") })), /* @__PURE__ */ react_default.createElement(FindScenes, { lib, from, loose, picks, onPicks: setTicked, off: there }), /* @__PURE__ */ react_default.createElement(ChosenScenes, { lib, to: dest.label, picks, onPicks: setTicked }))
+      lib && /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(FromTo, { lib, to: dest, near: groupId, exclude: main ? [] : [from], onKey: onEnter(save, ready) }, froms.length > 1 && !loose ? /* @__PURE__ */ react_default.createElement(GroupSelect, { lib, value: from, onChange: pickFrom, ids: froms, base: groupId, counts: true }) : /* @__PURE__ */ react_default.createElement(Fixed, { text: lib.groups[groupId].name + (loose ? " (main group only)" : "") })), /* @__PURE__ */ react_default.createElement(FindScenes, { lib, from, loose, picks, onPicks: setTicked, off: there }), /* @__PURE__ */ react_default.createElement(ChosenScenes, { lib, to: dest.label, picks, onPicks: setTicked }))
     );
   };
   var ALL = "all";
@@ -5333,7 +5373,7 @@
     const [n, setN] = useState(null);
     return [n, () => void countMarked().then(setN, () => setN(null))];
   }
-  var selected = (ids2) => ids2.length ? ` (${ids2.length} selected)` : "";
+  var some2 = (ids2) => !ids2.length ? "scenes" : ids2.length === 1 ? "1 scene" : `${ids2.length} scenes`;
   var scenesOf = (groupId, ticked, loose = false) => (l) => scenesIn(l, groupId, loose).filter((id) => !ticked.length || ticked.includes(id));
   async function markTicked(groupId, ticked) {
     try {
@@ -5405,7 +5445,8 @@
     const created = (l, info) => {
       if (info?.created && l.groups[info.created]) goTo(pageUrl(main.id, [info.created]));
     };
-    const scenes = { groupId: on.id, onHide: close, onSaved: saved };
+    const among = on.sub ? subs : void 0;
+    const scenes = { groupId: on.id, among, onHide: close, onSaved: saved };
     const withTicks = { ...scenes, loose: on.loose, ticked: use, onUsed: clearTicked };
     const review = { scope: on.name, onHide: close };
     return /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(
@@ -5427,13 +5468,13 @@
       /* @__PURE__ */ react_default.createElement(Item, { k: "merge" }, sub ? "Merge sub-group" : "Merge sub-groups"),
       /* @__PURE__ */ react_default.createElement(Item, { k: "delete" }, sub ? "Delete sub-group" : "Delete groups"),
       /* @__PURE__ */ react_default.createElement(Dropdown.Divider, null),
-      /* @__PURE__ */ react_default.createElement(Item, { k: "scenes", disabled: sub || loose ? all === 0 : !ticked.length }, "Mass-edit scenes", selected(ticked)),
-      /* @__PURE__ */ react_default.createElement(Item, { k: "movescenes", disabled: all === 0 }, "Move scenes", selected(ticked)),
-      /* @__PURE__ */ react_default.createElement(Item, { k: "mark", disabled: all === 0 }, "Mark for moving", selected(ticked)),
+      /* @__PURE__ */ react_default.createElement(Item, { k: "scenes", disabled: sub || loose ? all === 0 : !ticked.length }, "Mass-edit ", some2(ticked)),
+      /* @__PURE__ */ react_default.createElement(Item, { k: "movescenes", disabled: all === 0 }, "Move ", some2(ticked)),
+      /* @__PURE__ */ react_default.createElement(Item, { k: "mark", disabled: all === 0 }, ticked.length ? `Mark ${some2(ticked)} for moving` : "Mark for moving"),
       /* @__PURE__ */ react_default.createElement(Item, { k: "here" }, "Move scenes here", marked !== null ? ` (${marked} marked)` : ""),
       /* @__PURE__ */ react_default.createElement(Dropdown.Divider, null),
-      ticked.length ? /* @__PURE__ */ react_default.createElement(Item, { k: "reviewall" }, "Review scenes", selected(ticked)) : sub ? /* @__PURE__ */ react_default.createElement(Item, { k: "reviewall", disabled: all === 0 }, "Review scenes in sub-group", n(all)) : loose ? /* @__PURE__ */ react_default.createElement(Item, { k: "reviewall", disabled: all === 0 }, "Review scenes without a sub-group", n(all)) : /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Item, { k: "review", disabled: own === 0 }, "Review scenes in group", n(own)), /* @__PURE__ */ react_default.createElement(Item, { k: "reviewall", disabled: all === 0 }, "Review scenes in group and its sub-groups", n(all)))
-    ), open === "new" && /* @__PURE__ */ react_default.createElement(NewGroupModal, { parentId: main.id, lockParent: true, onHide: close, onSaved: created }), open === "edit" && /* @__PURE__ */ react_default.createElement(EditGroupModal, { groupId: on.id, onHide: close, onSaved: saved }), open === "mass" && /* @__PURE__ */ react_default.createElement(MassEditGroupsModal, { mainId: main.id, onHide: close }), open === "move" && /* @__PURE__ */ react_default.createElement(MoveGroupModal, { ...on.sub ? { groupId: on.id } : { from: subs }, onHide: close, onSaved: follow }), open === "merge" && /* @__PURE__ */ react_default.createElement(MergeGroupsModal, { ...on.sub ? { groupId: on.id } : { from: subs }, label: "Sub-group", onHide: close, onSaved: follow }), open === "delete" && /* @__PURE__ */ react_default.createElement(DeleteGroupsModal, { ...on.sub ? { groupId: on.id } : { mainId: on.id }, onHide: close, onSaved: saved }), open === "scenes" && /* @__PURE__ */ react_default.createElement(MassEditScenesModal, { ...withTicks }), open === "movescenes" && /* @__PURE__ */ react_default.createElement(MoveScenesModal, { ...withTicks }), open === "mark" && /* @__PURE__ */ react_default.createElement(MarkScenesModal, { groupId: on.id, loose: on.loose, onHide: close }), open === "here" && /* @__PURE__ */ react_default.createElement(MoveHereModal, { ...scenes }), open === "review" && /* @__PURE__ */ react_default.createElement(ReviewQueue, { title: `Review scenes in ${on.name}`, scenes: (l) => groupScenes(l, on.id), ...review }), open === "reviewall" && /* @__PURE__ */ react_default.createElement(ReviewQueue, { title: `Review scenes in ${on.name}${on.sub || use.length ? "" : on.loose ? " without a sub-group" : " and its sub-groups"}`, scenes: scenesOf(on.id, use, on.loose), onUsed: clearTicked, ...review }));
+      ticked.length ? /* @__PURE__ */ react_default.createElement(Item, { k: "reviewall" }, "Review ", some2(ticked)) : sub ? /* @__PURE__ */ react_default.createElement(Item, { k: "reviewall", disabled: all === 0 }, "Review scenes in sub-group", n(all)) : loose ? /* @__PURE__ */ react_default.createElement(Item, { k: "reviewall", disabled: all === 0 }, "Review scenes without a sub-group", n(all)) : /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Item, { k: "review", disabled: own === 0 }, "Review scenes in group", n(own)), /* @__PURE__ */ react_default.createElement(Item, { k: "reviewall", disabled: all === 0 }, "Review scenes in group and its sub-groups", n(all)))
+    ), open === "new" && /* @__PURE__ */ react_default.createElement(NewGroupModal, { parentId: main.id, lockParent: true, onHide: close, onSaved: created }), open === "edit" && /* @__PURE__ */ react_default.createElement(EditGroupModal, { groupId: on.id, among, onHide: close, onSaved: saved }), open === "mass" && /* @__PURE__ */ react_default.createElement(MassEditGroupsModal, { mainId: main.id, onHide: close }), open === "move" && /* @__PURE__ */ react_default.createElement(MoveGroupModal, { groupId: on.sub ? on.id : void 0, from: subs, onHide: close, onSaved: follow }), open === "merge" && /* @__PURE__ */ react_default.createElement(MergeGroupsModal, { groupId: on.sub ? on.id : void 0, from: subs, label: "Sub-group", onHide: close, onSaved: follow }), open === "delete" && /* @__PURE__ */ react_default.createElement(DeleteGroupsModal, { ...on.sub ? { groupId: on.id, among } : { mainId: on.id }, onHide: close, onSaved: saved }), open === "scenes" && /* @__PURE__ */ react_default.createElement(MassEditScenesModal, { ...withTicks }), open === "movescenes" && /* @__PURE__ */ react_default.createElement(MoveScenesModal, { ...withTicks }), open === "mark" && /* @__PURE__ */ react_default.createElement(MarkScenesModal, { groupId: on.id, among, loose: on.loose, onHide: close }), open === "here" && /* @__PURE__ */ react_default.createElement(MoveHereModal, { ...scenes }), open === "review" && /* @__PURE__ */ react_default.createElement(ReviewQueue, { title: `Review scenes in ${on.name}`, scenes: (l) => groupScenes(l, on.id), ...review }), open === "reviewall" && /* @__PURE__ */ react_default.createElement(ReviewQueue, { title: `Review scenes in ${on.name}${on.sub || use.length ? "" : on.loose ? " without a sub-group" : " and its sub-groups"}`, scenes: scenesOf(on.id, use, on.loose), onUsed: clearTicked, ...review }));
   };
   var SceneButton = ({ scene: scene2 }) => {
     const [open, setOpen] = useState(null);
@@ -5571,8 +5612,8 @@
       e.preventDefault();
       history.push(pageUrl(main.id, pickSub(picked, id, e.shiftKey)));
     };
-    const chip = (id, text, on) => /* @__PURE__ */ react_default.createElement("a", { key: id ?? "all", href: pageUrl(main.id, id ? [id] : []), onClick: go(id), onMouseDown: (e) => e.shiftKey && e.preventDefault(), className: `gm-chip${on ? " gm-chip-on" : ""}${id === LOOSE ? " gm-chip-loose" : ""}` }, text);
-    return /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, subs.length > 0 && /* @__PURE__ */ react_default.createElement(Mount, { selector: ".gm-page .pagination-index-container", className: "gm-band-host", after: true }, /* @__PURE__ */ react_default.createElement("div", { className: "gm-finder gm-band" }, chip(null, "All scenes", !picked.length), chip(LOOSE, MAIN_ONLY, loose), subs.map((s) => chip(s.id, shortName(main.name, s.name), picked.includes(s.id))))), /* @__PURE__ */ react_default.createElement(Scenes, { key: shown.map((g) => g.id).join(",") + (loose ? LOOSE : ""), groups: shown, without: loose ? subs : [] }), (loose ? looseCount === 0 : shown.every((g) => !g.scene_count)) && /* @__PURE__ */ react_default.createElement("p", { className: "gm-no-scenes" }, picked.length > 1 ? "No scenes in these sub-groups" : noScenes(picked.length > 0, loose)));
+    const chip = (id, text, on) => /* @__PURE__ */ react_default.createElement("a", { key: id ?? "all", href: pageUrl(main.id, id ? [id] : []), onClick: go(id), onMouseDown: (e) => e.shiftKey && e.preventDefault(), className: on ? "gm-chip gm-chip-on" : "gm-chip" }, text);
+    return /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, subs.length > 0 && /* @__PURE__ */ react_default.createElement(Mount, { selector: ".gm-page .pagination-index-container", className: "gm-band-host", after: true }, /* @__PURE__ */ react_default.createElement("div", { className: "gm-finder gm-band" }, chip(null, "All scenes", !picked.length), chip(LOOSE, MAIN_ONLY, loose), /* @__PURE__ */ react_default.createElement("div", { className: "gm-band-break" }), subs.map((s) => chip(s.id, shortName(main.name, s.name), picked.includes(s.id))))), /* @__PURE__ */ react_default.createElement(Scenes, { key: shown.map((g) => g.id).join(",") + (loose ? LOOSE : ""), groups: shown, without: loose ? subs : [] }), (loose ? looseCount === 0 : shown.every((g) => !g.scene_count)) && /* @__PURE__ */ react_default.createElement("p", { className: "gm-no-scenes" }, picked.length > 1 ? "No scenes in these sub-groups" : noScenes(picked.length > 0, loose)));
   };
   var SCENES_VIEW = "group_manager_scenes";
   var Scenes = ({ groups, without }) => {
