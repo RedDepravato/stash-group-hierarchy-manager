@@ -1,6 +1,8 @@
 /* Group Hierarchy Manager: layout only, colours come from the theme (Bootstrap classes) */
 .gm-scene-button { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.25rem 0 0.75rem; }
 .gm-entry { white-space: nowrap; }
+/* Stash caps every dropdown menu at 300px: these only scroll when the window is too low for them */
+.dropdown-menu.gm-menu { max-height: 90vh !important; overflow-x: hidden !important; overflow-y: auto !important; }
 .gm-menu .dropdown-divider { border-top-color: rgba(255, 255, 255, 0.25); }
 .gm-menu .dropdown-item.disabled { opacity: 0.45; }
 .gm-menu .dropdown-item:hover:not(.disabled), .gm-menu .dropdown-item:focus:not(.disabled) { background: var(--primary); color: #fff; }
