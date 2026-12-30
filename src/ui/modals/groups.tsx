@@ -673,9 +673,20 @@ export const DeleteGroupsModal: React.FC<Done & { mainId?: string; groupId?: str
         onHide();
       },
     );
+  // what is deleted, a main group's sub-groups counted with it
+  const roots = lib ? ids.map((id) => lib.groups[id]).filter((g) => !g.parentId || !ids.includes(g.parentId)) : [];
+  const withSubs = roots.some((g) => g.subIds.length);
+  const from =
+    roots.length === 1 ? (
+      <>
+        from <b>{roots[0].name}</b> {withSubs && "and its sub-groups "}
+      </>
+    ) : roots.length ? (
+      `from ${roots.length} groups ${withSubs ? "and their sub-groups " : ""}`
+    ) : null;
   const moveTo = lib && (
     <div className="gm-delete-to">
-      <span>Move scenes to</span>
+      <span>Move scenes {from}to</span>
       <GroupSelect
         lib={lib}
         value={target}

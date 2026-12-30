@@ -4167,7 +4167,10 @@
         onHide();
       }
     );
-    const moveTo = lib && /* @__PURE__ */ react_default.createElement("div", { className: "gm-delete-to" }, /* @__PURE__ */ react_default.createElement("span", null, "Move scenes to"), /* @__PURE__ */ react_default.createElement(
+    const roots = lib ? ids.map((id) => lib.groups[id]).filter((g) => !g.parentId || !ids.includes(g.parentId)) : [];
+    const withSubs = roots.some((g) => g.subIds.length);
+    const from = roots.length === 1 ? /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, "from ", /* @__PURE__ */ react_default.createElement("b", null, roots[0].name), " ", withSubs && "and its sub-groups ") : roots.length ? `from ${roots.length} groups ${withSubs ? "and their sub-groups " : ""}` : null;
+    const moveTo = lib && /* @__PURE__ */ react_default.createElement("div", { className: "gm-delete-to" }, /* @__PURE__ */ react_default.createElement("span", null, "Move scenes ", from, "to"), /* @__PURE__ */ react_default.createElement(
       GroupSelect,
       {
         lib,
