@@ -1,4 +1,4 @@
-// Modals for the group functions: New group, Mass-edit groups, Edit, Move, Merge.
+// Modals for the group functions: New group, Mass-edit groups, Edit, Move, Merge, Delete.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button, Form, Table } from "react-bootstrap";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -6,14 +6,14 @@ import type { Group, Library, Picture } from "../../model/types";
 import { findSibling, mains, nameClashes, sceneLabel, shortName, subsOf } from "../../model/names";
 import { ClashError, mergeError } from "../../model/rules";
 import { mergePlan, type MergePlan } from "../../model/merge";
-import { createGroup, editGroups, groupsInScope, mergeGroups, moveGroup, type GroupEdit, type OnClash } from "../../actions/groups";
+import { createGroup, deleteGroups, editGroups, groupsInScope, mergeGroups, moveGroup, TO_MAIN, type GroupEdit, type OnClash, type ScenesTo } from "../../actions/groups";
 import { CUSTOM_COVER, defaultPicture, freeColour, pictureOf, resolve, samePicture, shadeOf } from "../../actions/picture";
 import { CloseButton, GmModal, useLibrary, useSaver } from "../components/GmModal";
 import { PluginApi } from "../../shim/api";
 import { currentSettings } from "../stash";
 import { CoverFields, coverEdit, CoverPreview, coverReady, GroupForm, type CoverValue, type GroupFormValue } from "../components/GroupForm";
 import { PillSelect } from "../components/PillSelect";
-import { GroupSelect, MergePreview } from "../components/shared";
+import { GroupPreview, GroupSelect, TOP } from "../components/shared";
 
 export interface Done {
   onHide: () => void;
@@ -121,11 +121,7 @@ export const MassEditGroupsModal: React.FC<Done & { mainId?: string }> = ({ onHi
   const [open, setOpen] = useState<string | null>(null);
   const [rowError, setRowError] = useState<{ id: string; text: string } | null>(null);
   const covers = currentSettings()?.covers === true;
-  const order = useMemo(() => {
-    if (!lib) return [];
-    if (mainId) return groupsInScope(lib, mainId);
-    return mains(lib).flatMap((m) => [m.id, ...subsOf(lib, m.id).map((s) => s.id)]);
-  }, [lib, mainId]);
+  const order = useMemo(() => (lib ? groupsInScope(lib, mainId) : []), [lib, mainId]);
   useEffect(() => {
     if (!lib) return;
     const r: Record<string, Row> = {};
@@ -199,12 +195,12 @@ export const MassEditGroupsModal: React.FC<Done & { mainId?: string }> = ({ onHi
       }
     >
       {lib && (
-        <Table size="sm" className="gm-table gm-mass">
+        <Table size="sm" className={`gm-table gm-mass${covers ? " gm-covers" : ""}`}>
           <thead>
             <tr>
+              {covers && <th>Cover</th>}
               <th>Name</th>
               <th>Description</th>
-              {covers && <th>Cover</th>}
             </tr>
           </thead>
           <tbody>
@@ -218,6 +214,13 @@ export const MassEditGroupsModal: React.FC<Done & { mainId?: string }> = ({ onHi
               return (
                 <React.Fragment key={id}>
                   <tr id={`gm-row-${id}`} className={g.parentId ? "gm-sub-row" : "gm-main-row"}>
+                    {covers && (
+                      <td>
+                        <Button size="sm" variant="secondary" className="gm-swatch" style={{ background: picture.colour }} onClick={() => setOpen(open === id ? null : id)}>
+                          {redrawn ? <CoverPreview className="" name={r.name.trim() || g.name} picture={picture} cover={image} /> : g.coverUrl ? <img src={g.coverUrl} alt="" /> : "\u00a0"}
+                        </Button>
+                      </td>
+                    )}
                     <td>
                       <Form.Control
                         size="sm"
@@ -232,13 +235,6 @@ export const MassEditGroupsModal: React.FC<Done & { mainId?: string }> = ({ onHi
                     <td>
                       <Form.Control size="sm" className="text-input" value={r.description} onKeyDown={enter} onChange={(e: React.ChangeEvent<HTMLInputElement>) => set(id, { description: e.target.value })} />
                     </td>
-                    {covers && (
-                      <td>
-                        <Button size="sm" variant="secondary" className="gm-swatch" style={{ background: picture.colour }} onClick={() => setOpen(open === id ? null : id)}>
-                          {redrawn ? <CoverPreview className="" name={r.name.trim() || g.name} picture={picture} cover={image} /> : g.coverUrl ? <img src={g.coverUrl} alt="" /> : "\u00a0"}
-                        </Button>
-                      </td>
-                    )}
                   </tr>
                   {covers && open === id && (
                     <tr>
@@ -340,10 +336,10 @@ export const MoveGroupModal: React.FC<Done & { groupId?: string; from?: string[]
   const [suggested, setSuggested] = useState("");
   const g = lib && id ? lib.groups[id] : null;
   // both fields stay open: either can be picked first, and a pick that no longer fits the other is cleared
-  const fits = (gid: string | null, t: string) => (!lib || !gid || !t ? true : t === "top" ? !!lib.groups[gid].parentId : t !== gid && t !== lib.groups[gid].parentId);
+  const fits = (gid: string | null, t: string) => (!lib || !gid || !t ? true : t === TOP ? !!lib.groups[gid].parentId : t !== gid && t !== lib.groups[gid].parentId);
   const targets = lib ? mains(lib).filter((m) => !g || (m.id !== g.id && m.id !== g.parentId)).map((m) => m.id) : [];
   const subsError = g && !g.parentId && g.subIds.length > 0 ? "A main group with sub-groups can't be moved, as it can't become a sub-group" : null;
-  const parentId = target === "top" ? null : target || undefined;
+  const parentId = target === TOP ? null : target || undefined;
   const edited = !!clash && rename !== suggested;
   const taken = lib && g && clash && rename.trim() ? findSibling(lib, parentId ?? null, rename, g.id) : null;
   /** the Merge / Rename step, with the first free "<name> N" suggested */
@@ -387,6 +383,7 @@ export const MoveGroupModal: React.FC<Done & { groupId?: string; from?: string[]
   );
   return (
     <GmModal
+      className="gm-pair"
       title={groupId && lib?.groups[groupId] ? `Move ${lib.groups[groupId].name} to…` : "Move"}
       onHide={onHide}
       dirty={id !== (groupId ?? null) || !!target}
@@ -416,42 +413,55 @@ export const MoveGroupModal: React.FC<Done & { groupId?: string; from?: string[]
             Main groups can be moved into another main group (converting it to a sub-group), but only if it has no sub-groups of its own. Sub-groups can be moved from
             one main group to another, or converted to a main group.
           </p>
-          {!groupId && (
-            <Form.Group>
-              <Form.Label>Group</Form.Label>
-              <GroupSelect
-                lib={lib}
-                value={id}
-                onChange={(v) => {
-                  setId(v);
-                  if (!fits(v, target)) setTarget("");
-                }}
-                ids={from}
-                counts
-              />
-              {subsError && <div className="text-danger small mt-1">{subsError}</div>}
-            </Form.Group>
-          )}
-          <Form.Group>
-              <Form.Label>To</Form.Label>
-              <GroupSelect
-                lib={lib}
-                value={target || null}
-                onChange={(v) => setTarget(v ?? "")}
-                only="mains"
-                ids={targets}
-                counts
-                extra={!g || g.parentId ? { value: "top", label: `Main group${clashIn(null) ? ` (has ${shortName(lib, g!)})` : ""}` } : undefined}
-                mark={(t) => (g && clashIn(t) ? ` (has ${shortName(lib, g)})` : null)}
-              />
-              {subsError && groupId && <div className="text-danger small mt-1">{subsError}</div>}
-            </Form.Group>
+          <GroupPreview
+            lib={lib}
+            move
+            fromId={subsError ? null : id}
+            intoId={target || null}
+            left={
+              <>
+                <Form.Label>Group</Form.Label>
+                {groupId ? (
+                  <div className="form-control-plaintext">
+                    <b>{g?.name}</b>
+                  </div>
+                ) : (
+                  <GroupSelect
+                    lib={lib}
+                    value={id}
+                    onChange={(v) => {
+                      setId(v);
+                      if (!fits(v, target)) setTarget("");
+                    }}
+                    ids={from}
+                    counts
+                  />
+                )}
+                {subsError && <div className="text-danger small mt-1">{subsError}</div>}
+              </>
+            }
+            right={
+              <>
+                <Form.Label>To</Form.Label>
+                <GroupSelect
+                  lib={lib}
+                  value={target || null}
+                  onChange={(v) => setTarget(v ?? "")}
+                  only="mains"
+                  ids={targets}
+                  counts
+                  extra={!g || g.parentId ? { value: TOP, label: `Main group${clashIn(null) ? ` (has ${shortName(lib, g!)})` : ""}` } : undefined}
+                  mark={(t) => (g && clashIn(t) ? ` (has ${shortName(lib, g)})` : null)}
+                />
+              </>
+            }
+          />
         </>
       )}
       {lib && clash && g && (
         <>
           <p>"{lib.groups[clash].name}" already exists.</p>
-          <MergePreview lib={lib} fromId={g.id} intoId={clash} left={<b>{g.name}</b>} right={<b>{lib.groups[clash].name}</b>} />
+          <GroupPreview lib={lib} fromId={g.id} intoId={clash} left={<b>{g.name}</b>} right={<b>{lib.groups[clash].name}</b>} />
           <Form.Group className="mt-3">
             <Form.Label>New name</Form.Label>
             <Form.Control
@@ -470,26 +480,7 @@ export const MoveGroupModal: React.FC<Done & { groupId?: string; from?: string[]
 };
 
 // ---------- Merge ----------
-/** One group (the source: picked from `from`, or fixed as `groupId`) goes into another, any group. The source is deleted. */
-const NameTable: React.FC<{ title: string; names: string[] }> = ({ title, names }) =>
-  names.length ? (
-    <Table size="sm" striped className="gm-table">
-      <thead>
-        <tr>
-          <th>{title}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {names.map((n) => (
-          <tr key={n}>
-            <td>{n}</td>
-          </tr>
-        ))}
-      </tbody>
-    </Table>
-  ) : null;
-
-/** Merge's second step: what happens to the sub-groups, and the sub-groups of scenes that end up in several. */
+/** Merge's second step: the sub-groups of scenes that end up in several. */
 const MergeConfirm: React.FC<{ lib: Library; plan: MergePlan; from: string; into: string; fixes: Record<string, string[]>; onFix: (sceneId: string, subIds: string[]) => void }> = ({ lib, plan, from, into, fixes, onFix }) => {
   const top = useRef<HTMLParagraphElement>(null);
   // the window keeps the first step's scroll position
@@ -502,8 +493,6 @@ const MergeConfirm: React.FC<{ lib: Library; plan: MergePlan; from: string; into
       <p ref={top}>
         You're now merging <b>{from}</b> into <b>{into}</b>
       </p>
-      <NameTable title="New sub-groups" names={plan.moved.map((s) => shortName(lib, s))} />
-      <NameTable title="Merged sub-groups" names={plan.merged.map((s) => shortName(lib, s))} />
       {plan.duplicates.length > 0 && (
         <>
           <p>Some scenes are duplicated in one or more sub-groups, either already before the merge or will be after the merge</p>
@@ -531,6 +520,7 @@ const MergeConfirm: React.FC<{ lib: Library; plan: MergePlan; from: string; into
   );
 };
 
+/** One group (the source: picked from `from`, or fixed as `groupId`) goes into another, any group. The source is deleted. */
 export const MergeGroupsModal: React.FC<Done & { groupId?: string; from?: string[]; label?: string }> = ({ onHide, onSaved, groupId, from, label = "Group" }) => {
   const { lib, error } = useLibrary();
   const saver = useSaver();
@@ -582,7 +572,10 @@ export const MergeGroupsModal: React.FC<Done & { groupId?: string; from?: string
   const otherField = lib && <GroupSelect lib={lib} value={other} onChange={setOther} first={twins(own)} counts {...(swapped ? fromSide : intoSide)} />;
   /** the confirm step, for a merged group with sub-groups */
   const [plan, setPlan] = useState<MergePlan | null>(null);
-  const [fixes, setFixes] = useState<Record<string, string[]>>({});
+  // Back keeps the corrections, as long as the same two groups are picked
+  const pair = `${b}>${a}`;
+  const [fixed, setFixed] = useState<{ pair: string; scenes: Record<string, string[]> }>({ pair, scenes: {} });
+  const fixes = fixed.pair === pair ? fixed.scenes : {};
   const next = () => {
     const p = mergePlan(lib!, b!, a!);
     if (p.subs.length) setPlan(p);
@@ -598,10 +591,10 @@ export const MergeGroupsModal: React.FC<Done & { groupId?: string; from?: string
     );
   return (
     <GmModal
-      className="gm-merge"
-      title={b && lib?.groups[b] ? `Merge ${lib.groups[b].name} into…` : "Merge"}
+      className="gm-pair"
+      title={b && lib?.groups[b] ? `Merge ${lib.groups[b].name} into${plan ? ` ${lib.groups[a!].name}` : "…"}` : "Merge"}
       onHide={onHide}
-      dirty={!!plan || swapped || own !== (groupId ?? null) || other !== onlyTwin(own)}
+      dirty={!!plan || Object.keys(fixes).length > 0 || swapped || own !== (groupId ?? null) || other !== onlyTwin(own)}
       saver={saver}
       loading={!lib}
       loadError={error}
@@ -609,6 +602,11 @@ export const MergeGroupsModal: React.FC<Done & { groupId?: string; from?: string
         <>
           {hasSubs && !plan && (
             <Form.Check id="gm-merge-counts" className="mr-auto" type="checkbox" label="Show scene count in sub-groups" checked={counts} onChange={() => setCounts(!counts)} />
+          )}
+          {plan && (
+            <Button variant="secondary" onClick={() => setPlan(null)}>
+              Back
+            </Button>
           )}
           <CloseButton asks={!!plan} />
           {/* detail: the second click of a double-click must not run through the confirm step, whose button is in the same place */}
@@ -618,9 +616,9 @@ export const MergeGroupsModal: React.FC<Done & { groupId?: string; from?: string
         </>
       }
     >
-      {lib && plan && <MergeConfirm lib={lib} plan={plan} from={lib.groups[b!].name} into={lib.groups[a!].name} fixes={fixes} onFix={(id, subIds) => setFixes((f) => ({ ...f, [id]: subIds }))} />}
+      {lib && plan && <MergeConfirm lib={lib} plan={plan} from={lib.groups[b!].name} into={lib.groups[a!].name} fixes={fixes} onFix={(id, subIds) => setFixed({ pair, scenes: { ...fixes, [id]: subIds } })} />}
       {lib && !plan && (
-        <MergePreview
+        <GroupPreview
           lib={lib}
           fromId={b}
           intoId={a}
@@ -643,6 +641,106 @@ export const MergeGroupsModal: React.FC<Done & { groupId?: string; from?: string
             </>
           }
         />
+      )}
+    </GmModal>
+  );
+};
+
+// ---------- Delete ----------
+/** Pick groups in the same tree as Mass-edit (all of them, or one main group's), or the one sub-group in `groupId`. */
+export const DeleteGroupsModal: React.FC<Done & { mainId?: string; groupId?: string }> = ({ onHide, onSaved, mainId, groupId }) => {
+  const { lib, error } = useLibrary();
+  const saver = useSaver();
+  const [ids, setIds] = useState<string[]>(groupId ? [groupId] : []);
+  /** undefined: not picked, so it follows the groups */
+  const [to, setTo] = useState<ScenesTo | undefined>(undefined);
+  const covers = currentSettings()?.covers === true;
+  const order = useMemo(() => (lib && !groupId ? groupsInScope(lib, mainId) : []), [lib, mainId, groupId]);
+  /** some deleted sub-group keeps its main group */
+  const hasMain = !!lib && ids.some((id) => lib.groups[id]?.parentId && !ids.includes(lib.groups[id].parentId!));
+  const usable = to === undefined ? false : to === null || (to === TO_MAIN ? hasMain : !ids.includes(to));
+  const target: ScenesTo = usable ? to! : hasMain ? TO_MAIN : null;
+  const toggle = (g: Group) => {
+    const own = [g.id, ...g.subIds];
+    // a main group can't go without its sub-groups: unticking one keeps the main group too
+    setIds(ids.includes(g.id) ? ids.filter((id) => !own.includes(id) && id !== g.parentId) : [...new Set([...ids, ...own])]);
+  };
+  const save = () =>
+    saver.run(
+      (ctx) => deleteGroups(ctx, ids, target),
+      (r) => {
+        onSaved?.(r.library);
+        onHide();
+      },
+    );
+  const moveTo = lib && (
+    <div className="gm-delete-to">
+      <span>Move scenes to</span>
+      <GroupSelect
+        lib={lib}
+        value={target}
+        onChange={setTo}
+        ids={Object.keys(lib.groups).filter((id) => !ids.includes(id))}
+        none="<No group>"
+        extra={hasMain ? { value: TO_MAIN, label: "<Main group>" } : undefined}
+        counts
+      />
+    </div>
+  );
+  const main = mainId && lib?.groups[mainId];
+  return (
+    <GmModal
+      title={groupId && lib ? `Delete ${lib.groups[groupId]?.name}` : main ? `Delete groups in ${main.name}` : "Delete groups"}
+      size={groupId ? "lg" : "xl"}
+      className="gm-delete"
+      onHide={onHide}
+      saver={saver}
+      loading={!lib}
+      loadError={error}
+      dirty={(!groupId && ids.length > 0) || to !== undefined}
+      footer={
+        <>
+          {!groupId && moveTo}
+          <CloseButton />
+          <Button variant="danger" onClick={save} disabled={!ids.length}>
+            Delete
+          </Button>
+        </>
+      }
+    >
+      {groupId && moveTo}
+      {order.length > 0 && lib && (
+        <Table size="sm" className={`gm-table gm-mass${covers ? " gm-covers" : ""}`}>
+          <thead>
+            <tr>
+              <th />
+              {covers && <th>Cover</th>}
+              <th>Name</th>
+              <th>Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            {order.map((id) => {
+              const g = lib.groups[id];
+              return (
+                <tr key={id} className={g.parentId ? "gm-sub-row" : "gm-main-row"} onClick={() => toggle(g)}>
+                  <td>
+                    <input type="checkbox" aria-label={g.name} checked={ids.includes(id)} onChange={() => toggle(g)} onClick={(e) => e.stopPropagation()} />
+                  </td>
+                  {covers && (
+                    <td>
+                      <span className="gm-swatch" style={{ background: pictureOf(lib, g).colour }}>
+                        {g.coverUrl && <img src={g.coverUrl} alt="" />}
+                      </span>
+                    </td>
+                  )}
+                  <td>{shortName(lib, g)}</td>
+                  <td>{g.description}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </Table>
       )}
     </GmModal>
   );

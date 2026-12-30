@@ -6,9 +6,9 @@ import { Button, Dropdown } from "react-bootstrap";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { PluginApi } from "../shim/api";
 import type { Library } from "../model/types";
-import { pageUrl } from "../actions/page";
+import { PAGE, pageUrl } from "../actions/page";
 import { groupScenes } from "../actions/scenes";
-import { EditGroupModal, MassEditGroupsModal, MergeGroupsModal, MoveGroupModal, NewGroupModal } from "./modals/groups";
+import { DeleteGroupsModal, EditGroupModal, MassEditGroupsModal, MergeGroupsModal, MoveGroupModal, NewGroupModal } from "./modals/groups";
 import { countScenes } from "./stash";
 import { SetupModal } from "./modals/setup";
 import { MassEditScenesModal, MoveScenesModal, ReviewQueue, SceneGroupsModal } from "./modals/scenes";
@@ -145,9 +145,9 @@ export const GroupActionsMenu: React.FC<{ mainId?: string; mainName?: string; su
           recountAll();
         }}
       >
+        <Item k="new">{mainId ? "New sub-group" : "New group"}</Item>
         {mainId && <Item k="edit">Edit</Item>}
         <Item k="mass">Mass-edit groups</Item>
-        <Item k="new">{mainId ? "New sub-group" : "New group"}</Item>
         <Item k="move">Move</Item>
         <Item k="merge">Merge</Item>
         {mainId && (
@@ -160,6 +160,7 @@ export const GroupActionsMenu: React.FC<{ mainId?: string; mainName?: string; su
             </Item>
           </>
         )}
+        <Item k="delete">Delete groups</Item>
       </Menu>
       {mainId && open === "review" && <ReviewQueue title={`Review scenes in ${mainName ?? "group"}`} scope={mainName} scenes={(l) => groupScenes(l, mainId)} onHide={close} />}
       {mainId && open === "reviewall" && (
@@ -170,6 +171,7 @@ export const GroupActionsMenu: React.FC<{ mainId?: string; mainName?: string; su
       {open === "new" && (mainId ? <NewGroupModal parentId={mainId} lockParent onHide={close} onSaved={saved} /> : <NewGroupModal onHide={close} onSaved={saved} />)}
       {open === "move" && <MoveGroupModal from={subs} onHide={close} onSaved={follow} />}
       {open === "merge" && <MergeGroupsModal from={subs} label={mainId ? "Sub-group" : "Group"} onHide={close} onSaved={follow} />}
+      {open === "delete" && <DeleteGroupsModal mainId={mainId} onHide={close} onSaved={(l) => mainId && !l.groups[mainId] && goTo(PAGE)} />}
     </>
   );
 };
@@ -177,17 +179,23 @@ export const GroupActionsMenu: React.FC<{ mainId?: string; mainName?: string; su
 // ---------- Sub-group Actions: the one picked sub-group ----------
 export const SubGroupActionsMenu: React.FC<{ subId: string | null; subName?: string; mainId: string }> = ({ subId, subName, mainId }) => {
   const [open, setOpen] = useState<Open>(null);
+  /** the sub-group a window was opened for: it stays when a save takes the sub-group off the page */
+  const [on, setOn] = useState<{ id: string; name?: string } | null>(null);
   const goTo = useGoTo();
   const follow = useFollow();
   const [scenes, recount] = useCount(subId ? { groups: { value: [subId], modifier: "INCLUDES", depth: 0 } } : null);
   const close = () => setOpen(null);
   /** the sub-group left this main group (moved, merged): the page shows the main group again */
   const saved = (l: Library) => {
-    if (subId && l.groups[subId]?.parentId !== mainId) goTo(pageUrl(mainId));
+    if (on && l.groups[on.id]?.parentId !== mainId) goTo(l.groups[mainId] ? pageUrl(mainId) : PAGE);
+  };
+  const select = (k: string | null) => {
+    setOn(subId ? { id: subId, name: subName } : null);
+    setOpen(k);
   };
   return (
     <>
-      <Menu id="gm-sub-actions" text="Sub-group Actions" disabled={!subId} title={subId ? undefined : "Pick one sub-group"} onSelect={setOpen} onOpen={recount}>
+      <Menu id="gm-sub-actions" text="Sub-group Actions" disabled={!subId} title={subId ? undefined : "Pick one sub-group"} onSelect={select} onOpen={recount}>
         <Item k="edit">Edit</Item>
         <Item k="move">Move</Item>
         <Item k="merge">Merge into</Item>
@@ -200,13 +208,15 @@ export const SubGroupActionsMenu: React.FC<{ subId: string | null; subName?: str
         <Item k="review" disabled={scenes === 0}>
           Review scenes in sub-group{scenes !== null ? ` (${scenes})` : ""}
         </Item>
+        <Item k="delete">Delete</Item>
       </Menu>
-      {subId && open === "review" && <ReviewQueue title={`Review scenes in ${subName ?? "sub-group"}`} scope={subName} scenes={(l) => groupScenes(l, subId)} onHide={close} />}
-      {subId && open === "edit" && <EditGroupModal groupId={subId} onHide={close} onSaved={saved} />}
-      {subId && open === "move" && <MoveGroupModal groupId={subId} onHide={close} onSaved={follow} />}
-      {subId && open === "merge" && <MergeGroupsModal groupId={subId} label="Sub-group" onHide={close} onSaved={follow} />}
-      {subId && open === "scenes" && <MassEditScenesModal groupId={subId} onHide={close} onSaved={saved} />}
-      {subId && open === "movescenes" && <MoveScenesModal groupId={subId} onHide={close} onSaved={saved} />}
+      {on && open === "review" && <ReviewQueue title={`Review scenes in ${on.name ?? "sub-group"}`} scope={on.name} scenes={(l) => groupScenes(l, on.id)} onHide={close} />}
+      {on && open === "edit" && <EditGroupModal groupId={on.id} onHide={close} onSaved={saved} />}
+      {on && open === "move" && <MoveGroupModal groupId={on.id} onHide={close} onSaved={follow} />}
+      {on && open === "merge" && <MergeGroupsModal groupId={on.id} label="Sub-group" onHide={close} onSaved={follow} />}
+      {on && open === "delete" && <DeleteGroupsModal groupId={on.id} onHide={close} onSaved={saved} />}
+      {on && open === "scenes" && <MassEditScenesModal groupId={on.id} onHide={close} onSaved={saved} />}
+      {on && open === "movescenes" && <MoveScenesModal groupId={on.id} onHide={close} onSaved={saved} />}
     </>
   );
 };

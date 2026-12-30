@@ -9,10 +9,18 @@
 .gm-saving-steps { width: 50%; text-align: center; }
 
 .gm-table td, .gm-table th { vertical-align: middle; }
-.gm-mass .gm-sub-row td:first-child { padding-left: 2rem; }
+.gm-mass:not(.gm-covers) .gm-sub-row td:nth-last-child(2) { padding-left: 2rem; }
+.gm-mass th { text-align: left; }
 .gm-mass .gm-main-row td { font-weight: bold; }
-.gm-swatch { width: 4rem; height: 2.25rem; padding: 0; overflow: hidden; }
-.gm-swatch img { width: 100%; height: 100%; object-fit: cover; }
+/* covers end at the same line, and every name starts right after it */
+.gm-covers th:nth-last-child(3), .gm-covers tr[class] td:nth-last-child(3) { width: 1%; text-align: right; padding-right: 0.75rem; }
+.gm-swatch, .gm-swatch.btn { display: inline-block; vertical-align: middle; width: 5rem; aspect-ratio: 16 / 9; padding: 0; overflow: hidden; border-radius: 0.25rem; }
+.gm-sub-row .gm-swatch { width: 3.25rem; }
+.gm-swatch img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.gm-delete tbody tr { cursor: pointer; }
+.gm-delete th:first-child, .gm-delete td:first-child { width: 2rem; }
+.gm-delete input[type="checkbox"] { display: block; }
+.gm-delete-to { display: flex; align-items: center; gap: 0.75rem; flex: 1 1 18rem; max-width: 32rem; margin-right: auto; white-space: nowrap; }
 .gm-file { word-break: break-all; opacity: 0.75; }
 .gm-scene-row { margin-bottom: 0.25rem; }
 .gm-scene-row .form-check-label { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; }
@@ -31,7 +39,7 @@
 .gm-cover-preview { width: 192px; aspect-ratio: 16 / 9; border-radius: 0.25rem; }
 
 .gm-ab-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
-.gm-merge .modal-body { padding: 1.5rem; }
+.gm-pair .modal-body { padding: 1.5rem; }
 /* space above and below as blocks, not padding: the sticky headers go to the very edge */
 .gm-modal .modal-body:has(.gm-mt) { padding-top: 0; padding-bottom: 0; }
 .gm-modal .modal-body:has(.gm-mt)::before, .gm-modal .modal-body:has(.gm-mt)::after { content: ""; display: block; height: 1.25rem; }
@@ -44,8 +52,8 @@
 .gm-mt-new::before { content: "+"; position: absolute; left: 0; }
 .gm-mt-head { padding-top: 0.75rem; padding-bottom: 1rem; }
 .gm-mt-arrow { text-align: center; opacity: 0.7; }
-.gm-merge .gm-mt-head { align-items: start; } /* the swap button beside the dropdowns, not their labels */
-.gm-merge .gm-mt-head .gm-mt-arrow { align-self: end; opacity: 1; }
+.gm-pair .gm-mt-head { align-items: start; } /* the swap button beside the dropdowns, not their labels */
+.gm-pair .gm-mt-head .gm-mt-arrow { align-self: end; opacity: 1; }
 .gm-swap.btn { padding-left: 0.35rem; padding-right: 0.35rem; }
 /* both headers stay in view: Scenes waits at the bottom edge until its rows come up, then sits under Sub-groups */
 .gm-mt-section { position: sticky; top: 0; bottom: 0; z-index: 1; display: block; width: 100%; padding: 0; border: 0; font-weight: bold; text-align: left; color: inherit; background: #1a2128; cursor: pointer; }
@@ -99,10 +107,10 @@ div.gm-video { aspect-ratio: 16 / 9; }
   .gm-picture-wrap { flex-direction: column-reverse; }
   .gm-mt-row { grid-template-columns: minmax(0, 1fr) 1.75rem minmax(0, 1fr); padding-left: 0.6rem; padding-right: 0.6rem; }
   .gm-mt-count { font-size: 0.75rem; }
-  .gm-merge .gm-gs-dot { display: none; }
-  .gm-merge .gm-gs-toggle { padding-left: 0.4rem; padding-right: 0.4rem; gap: 0.25rem; }
-  .gm-merge .gm-gs-clear { right: 1.15rem; width: 1.1rem; }
-  .gm-merge .gm-gs-has-x .gm-gs-label { padding-right: 1.1rem; }
+  .gm-pair .gm-gs-dot { display: none; }
+  .gm-pair .gm-gs-toggle { padding-left: 0.4rem; padding-right: 0.4rem; gap: 0.25rem; }
+  .gm-pair .gm-gs-clear { right: 1.15rem; width: 1.1rem; }
+  .gm-pair .gm-gs-has-x .gm-gs-label { padding-right: 1.1rem; }
 }
 
 .gm-chip-making { display: inline-flex; align-items: center; opacity: 0.8; }

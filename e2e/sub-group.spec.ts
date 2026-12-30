@@ -90,3 +90,17 @@ test("Review scenes in sub-group", async ({ page, stash }) => {
   expect(stash.scene(clip).title).toBe("Good dog");
   expect(stash.studioOf(clip)).toBe("Test Studio B");
 });
+
+test("Delete: the scenes go to the main group", async ({ page, stash }) => {
+  await open(page, stash, "Travel/Snow");
+  const d = await menu(page, "Sub-group Actions", "Delete");
+  await expect(d.locator(".gm-gs-toggle")).toHaveText("<Main group>");
+  await finish(page, d, "Delete");
+  const snow = stash.group("Travel/Snow").id;
+  const clips = Object.values(stash.lib.scenes).filter((s) => s.groupIds.includes(snow)).map((s) => s.file.replace(".mp4", ""));
+  await stash.load();
+  expect(stash.find("Travel/Snow")).toBeUndefined();
+  expect(clips.length).toBeGreaterThan(0);
+  for (const c of clips) expect(stash.groupsOf(c)).toContain("Travel");
+  await expectAt(page, stash, "Travel");
+});

@@ -37,6 +37,24 @@ test("Merge's confirm step: Cancel asks too, and nothing is saved", async ({ pag
   expect((await stash.load()).find("Pets/Dogs")).toBeTruthy();
 });
 
+test("Merge's confirm step: Back, and the corrected scenes are kept", async ({ page, stash }) => {
+  await open(page, stash);
+  const d = await menu(page, "Group Actions", "Merge");
+  await pick(d, 0, "Sports");
+  await pick(d, 1, "Travel");
+  await button(d, "Merge").click();
+  await expect(d.locator(".modal-title")).toHaveText("Merge Sports into Travel");
+  const remove = d.locator(".gm-dups tr", { hasText: "Trail Race" }).getByRole("button", { name: "Remove Running" });
+  await remove.click();
+  await button(d, "Back").click();
+  await expect(d.locator(".gm-gs-toggle").nth(0)).toContainText("Sports");
+  await expect(d.locator(".gm-gs-toggle").nth(1)).toContainText("Travel");
+  await button(d, "Merge").click();
+  await expect(d.locator(".gm-dups tr", { hasText: "Trail Race" })).toBeVisible();
+  await expect(remove).toHaveCount(0);
+  expect(stash.log()).toEqual([]);
+});
+
 test("A group left empty is offered for deletion, and Keep keeps it", async ({ page, stash }) => {
   await page.goto(`/scenes/${stash.scene("Shelf Build").id}`);
   await page.getByRole("button", { name: "Manage group(s)" }).click();

@@ -1,7 +1,7 @@
 // Group functions from the Manage groups / Manage group / Manage sub-group dropdowns.
 import type { Ctx } from "../client/types";
 import type { Library, OwnPicture } from "../model/types";
-import { checkTypedName, findSibling, fullName, nameClashes, shortName, subsOf } from "../model/names";
+import { checkTypedName, findSibling, fullName, mains, nameClashes, shortName, subsOf } from "../model/names";
 import { checkParent, ClashError, isEmpty, mergeError, need, RuleError } from "../model/rules";
 import { mergePlan, mergeScenes } from "../model/merge";
 import { runAction, type SaveResult } from "./run";
@@ -149,18 +149,38 @@ async function mergeInto(lib: Library, c: Ctx, aId: string, bId: string, scenes?
   await c.client.deleteGroups(plan.gone);
 }
 
-/** Delete groups the user picked after a save, only empty ones. */
-export async function deleteGroups(ctx: Ctx, ids: string[]): Promise<SaveResult> {
-  return runAction(ctx, "deleteGroups", ids, async (lib, c) => {
+/** Where the scenes of deleted groups go: a group, null = no group, or TO_MAIN = a sub-group's scenes to its main group
+ *  (no group when that one is deleted too). */
+export type ScenesTo = string | null;
+export const TO_MAIN = "main";
+
+/** Delete groups. Without `scenesTo` (offered after a save) only empty ones. */
+export async function deleteGroups(ctx: Ctx, ids: string[], scenesTo?: ScenesTo): Promise<SaveResult> {
+  return runAction(ctx, "deleteGroups", scenesTo === undefined ? ids : { ids, scenesTo }, async (lib, c) => {
+    const gone = new Set(ids);
     for (const id of ids) {
-      need(lib, id);
-      if (!isEmpty(lib, id)) throw new RuleError(`"${lib.groups[id].name}" isn't empty`);
+      const g = need(lib, id);
+      if (scenesTo === undefined && !isEmpty(lib, id)) throw new RuleError(`"${g.name}" isn't empty`);
+      const left = subsOf(lib, id).find((s) => !gone.has(s.id));
+      if (left) throw new RuleError(`"${g.name}" still has "${shortName(lib, left)}"`);
     }
-    await c.client.deleteGroups(ids);
+    if (scenesTo && scenesTo !== TO_MAIN) {
+      need(lib, scenesTo);
+      if (gone.has(scenesTo)) throw new RuleError("Scenes can't go to a deleted group");
+    }
+    const target = (id: string): string | null => {
+      const to = scenesTo === TO_MAIN ? lib.groups[id].parentId : scenesTo ?? null;
+      return to && !gone.has(to) ? to : null;
+    };
+    const edits = Object.values(lib.scenes)
+      .filter((s) => s.groupIds.some((id) => gone.has(id)))
+      .map((s) => ({ id: s.id, groupIds: [...new Set(s.groupIds.map((id) => (gone.has(id) ? target(id) : id)).filter((id): id is string => !!id))] }));
+    if (edits.length) await c.client.updateScenes(edits);
+    await c.client.deleteGroups([...ids].sort((x, y) => Number(!lib.groups[x].parentId) - Number(!lib.groups[y].parentId))); // sub-groups first
   });
 }
 
-/** Manage group: a main group and its sub-groups. */
-export function groupsInScope(lib: Library, mainId: string): string[] {
-  return [mainId, ...subsOf(lib, mainId).map((g) => g.id)];
+/** A main group and its sub-groups, or every group, sub-groups under their main group. */
+export function groupsInScope(lib: Library, mainId?: string): string[] {
+  return (mainId ? [mainId] : mains(lib).map((m) => m.id)).flatMap((id) => [id, ...subsOf(lib, id).map((g) => g.id)]);
 }

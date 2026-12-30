@@ -23,18 +23,19 @@ You find it in the top menu, right after Groups, or at `/group-manager`. Stash's
 
 - **All groups:** shows your main groups with the number of scenes and sub-groups. Hover the arrow next to the name to see the 10 biggest sub-groups.
 - **A main group:** shows all scenes in the group, using Stash's own scene list. Click a sub-group at the top to only see scenes from that sub-group. Shift-click to pick more than one.
-- **Group Actions:** new group, mass-edit, move and merge. Inside a main group you can also edit the group and review its scenes, and the actions only show that group's sub-groups.
-- **Sub-group Actions:** edit, move, merge, mass-edit scenes, move scenes and review scenes. Pick one sub-group first.
+- **Group Actions:** new group, mass-edit, move, merge and delete. Inside a main group you can also edit the group and review its scenes, and the actions only show that group's sub-groups.
+- **Sub-group Actions:** edit, move, merge, mass-edit scenes, move scenes, review scenes and delete. Pick one sub-group first.
 
 ## Scenes
 On a scene's page, click **Manage group(s)** to change the title, studio and groups. Click a group to add or remove it. Use + to create a new sub-group.
 
 **Review ungrouped scenes** goes through all scenes without a group, one by one. If you skip a scene, it will be shown last the next time.
 
-## Moving and merging
+## Moving, merging and deleting
 - There are two levels, main groups and sub-groups. A main group with sub-groups can't be moved into another group, but it can be merged into another main group.
 - When merging A into B, B keeps its name, description and cover. All scenes and sub-groups from A go to B, and then A is deleted. Sub-groups with the same name become one.
-- If A has sub-groups, you get a second step before anything is saved. Here you see which sub-groups are new and which are merged, and you can change the sub-groups for scenes that end up in more than one.
+- If A has sub-groups, you get a second step before anything is saved. Here you can change the sub-groups for scenes that end up in more than one.
+- Deleting a main group also deletes its sub-groups. No scenes are deleted. You choose which group the scenes go to. If you don't, scenes from a sub-group go to its main group, and scenes from a deleted main group and its sub-groups end up without a group.
 - If a group is empty after a change, the plugin asks if you want to delete it.
 - Two sub-groups in the same main group can't have the same name. Names can't contain `/`.
 

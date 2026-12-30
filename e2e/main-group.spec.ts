@@ -78,3 +78,17 @@ test("Review scenes in group and its sub-groups", async ({ page, stash }) => {
   await finish(page, d, "Stop");
   expect(stash.log()).toEqual([]);
 });
+
+test("Delete groups: this main group with its sub-groups, scenes end up without a group", async ({ page, stash }) => {
+  await open(page, stash, "Pets");
+  const d = await menu(page, "Group Actions", "Delete groups");
+  await expect(d.locator("tbody tr")).toHaveCount(3);
+  await d.getByLabel("Pets", { exact: true }).check();
+  await finish(page, d, "Delete");
+  await stash.load();
+  expect(stash.find("Pets")).toBeUndefined();
+  expect(stash.find("Pets/Dogs")).toBeUndefined();
+  expect(stash.groupsOf("Sleeping Kitten")).toEqual([]);
+  expect(stash.groupsOf("Dog Beach")).toEqual(["Travel/Beach"]);
+  await expect.poll(() => new URL(page.url()).pathname).toBe("/group-manager");
+});

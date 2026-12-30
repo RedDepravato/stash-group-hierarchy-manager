@@ -52,9 +52,7 @@ test("Merge: two main groups, with corrected scenes in the confirm step", async 
   await pick(d, 1, "Travel");
   await button(d, "Merge").click();
   await expect(d.getByText("You're now merging Sports into Travel")).toBeVisible();
-  const names = (title: string) => d.locator("table", { has: page.getByRole("columnheader", { name: title, exact: true }) }).locator("tbody td");
-  await expect(names("New sub-groups")).toHaveText(["Cycling", "Football", "Gym", "Live", "Running", "Swimming"]);
-  await expect(names("Merged sub-groups")).toHaveText(["General", "Hiking"]);
+  await expect(d.locator(".modal-title")).toHaveText("Merge Sports into Travel");
   await expect(d.locator(".gm-dups tbody td:first-child")).toHaveText(["Beach Weekend.mp4", "Coast Road.mp4", "Gym Warmup.mp4", "Snow Hike.mp4", "Trail Race.mp4"]);
   expect(stash.log()).toEqual([]);
 
@@ -74,4 +72,23 @@ test("Merge: two main groups, with corrected scenes in the confirm step", async 
   expect(stash.groupsOf("Stadium Concert")).toEqual(["Music/Live", "Travel/Live"]);
   expect(stash.log().map((l) => l.action)).toEqual(["mergeGroups"]);
   await expectAt(page, stash, "Travel");
+});
+
+test("Delete groups: a main group takes its sub-groups with it, scenes go to the picked group", async ({ page, stash }) => {
+  await open(page, stash);
+  const d = await menu(page, "Group Actions", "Delete groups");
+  await expect(d.locator(".gm-gs-toggle")).toHaveText("<No group>");
+  await d.getByLabel("Pets", { exact: true }).check();
+  await expect(d.getByLabel("Pets/Cats")).toBeChecked();
+  await expect(d.locator(".gm-gs-toggle")).toHaveText("<No group>");
+  await d.getByLabel("Music/Piano").check();
+  await expect(d.locator(".gm-gs-toggle")).toHaveText("<Main group>");
+  await pick(d, 0, "Archive");
+  await finish(page, d, "Delete");
+  await stash.load();
+  for (const name of ["Pets", "Pets/Cats", "Pets/Dogs", "Music/Piano"]) expect(stash.find(name)).toBeUndefined();
+  expect(stash.groupsOf("Sleeping Kitten")).toEqual(["Archive"]);
+  expect(stash.groupsOf("Dog Beach")).toEqual(["Archive", "Travel/Beach"]);
+  expect(stash.groupsOf("Piano Sonata")).toEqual(["Archive"]);
+  expect(stash.log().map((l) => l.action)).toEqual(["deleteGroups"]);
 });

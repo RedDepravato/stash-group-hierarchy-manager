@@ -1,4 +1,4 @@
-// Shared pieces of every modal: SavingOverlay, ConfirmButton, GroupSelect, GroupTree, GroupPicker, MergePreview.
+// Shared pieces of every modal: SavingOverlay, ConfirmButton, GroupSelect, GroupTree, GroupPicker, GroupPreview.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button, Dropdown, Form, Overlay, Popover, ProgressBar, Spinner } from "react-bootstrap";
 import { pictureOf } from "../../actions/picture";
@@ -485,28 +485,40 @@ export const GroupPicker: React.FC<{
   );
 };
 
-// ---------- MergePreview ----------
-/** The merge table: `left` and `right` (the group names, or the dropdowns that pick them) on top, and under them what
+// ---------- GroupPreview ----------
+/** The table in Merge and Move: `left` and `right` (the group names, or the dropdowns that pick them) on top, and under them what
  *  goes from one group into the other (with one picked: what that one has). Rows: an item of `from` → where it lands in `into`
- *  (green "+": new there, plain: already there), then what `into` has already. Sub-groups, then the group's own scenes. */
-export const MergePreview: React.FC<{ lib: Library; fromId: string | null; intoId: string | null; left: React.ReactNode; right: React.ReactNode; middle?: React.ReactNode; counts?: boolean }> = ({ lib, fromId, intoId, left, right, middle = "→", counts }) => (
+ *  (green "+": new there, plain: already there), then what `into` has already. Sub-groups, then the group's own scenes.
+ *  `move`: `from` itself becomes a sub-group of `into` (or a main group, TOP), and `into`'s scenes are all it has, its sub-groups' too. */
+export const TOP = "top";
+
+interface PreviewProps {
+  lib: Library;
+  fromId: string | null;
+  intoId: string | null;
+  move?: boolean;
+  counts?: boolean;
+}
+
+export const GroupPreview: React.FC<PreviewProps & { left: React.ReactNode; right: React.ReactNode; middle?: React.ReactNode }> = ({ left, right, middle = "→", ...p }) => (
   <div className="gm-mt">
     <div className="gm-mt-row gm-mt-head">
       <div>{left}</div>
       <div className="gm-mt-arrow">{middle}</div>
       <div>{right}</div>
     </div>
-    {(fromId || intoId) && fromId !== intoId && <MergeRows lib={lib} fromId={fromId} intoId={intoId} counts={counts} />}
+    {(p.fromId || p.intoId) && p.fromId !== p.intoId && <PreviewRows {...p} />}
   </div>
 );
 
-const MergeRows: React.FC<{ lib: Library; fromId: string | null; intoId: string | null; counts?: boolean }> = ({ lib, fromId, intoId, counts }) => {
+const PreviewRows: React.FC<PreviewProps> = ({ lib, fromId, intoId, move, counts }) => {
   const [closed, setClosed] = useState<string[]>([]);
   const key = (g: Group) => shortName(lib, g).toLocaleLowerCase();
   const both = !!fromId && !!intoId;
-  const fromSubs = fromId ? subsOf(lib, fromId) : [], intoSubs = intoId ? subsOf(lib, intoId) : [];
-  const scenesOf = (id: string | null) => (id ? Object.values(lib.scenes).filter((s) => s.groupIds.includes(id)) : []);
-  const fromScenes = scenesOf(fromId), intoScenes = scenesOf(intoId);
+  const intoSubs = intoId ? subsOf(lib, intoId) : [];
+  const fromSubs = !fromId ? [] : !move ? subsOf(lib, fromId) : intoId && intoId !== TOP ? [lib.groups[fromId]] : [];
+  const scenesOf = (ids: (string | null)[]) => Object.values(lib.scenes).filter((s) => s.groupIds.some((id) => ids.includes(id)));
+  const fromScenes = scenesOf([fromId]), intoScenes = scenesOf([intoId, ...(move ? intoSubs.map((s) => s.id) : [])]);
   const intoSceneIds = new Set(intoScenes.map((s) => s.id));
   type Row = { left: string | null; right: React.ReactNode; isNew: boolean; k: string };
   const rows = (left: { k: string; name: string; right?: React.ReactNode; there: boolean }[], rest: { k: string; name: string }[]): Row[] => [
@@ -518,7 +530,7 @@ const MergeRows: React.FC<{ lib: Library; fromId: string | null; intoId: string 
   for (const s of Object.values(lib.scenes)) for (const g of s.groupIds) (sceneIds[g] ??= []).push(s.id);
   const inSub = (g: Group) => sceneIds[g.id] ?? [];
   const named = (g: Group) => shortName(lib, g) + (counts ? ` (${inSub(g).length})` : "");
-  /** "x → y" with y green, or just x when the merge doesn't change it */
+  /** "x → y" with y green, or just x when the save doesn't change it */
   const grows = (had: number, after: number) =>
     !both || after === had ? (
       had
@@ -576,8 +588,8 @@ const MergeRows: React.FC<{ lib: Library; fromId: string | null; intoId: string 
       </>
     );
   };
-  if (both && !subRows.length && !sceneRows.length) return <div className="gm-mt-empty">Both groups are empty, merging will delete {lib.groups[fromId].name}</div>;
-  /** a count row: what each side has, the right one before → after the merge */
+  if (both && !move && !subRows.length && !sceneRows.length) return <div className="gm-mt-empty">Both groups are empty, merging will delete {lib.groups[fromId].name}</div>;
+  /** a count row: what each side has, the right one before → after the save */
   const total = (left: number, had: number, after: number, unit: string) => ({
     left: `${left} ${unit}${left === 1 ? "" : "s"}`,
     right: (

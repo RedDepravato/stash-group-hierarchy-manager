@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { FakeClient, ctxFor } from "./fake-client";
 import { library } from "./library";
-import { createGroup, deleteGroups, editGroups, groupsInScope, mergeGroups, moveGroup, renameGroup } from "../src/actions/groups";
+import { createGroup, deleteGroups, editGroups, groupsInScope, mergeGroups, moveGroup, renameGroup, TO_MAIN } from "../src/actions/groups";
 import { deleteScene, editScenes, groupScenes, moveScenes, setSceneGroups, ungroupedScenes } from "../src/actions/scenes";
 import { ClashError, RuleError } from "../src/model/rules";
 import { mergePlan } from "../src/model/merge";
@@ -355,6 +355,30 @@ describe("Manage sub-group (a sub-group's page)", () => {
   it("Move scenes to a new sub-group whose name is taken: nothing is written", async () => {
     await expect(moveScenes(ctx, { sceneIds: ["111"], fromId: "12", newGroup: { name: "live", parentId: "10" } })).rejects.toBeInstanceOf(ClashError);
     expect(fake.sceneGroups("111")).toEqual(["Sports/Running"]);
+    expect(fake.log).toEqual([]);
+  });
+
+  it("Delete: a sub-group's scenes go to its main group, a deleted main group's (and its sub-groups') to no group", async () => {
+    await deleteGroups(ctx, ["10", "11", "12", "3"], TO_MAIN);
+    expect(["3", "10", "11", "12"].filter((id) => fake.lib.groups[id])).toEqual([]);
+    expect(fake.sceneGroups("102")).toEqual(["Music"]);
+    expect(fake.sceneGroups("122").sort()).toEqual(["Music", "Travel/Covers"]);
+    expect(fake.sceneGroups("111")).toEqual([]);
+    expect(fake.sceneGroups("112")).toEqual(["Cooking"]); // its other group stays
+    expect(filters()).toEqual(["Music – all=1", "Travel – all=20"]);
+  });
+
+  it("Delete: every scene to the picked group, or to none", async () => {
+    await deleteGroups(ctx, ["10", "11", "12"], "30");
+    expect(fake.sceneGroups("112")).toEqual(["Cooking"]);
+    expect(fake.sceneGroups("101").sort()).toEqual(["Cooking", "Music/Live"]);
+    await deleteGroups(ctx, ["21"], null);
+    expect(fake.sceneGroups("120")).toEqual([]);
+  });
+
+  it("Delete: not to a deleted group, and not a main group without its sub-groups. Nothing is written", async () => {
+    await expect(deleteGroups(ctx, ["11"], "11")).rejects.toBeInstanceOf(RuleError);
+    await expect(deleteGroups(ctx, ["10", "11"], null)).rejects.toBeInstanceOf(RuleError);
     expect(fake.log).toEqual([]);
   });
 
