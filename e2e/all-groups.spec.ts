@@ -54,7 +54,9 @@ test("Merge: two main groups, with corrected scenes in the confirm step", async 
   await button(d, "Merge").click();
   await expect(d.getByText("You're now merging Sports into Travel")).toBeVisible();
   await expect(d.locator(".modal-title")).toHaveText("Merge Sports into Travel");
-  await expect(d.locator(".gm-dups tbody td:first-child")).toHaveText(["Beach Weekend.mp4", "Coast Road.mp4", "Gym Warmup.mp4", "Snow Hike.mp4", "Trail Race.mp4"]);
+  await expect(d.locator(".gm-dups tbody td:first-child")).toHaveText(["Trail Race.mp4"]);
+  await d.getByText("Already in several sub-groups (4)").click();
+  await expect(d.locator(".gm-dups tbody td:first-child")).toHaveText(["Trail Race.mp4", "Beach Weekend.mp4", "Coast Road.mp4", "Gym Warmup.mp4", "Snow Hike.mp4"]);
   expect(stash.log()).toEqual([]);
 
   const subs = (clip: string) => d.locator(".gm-dups tr", { hasText: clip });
@@ -73,6 +75,15 @@ test("Merge: two main groups, with corrected scenes in the confirm step", async 
   expect(stash.groupsOf("Stadium Concert")).toEqual(["Music/Live", "Travel/Live"]);
   expect(stash.log().map((l) => l.action)).toEqual(["mergeGroups"]);
   await expectAt(page, stash, "Travel");
+});
+
+test("Delete groups: says how many scenes will have no group", async ({ page, stash }) => {
+  await open(page, stash);
+  const d = await menu(page, "Actions", "Delete groups");
+  await d.getByLabel("Pets", { exact: true }).check();
+  await expect(d.getByText("2 scenes will have no group")).toBeVisible();
+  await pick(d, 0, "Archive");
+  await expect(d.getByText(/will have no group/)).toHaveCount(0);
 });
 
 test("Delete groups: a main group takes its sub-groups with it, scenes go to the picked group", async ({ page, stash }) => {

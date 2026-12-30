@@ -676,7 +676,10 @@ const PreviewRows: React.FC<PreviewProps> = ({ lib, fromId, intoId, move, counts
         {had} → <span className="text-success">{after}</span>
       </>
     );
-  /** the scenes in these sub-groups, one in several counts once */
+  /** a merge or move is about all of a group's scenes, those in none of its sub-groups too */
+  const own = (id: string | null, subs: Group[]) => (id && id !== TOP && !subs.some((s) => s.id === id) ? [lib.groups[id], ...subs] : subs);
+  const fromAll = own(fromId, fromSubs), intoAll = own(intoId, intoSubs);
+  /** the scenes in these groups, one in several counts once */
   const inSubs = (gs: Group[]) => new Set(gs.flatMap(inSub)).size;
   const subRows = rows(
     fromSubs.map((s) => {
@@ -719,7 +722,7 @@ const PreviewRows: React.FC<PreviewProps> = ({ lib, fromId, intoId, move, counts
     <>
       {section("Sub-groups", subRows, [
         total(fromSubs.length, intoSubs.length, intoSubs.length + added(subRows), "sub-group"),
-        total(inSubs(fromSubs), inSubs(intoSubs), inSubs([...intoSubs, ...fromSubs]), "unique scene"),
+        total(inSubs(fromAll), inSubs(intoAll), inSubs([...intoAll, ...fromAll]), "unique scene"),
       ])}
       {section("Scenes", sceneRows, [total(fromScenes.length, intoScenes.length, intoScenes.length + added(sceneRows), "scene")], subRows.length > 0)}
     </>

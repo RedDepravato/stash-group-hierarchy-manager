@@ -154,6 +154,18 @@ async function mergeInto(lib: Library, c: Ctx, aId: string, bId: string, scenes?
 export type ScenesTo = string | null;
 export const TO_MAIN = "main";
 
+/** The scenes of deleted groups, with the groups they're in after it. */
+export function afterDelete(lib: Library, ids: string[], scenesTo: ScenesTo): { id: string; groupIds: string[] }[] {
+  const gone = new Set(ids);
+  const target = (id: string): string | null => {
+    const to = scenesTo === TO_MAIN ? lib.groups[id].parentId : scenesTo;
+    return to && !gone.has(to) ? to : null;
+  };
+  return Object.values(lib.scenes)
+    .filter((s) => s.groupIds.some((id) => gone.has(id)))
+    .map((s) => ({ id: s.id, groupIds: [...new Set(s.groupIds.map((id) => (gone.has(id) ? target(id) : id)).filter((id): id is string => !!id))] }));
+}
+
 /** Delete groups. Without `scenesTo` (offered after a save) only empty ones. */
 export async function deleteGroups(ctx: Ctx, ids: string[], scenesTo?: ScenesTo): Promise<SaveResult> {
   return runAction(ctx, "deleteGroups", scenesTo === undefined ? ids : { ids, scenesTo }, async (lib, c) => {
@@ -168,13 +180,7 @@ export async function deleteGroups(ctx: Ctx, ids: string[], scenesTo?: ScenesTo)
       need(lib, scenesTo);
       if (gone.has(scenesTo)) throw new RuleError("Scenes can't go to a deleted group");
     }
-    const target = (id: string): string | null => {
-      const to = scenesTo === TO_MAIN ? lib.groups[id].parentId : scenesTo ?? null;
-      return to && !gone.has(to) ? to : null;
-    };
-    const edits = Object.values(lib.scenes)
-      .filter((s) => s.groupIds.some((id) => gone.has(id)))
-      .map((s) => ({ id: s.id, groupIds: [...new Set(s.groupIds.map((id) => (gone.has(id) ? target(id) : id)).filter((id): id is string => !!id))] }));
+    const edits = afterDelete(lib, ids, scenesTo ?? null);
     if (edits.length) await c.client.updateScenes(edits);
     await c.client.deleteGroups([...ids].sort((x, y) => Number(!lib.groups[x].parentId) - Number(!lib.groups[y].parentId))); // sub-groups first
   });

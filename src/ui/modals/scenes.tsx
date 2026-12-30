@@ -623,7 +623,7 @@ export const SceneGroupsModal: React.FC<Done & { sceneId: string; queue?: QueueP
             {queue && <SceneVideo sceneId={sceneId} />}
             <Form.Group>
               <Form.Label>Title</Form.Label>
-              <Form.Control className="text-input" value={title} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setTitle(e.target.value)} />
+              <Form.Control className="text-input" value={title} onKeyDown={onEnter(() => enter.current())} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setTitle(e.target.value)} />
             </Form.Group>
             <Form.Group>
               <Form.Label>Studio</Form.Label>
@@ -728,8 +728,7 @@ export const ReviewQueue: React.FC<Done & { title?: string; scope?: string; scen
       await refreshStash();
       if (!on) return;
       onHide();
-      if (!finished.current) return;
-      onUsed?.();
+      if (finished.current) onUsed?.();
       const text = scenesSaved(done.saved.size);
       if (text) toast(text);
     })();

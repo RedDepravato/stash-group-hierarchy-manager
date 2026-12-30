@@ -44,6 +44,12 @@ export function mergePlan(lib: Library, fromId: string, intoId: string): MergePl
   return { into, gone, moved, merged, subs, duplicates };
 }
 
+/** One of `plan.duplicates` that was in as many of the sub-groups before the merge, all in the same one of the two groups. */
+export function wasInSeveral(lib: Library, plan: MergePlan, fromId: string, intoId: string, d: MergePlan["duplicates"][number]): boolean {
+  const side = (main: string) => new Set(lib.scenes[d.sceneId].groupIds.filter((id) => lib.groups[id]?.parentId === main).map((id) => plan.into[id] ?? id)).size;
+  return Math.max(side(fromId), side(intoId)) === d.subIds.length;
+}
+
 /** Every scene whose groups change. `fixes`: scene -> the merged group's sub-groups it should be in, instead of what the merge gives it. */
 export function mergeScenes(lib: Library, plan: MergePlan, fixes: Record<string, string[]> = {}): { id: string; groupIds: string[] }[] {
   const subIds = plan.subs.map((s) => s.id);

@@ -133,7 +133,7 @@ export const SetupModal: React.FC<{ onHide: () => void; onDone: () => void }> = 
           />
           <div className="gm-setting-text">
             {it.text}
-            {it.key === "covers" && !opened.covers && " Will re-draw all groups on save."}
+            {it.key === "covers" && !opened.covers && " Will draw all covers on save. Your own covers are kept."}
             {it.key === "covers" && (
               <>
                 {" "}
@@ -171,7 +171,6 @@ let questionMounted = false;
 
 export const CoversQuestion: React.FC = () => {
   const [show, setShow] = useState(false);
-  const [on, setOn] = useState(true);
   useEffect(() => {
     // Stash draws the top menu's utility items twice (wide and narrow screens): only one asks
     if (questionMounted) return;
@@ -189,34 +188,31 @@ export const CoversQuestion: React.FC = () => {
   const { saver, busy, err, apply } = useApply(hide);
   if (!show) return null;
   const s = currentSettings();
+  const answer = (covers: boolean) => apply({ covers, menuItem: s?.menuItem !== false, onlyMainGroups: s?.onlyMainGroups !== false });
   return (
     <GmModal
       title="Group Hierarchy Manager: draw group covers?"
-      dirty={!on}
       size="lg"
       onHide={hide}
       saver={saver}
       busy={busy || null}
       footer={
         <>
-          <CloseButton />
-          <Button onClick={() => apply({ covers: on, menuItem: s?.menuItem !== false, onlyMainGroups: s?.onlyMainGroups !== false })}>Save</Button>
+          <Button variant="secondary" onClick={() => answer(false)}>
+            No thanks
+          </Button>
+          <Button onClick={() => answer(true)}>Draw covers</Button>
         </>
       }
     >
       <p>
-        We recommend turning this on now. The plugin will draw a cover for every group, based on name, icon and colour. Sub-groups get the same
-        colour as their main group. The first time can take a while, but after that only new and changed groups get a new cover. You can always
+        We recommend turning this on now. The plugin will draw a cover for each group, based on name, icon and colour. Your own covers are kept.
+        Sub-groups get the same colour as their main group. The first time can take a while, but after that only new and changed groups get a new cover. You can always
         change this later in Group Hierarchy → Settings, or in Stash under <i>Settings → Plugins → Group Hierarchy Manager</i>.
       </p>
-      <div className="gm-setting">
-        <Form.Check id="gm-ask-covers" type="checkbox" label={<b>{COVERS}</b>} checked={on} onChange={() => setOn(!on)} />
-        <div className={on ? "gm-setting-show" : "gm-setting-show gm-off"}>
-          <p className="gm-example-caption">Example of drawn group covers with this plugin's tree hierarchy:</p>
-          <div className="gm-example-box">
-            <Example />
-          </div>
-        </div>
+      <p className="gm-example-caption">Example of drawn group covers with this plugin's tree hierarchy:</p>
+      <div className="gm-example-box">
+        <Example />
       </div>
       {err && <Alert variant="danger">{err}</Alert>}
     </GmModal>

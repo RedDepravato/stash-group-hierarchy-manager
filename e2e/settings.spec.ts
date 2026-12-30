@@ -10,11 +10,20 @@ test.describe("nothing answered yet", () => {
     await page.goto("/");
     const d = await dialog(page);
     await expect(d.locator(".modal-title")).toHaveText("Group Hierarchy Manager: draw group covers?");
-    await finish(page, d, "Save");
+    await finish(page, d, "Draw covers");
     expect(uncovered(await stash.load())).toEqual([]);
     await open(page, stash);
     await expect(page.locator(".gm-main")).toHaveCount(10);
     await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+
+  test("No thanks to covers: nothing is drawn, and it isn't asked again", async ({ page, stash }) => {
+    await page.goto("/");
+    await finish(page, await dialog(page), "No thanks");
+    await open(page, stash);
+    await expect(page.locator(".gm-main")).toHaveCount(10);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(uncovered(await stash.load())).toHaveLength(Object.keys(stash.lib.groups).length);
   });
 });
 

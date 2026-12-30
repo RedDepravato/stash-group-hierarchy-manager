@@ -5,16 +5,16 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { Group, Library, Picture } from "../../model/types";
 import { compare, findSibling, mains, nameClashes, sceneLabel, shortName, subsOf } from "../../model/names";
 import { ClashError, mergeError } from "../../model/rules";
-import { mergePlan, type MergePlan } from "../../model/merge";
-import { createGroup, deleteGroups, editGroups, groupsInScope, mergeGroups, moveGroup, TO_MAIN, type GroupEdit, type OnClash, type ScenesTo } from "../../actions/groups";
+import { mergePlan, wasInSeveral, type MergePlan } from "../../model/merge";
+import { afterDelete, createGroup, deleteGroups, editGroups, groupsInScope, mergeGroups, moveGroup, TO_MAIN, type GroupEdit, type OnClash, type ScenesTo } from "../../actions/groups";
 import { CUSTOM_COVER, defaultPicture, freeColour, pictureOf, resolve, samePicture, shadeOf } from "../../actions/picture";
 import { CloseButton, GmModal, useLibrary, useSaver } from "../components/GmModal";
 import { PluginApi } from "../../shim/api";
 import { currentSettings } from "../stash";
 import { CoverFields, coverEdit, CoverPreview, coverReady, GroupForm, type CoverValue, type GroupFormValue } from "../components/GroupForm";
 import { PillSelect } from "../components/PillSelect";
-import { groupMoved, groupsDeleted, groupsSaved } from "../../model/messages";
-import { GmTable, GroupPreview, GroupSelect, SubPick, TOP, type Among } from "../components/shared";
+import { groupMoved, groupsDeleted, groupsSaved, noGroupLeft } from "../../model/messages";
+import { GmTable, GroupPreview, GroupSelect, SectionHeader, SubPick, TOP, type Among } from "../components/shared";
 
 export interface Done {
   onHide: () => void;
@@ -433,10 +433,6 @@ export const MoveGroupModal: React.FC<Done & { groupId?: string; from?: string[]
     >
       {lib && !clash && (
         <>
-          <p>
-            Main groups can be moved into another main group (converting it to a sub-group), but only if it has no sub-groups of its own. Sub-groups can be moved from
-            one main group to another, or converted to a main group.
-          </p>
           <GroupPreview
             lib={lib}
             move
@@ -506,40 +502,54 @@ export const MoveGroupModal: React.FC<Done & { groupId?: string; from?: string[]
 };
 
 // ---------- Merge ----------
-/** Merge's second step: the sub-groups of scenes that end up in several. */
-const MergeConfirm: React.FC<{ lib: Library; plan: MergePlan; from: string; into: string; fixes: Record<string, string[]>; onFix: (sceneId: string, subIds: string[]) => void }> = ({ lib, plan, from, into, fixes, onFix }) => {
+/** Merge's second step: the sub-groups of scenes that end up in several. Those that already were are folded away. */
+const MergeConfirm: React.FC<{ lib: Library; plan: MergePlan; fromId: string; intoId: string; fixes: Record<string, string[]>; onFix: (sceneId: string, subIds: string[]) => void }> = ({ lib, plan, fromId, intoId, fixes, onFix }) => {
   const top = useRef<HTMLParagraphElement>(null);
+  const [open, setOpen] = useState(false);
   // the window keeps the first step's scroll position
   useLayoutEffect(() => {
     const body = top.current?.closest(".modal-body");
     if (body) body.scrollTop = 0;
   }, []);
+  const before = plan.duplicates.filter((d) => wasInSeveral(lib, plan, fromId, intoId, d));
+  const table = (list: MergePlan["duplicates"]) => (
+    <GmTable className="gm-dups">
+      <thead>
+        <tr>
+          <th>Scene</th>
+          <th>Sub-groups</th>
+        </tr>
+      </thead>
+      <tbody>
+        {list.map((d) => (
+          <tr key={d.sceneId}>
+            <td>{sceneLabel(lib.scenes[d.sceneId])}</td>
+            <td>
+              <PillSelect label={`Sub-groups of ${sceneLabel(lib.scenes[d.sceneId])}`} options={plan.subs} value={fixes[d.sceneId] ?? d.subIds} onChange={(ids) => onFix(d.sceneId, ids)} />
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </GmTable>
+  );
+  const fresh = plan.duplicates.filter((d) => !before.includes(d));
   return (
     <>
       <p ref={top}>
-        You're now merging <b>{from}</b> into <b>{into}</b>
+        You're now merging <b>{lib.groups[fromId].name}</b> into <b>{lib.groups[intoId].name}</b>
       </p>
-      {plan.duplicates.length > 0 && (
+      {fresh.length > 0 && (
         <>
-          <p>Some scenes are duplicated in one or more sub-groups, either already before the merge or will be after the merge</p>
-          <GmTable className="gm-dups">
-            <thead>
-              <tr>
-                <th>Scene</th>
-                <th>Sub-groups</th>
-              </tr>
-            </thead>
-            <tbody>
-              {plan.duplicates.map((d) => (
-                <tr key={d.sceneId}>
-                  <td>{sceneLabel(lib.scenes[d.sceneId])}</td>
-                  <td>
-                    <PillSelect label={`Sub-groups of ${sceneLabel(lib.scenes[d.sceneId])}`} options={plan.subs} value={fixes[d.sceneId] ?? d.subIds} onChange={(ids) => onFix(d.sceneId, ids)} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </GmTable>
+          <p>After the merge, these scenes will be in several sub-groups</p>
+          {table(fresh)}
+        </>
+      )}
+      {before.length > 0 && (
+        <>
+          <div className="gm-mt mb-3">
+            <SectionHeader title={`Already in several sub-groups (${before.length})`} open={open} onToggle={() => setOpen(!open)} />
+          </div>
+          {open && table(before)}
         </>
       )}
     </>
@@ -640,7 +650,7 @@ export const MergeGroupsModal: React.FC<Done & { groupId?: string; from?: string
         </>
       }
     >
-      {lib && plan && <MergeConfirm lib={lib} plan={plan} from={lib.groups[b!].name} into={lib.groups[a!].name} fixes={fixes} onFix={(id, subIds) => setFixed({ pair, scenes: { ...fixes, [id]: subIds } })} />}
+      {lib && plan && <MergeConfirm lib={lib} plan={plan} fromId={b!} intoId={a!} fixes={fixes} onFix={(id, subIds) => setFixed({ pair, scenes: { ...fixes, [id]: subIds } })} />}
       {lib && !plan && (
         <GroupPreview
           lib={lib}
@@ -651,6 +661,7 @@ export const MergeGroupsModal: React.FC<Done & { groupId?: string; from?: string
             <>
               <Form.Label>{swapped ? "Group" : label}</Form.Label>
               {swapped ? otherField : ownField}
+              {b && <div className="text-danger small mt-1">Will be deleted</div>}
             </>
           }
           middle={
@@ -710,6 +721,7 @@ export const DeleteGroupsModal: React.FC<Done & Among & { mainId?: string; group
     ) : roots.length ? (
       `from ${roots.length} groups ${withSubs ? "and their sub-groups " : ""}`
     ) : null;
+  const left = lib && ids.length ? noGroupLeft(afterDelete(lib, ids, target).filter((s) => !s.groupIds.length).length) : null;
   const moveTo = lib && (
     <div className="gm-delete-to">
       <span>Move scenes {from}to</span>
@@ -722,6 +734,7 @@ export const DeleteGroupsModal: React.FC<Done & Among & { mainId?: string; group
         extra={hasMain ? { value: TO_MAIN, label: keptMains.length === 1 ? `${lib.groups[keptMains[0]].name} (main group)` : "<Their main group>" } : undefined}
         counts
       />
+      {left && <div className="gm-delete-left text-danger">{left}</div>}
     </div>
   );
   const main = mainId && lib?.groups[mainId];

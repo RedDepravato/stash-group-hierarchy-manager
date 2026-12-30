@@ -13,7 +13,7 @@ test("Move scenes: the ticked scenes are picked already, and more can be added",
   await pick(d, 1, "Archive");
   await button(d, "Move").click();
   await button(d, "Move").click();
-  await expect(d.getByText("Empty groups")).toBeVisible();
+  await expect(d.getByText("2 scenes moved to Archive. Delete the empty group?")).toBeVisible();
   await finish(page, d, "Delete");
   await expectToast(page, "2 scenes moved to Archive, 1 group deleted");
   await expect(page.locator(".scene-card input:checked")).toHaveCount(0);

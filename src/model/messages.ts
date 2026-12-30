@@ -12,11 +12,16 @@ export const groupsSaved = (n: number) => some(n, "group", "saved");
 export const groupsDeleted = (n: number) => some(n, "group", "deleted");
 export const coversDrawn = (n: number) => some(n, "cover", "drawn");
 
+/** Under what a Delete does with the scenes. */
+export const noGroupLeft = (n: number) => some(n, "scene", "will have no group");
+
 /** `before` and `after`: the library around the save. `into`: the group it was merged into, if its name was taken. */
 export function groupMoved(before: Library, after: Library, id: string, into?: string): string {
   const name = shortName(before, before.groups[id]);
   if (into) return `${name} merged into ${after.groups[into].name}`;
   const parent = after.groups[id].parentId;
+  const now = shortName(after, after.groups[id]);
+  if (now !== name) return parent ? `${name} moved to ${after.groups[parent].name} as ${now}` : `${name} is now a main group, ${now}`;
   return parent ? `${name} moved to ${after.groups[parent].name}` : `${name} is now a main group`;
 }
 

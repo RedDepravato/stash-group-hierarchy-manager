@@ -14,11 +14,12 @@ import { NORMAL, savedSize, saveSize } from "./sizes";
 import { looseFilter, useSettings } from "./stash";
 
 interface G extends PageGroup {
+  synopsis: string | null;
   front_image_path: string | null;
   scene_count: number;
 }
 
-const GROUPS = `{ findGroups(filter: { per_page: -1, sort: "name", direction: ASC }) { groups { id name front_image_path scene_count(depth: -1) containing_groups { group { id } } } } }`;
+const GROUPS = `{ findGroups(filter: { per_page: -1, sort: "name", direction: ASC }) { groups { id name synopsis front_image_path scene_count(depth: -1) containing_groups { group { id } } } } }`;
 
 function useGroups(): G[] | null {
   const { gql, useQuery } = PluginApi.libraries.Apollo;
@@ -61,6 +62,8 @@ export const GroupManagerPage: React.FC = () => {
   const picked = view?.subs ?? [];
   const loose = !!view?.loose;
   const names = picked.map((id) => all.find((g) => g.id === id)).filter((g): g is G => !!g);
+  /** the description of the one group the page is about */
+  const about = names.length === 1 ? names[0].synopsis : names.length || loose ? null : main?.synopsis;
   return (
     <div className="gm-page" onInput={keepSize}>
       <div className="gm-page-bar">
@@ -79,6 +82,7 @@ export const GroupManagerPage: React.FC = () => {
           !at && <GroupActionsMenu />
         )}
       </div>
+      {about && <p className="gm-about">{about}</p>}
       {at && !main && <p>No group with id {at.id}.</p>}
       {main ? <GroupView all={all} main={main} picked={loose ? [LOOSE] : picked} /> : !at && <MainTiles all={all} mains={mains} size={size} q={q.trim().toLocaleLowerCase()} />}
     </div>

@@ -466,6 +466,10 @@
     }
     return { into, gone, moved, merged, subs, duplicates };
   }
+  function wasInSeveral(lib, plan, fromId, intoId, d) {
+    const side = (main) => new Set(lib.scenes[d.sceneId].groupIds.filter((id) => lib.groups[id]?.parentId === main).map((id) => plan.into[id] ?? id)).size;
+    return Math.max(side(fromId), side(intoId)) === d.subIds.length;
+  }
   function mergeScenes(lib, plan, fixes = {}) {
     const subIds = plan.subs.map((s) => s.id);
     for (const [id, want] of Object.entries(fixes)) {
@@ -577,6 +581,14 @@
     await c.client.deleteGroups(plan.gone);
   }
   var TO_MAIN = "main";
+  function afterDelete(lib, ids2, scenesTo) {
+    const gone = new Set(ids2);
+    const target = (id) => {
+      const to = scenesTo === TO_MAIN ? lib.groups[id].parentId : scenesTo;
+      return to && !gone.has(to) ? to : null;
+    };
+    return Object.values(lib.scenes).filter((s) => s.groupIds.some((id) => gone.has(id))).map((s) => ({ id: s.id, groupIds: [...new Set(s.groupIds.map((id) => gone.has(id) ? target(id) : id).filter((id) => !!id))] }));
+  }
   async function deleteGroups(ctx, ids2, scenesTo) {
     return runAction(ctx, "deleteGroups", scenesTo === void 0 ? ids2 : { ids: ids2, scenesTo }, async (lib, c) => {
       const gone = new Set(ids2);
@@ -590,11 +602,7 @@
         need(lib, scenesTo);
         if (gone.has(scenesTo)) throw new RuleError("Scenes can't go to a deleted group");
       }
-      const target = (id) => {
-        const to = scenesTo === TO_MAIN ? lib.groups[id].parentId : scenesTo ?? null;
-        return to && !gone.has(to) ? to : null;
-      };
-      const edits = Object.values(lib.scenes).filter((s) => s.groupIds.some((id) => gone.has(id))).map((s) => ({ id: s.id, groupIds: [...new Set(s.groupIds.map((id) => gone.has(id) ? target(id) : id).filter((id) => !!id))] }));
+      const edits = afterDelete(lib, ids2, scenesTo ?? null);
       if (edits.length) await c.client.updateScenes(edits);
       await c.client.deleteGroups([...ids2].sort((x, y) => Number(!lib.groups[x].parentId) - Number(!lib.groups[y].parentId)));
     });
@@ -707,10 +715,13 @@
   var groupsSaved = (n) => some(n, "group", "saved");
   var groupsDeleted = (n) => some(n, "group", "deleted");
   var coversDrawn = (n) => some(n, "cover", "drawn");
+  var noGroupLeft = (n) => some(n, "scene", "will have no group");
   function groupMoved(before, after, id, into) {
     const name = shortName2(before, before.groups[id]);
     if (into) return `${name} merged into ${after.groups[into].name}`;
     const parent = after.groups[id].parentId;
+    const now = shortName2(after, after.groups[id]);
+    if (now !== name) return parent ? `${name} moved to ${after.groups[parent].name} as ${now}` : `${name} is now a main group, ${now}`;
     return parent ? `${name} moved to ${after.groups[parent].name}` : `${name} is now a main group`;
   }
   var join = (...parts) => parts.filter(Boolean).join(", ") || null;
@@ -1497,6 +1508,8 @@
     const inSub = (g) => sceneIds2[g.id] ?? [];
     const named = (g) => shortName2(lib, g) + (counts ? ` (${inSub(g).length})` : "");
     const grows = (had, after) => !both || after === had ? had : /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, had, " \u2192 ", /* @__PURE__ */ react_default.createElement("span", { className: "text-success" }, after));
+    const own = (id, subs) => id && id !== TOP && !subs.some((s) => s.id === id) ? [lib.groups[id], ...subs] : subs;
+    const fromAll = own(fromId, fromSubs), intoAll = own(intoId, intoSubs);
     const inSubs = (gs) => new Set(gs.flatMap(inSub)).size;
     const subRows = rows(
       fromSubs.map((s) => {
@@ -1519,7 +1532,7 @@
     const added = (rs) => both ? rs.filter((r) => r.isNew).length : 0;
     return /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, section("Sub-groups", subRows, [
       total(fromSubs.length, intoSubs.length, intoSubs.length + added(subRows), "sub-group"),
-      total(inSubs(fromSubs), inSubs(intoSubs), inSubs([...intoSubs, ...fromSubs]), "unique scene")
+      total(inSubs(fromAll), inSubs(intoAll), inSubs([...intoAll, ...fromAll]), "unique scene")
     ]), section("Scenes", sceneRows, [total(fromScenes.length, intoScenes.length, intoScenes.length + added(sceneRows), "scene")], subRows.length > 0));
   };
   var SceneCheck = ({ id, scene: scene2, checked, group, pills, disabled, onToggle, onRemove }) => /* @__PURE__ */ react_default.createElement("div", { className: `gm-scene-row${disabled ? " gm-off" : ""}` }, /* @__PURE__ */ react_default.createElement(
@@ -1603,7 +1616,7 @@
           const text = say?.(r);
           if (text) toast(join(text, groupsDeleted(deleted)));
         };
-        if (r.emptied.length) setEmptied({ lib: r.library, ids: r.emptied, then: (r2, deleted) => finish(r2 ?? r, deleted) });
+        if (r.emptied.length) setEmptied({ lib: r.library, ids: r.emptied, text: say?.(r) ?? null, then: (r2, deleted) => finish(r2 ?? r, deleted) });
         else finish(r);
       } catch (e) {
         if (!fail?.(e)) setError(errorText(e));
@@ -1633,7 +1646,7 @@
   var EmptyGroups = ({ saver }) => {
     const e = saver.emptied;
     const [pick, setPick] = useState(e.ids);
-    return /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Modal.Body, null, /* @__PURE__ */ react_default.createElement("h6", null, "Empty groups"), e.ids.map((id) => /* @__PURE__ */ react_default.createElement(
+    return /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Modal.Body, null, /* @__PURE__ */ react_default.createElement("h6", null, e.text && `${e.text}. `, "Delete the empty ", e.ids.length === 1 ? "group" : "groups", "?"), e.ids.map((id) => /* @__PURE__ */ react_default.createElement(
       Form.Check,
       {
         key: id,
@@ -1678,7 +1691,7 @@
     const [ask, setAsk] = useState(false);
     const hide2 = () => {
       if (saver.saving || busy) return;
-      if (saver.emptied) onHide();
+      if (saver.emptied) saver.keepEmpty();
       else if (onClose) onClose();
       else if (dirty) setAsk(true);
       else onHide();
@@ -4157,7 +4170,7 @@
         loadError: error,
         footer: clash ? /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(CloseButton, { label: "Back", back: () => setClash(null) }), renameButton, mergeButton) : /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(CloseButton, null), /* @__PURE__ */ react_default.createElement(Button, { onClick: () => save(), disabled: !g || parentId === void 0 || !!subsError }, "Move"))
       },
-      lib && !clash && /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement("p", null, "Main groups can be moved into another main group (converting it to a sub-group), but only if it has no sub-groups of its own. Sub-groups can be moved from one main group to another, or converted to a main group."), /* @__PURE__ */ react_default.createElement(
+      lib && !clash && /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(
         GroupPreview,
         {
           lib,
@@ -4206,13 +4219,17 @@
       ), taken && /* @__PURE__ */ react_default.createElement(Form.Control.Feedback, { type: "invalid" }, '"', taken.name, '" already exists')))
     );
   };
-  var MergeConfirm = ({ lib, plan, from, into, fixes, onFix }) => {
+  var MergeConfirm = ({ lib, plan, fromId, intoId, fixes, onFix }) => {
     const top = useRef(null);
+    const [open, setOpen] = useState(false);
     useLayoutEffect(() => {
       const body = top.current?.closest(".modal-body");
       if (body) body.scrollTop = 0;
     }, []);
-    return /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement("p", { ref: top }, "You're now merging ", /* @__PURE__ */ react_default.createElement("b", null, from), " into ", /* @__PURE__ */ react_default.createElement("b", null, into)), plan.duplicates.length > 0 && /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement("p", null, "Some scenes are duplicated in one or more sub-groups, either already before the merge or will be after the merge"), /* @__PURE__ */ react_default.createElement(GmTable, { className: "gm-dups" }, /* @__PURE__ */ react_default.createElement("thead", null, /* @__PURE__ */ react_default.createElement("tr", null, /* @__PURE__ */ react_default.createElement("th", null, "Scene"), /* @__PURE__ */ react_default.createElement("th", null, "Sub-groups"))), /* @__PURE__ */ react_default.createElement("tbody", null, plan.duplicates.map((d) => /* @__PURE__ */ react_default.createElement("tr", { key: d.sceneId }, /* @__PURE__ */ react_default.createElement("td", null, sceneLabel(lib.scenes[d.sceneId])), /* @__PURE__ */ react_default.createElement("td", null, /* @__PURE__ */ react_default.createElement(PillSelect, { label: `Sub-groups of ${sceneLabel(lib.scenes[d.sceneId])}`, options: plan.subs, value: fixes[d.sceneId] ?? d.subIds, onChange: (ids2) => onFix(d.sceneId, ids2) }))))))));
+    const before = plan.duplicates.filter((d) => wasInSeveral(lib, plan, fromId, intoId, d));
+    const table = (list) => /* @__PURE__ */ react_default.createElement(GmTable, { className: "gm-dups" }, /* @__PURE__ */ react_default.createElement("thead", null, /* @__PURE__ */ react_default.createElement("tr", null, /* @__PURE__ */ react_default.createElement("th", null, "Scene"), /* @__PURE__ */ react_default.createElement("th", null, "Sub-groups"))), /* @__PURE__ */ react_default.createElement("tbody", null, list.map((d) => /* @__PURE__ */ react_default.createElement("tr", { key: d.sceneId }, /* @__PURE__ */ react_default.createElement("td", null, sceneLabel(lib.scenes[d.sceneId])), /* @__PURE__ */ react_default.createElement("td", null, /* @__PURE__ */ react_default.createElement(PillSelect, { label: `Sub-groups of ${sceneLabel(lib.scenes[d.sceneId])}`, options: plan.subs, value: fixes[d.sceneId] ?? d.subIds, onChange: (ids2) => onFix(d.sceneId, ids2) }))))));
+    const fresh = plan.duplicates.filter((d) => !before.includes(d));
+    return /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement("p", { ref: top }, "You're now merging ", /* @__PURE__ */ react_default.createElement("b", null, lib.groups[fromId].name), " into ", /* @__PURE__ */ react_default.createElement("b", null, lib.groups[intoId].name)), fresh.length > 0 && /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement("p", null, "After the merge, these scenes will be in several sub-groups"), table(fresh)), before.length > 0 && /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement("div", { className: "gm-mt mb-3" }, /* @__PURE__ */ react_default.createElement(SectionHeader, { title: `Already in several sub-groups (${before.length})`, open, onToggle: () => setOpen(!open) })), open && table(before)));
   };
   var MergeGroupsModal = ({ onHide, onSaved, groupId, from, label = "Group" }) => {
     const { lib, error } = useLibrary();
@@ -4281,7 +4298,7 @@
         loadError: error,
         footer: /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, hasSubs && !plan && /* @__PURE__ */ react_default.createElement(Form.Check, { id: "gm-merge-counts", className: "mr-auto", type: "checkbox", label: "Show scene count in sub-groups", checked: counts, onChange: () => setCounts(!counts) }), plan && /* @__PURE__ */ react_default.createElement(Button, { variant: "secondary", onClick: () => setPlan(null) }, "Back"), /* @__PURE__ */ react_default.createElement(CloseButton, { asks: !!plan }), /* @__PURE__ */ react_default.createElement(Button, { onClick: (e) => plan ? e.detail < 2 && save() : next(), disabled: !a || !b || a === b }, "Merge"))
       },
-      lib && plan && /* @__PURE__ */ react_default.createElement(MergeConfirm, { lib, plan, from: lib.groups[b].name, into: lib.groups[a].name, fixes, onFix: (id, subIds) => setFixed({ pair, scenes: { ...fixes, [id]: subIds } }) }),
+      lib && plan && /* @__PURE__ */ react_default.createElement(MergeConfirm, { lib, plan, fromId: b, intoId: a, fixes, onFix: (id, subIds) => setFixed({ pair, scenes: { ...fixes, [id]: subIds } }) }),
       lib && !plan && /* @__PURE__ */ react_default.createElement(
         GroupPreview,
         {
@@ -4289,7 +4306,7 @@
           fromId: b,
           intoId: a,
           counts,
-          left: /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Form.Label, null, swapped ? "Group" : label), swapped ? otherField : ownField),
+          left: /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Form.Label, null, swapped ? "Group" : label), swapped ? otherField : ownField, b && /* @__PURE__ */ react_default.createElement("div", { className: "text-danger small mt-1" }, "Will be deleted")),
           middle: /* @__PURE__ */ react_default.createElement(Button, { variant: "secondary", className: "gm-swap", title: "Swap", disabled: !a && !b || !!a && !!b && !!mergeError(lib, a, b), onClick: swap }, /* @__PURE__ */ react_default.createElement(FontAwesomeIcon, { icon: PluginApi.libraries.FontAwesomeSolid.faRightLeft })),
           right: /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Form.Label, null, "Merge into"), swapped ? ownField : otherField)
         }
@@ -4322,6 +4339,7 @@
     const roots = lib ? ids2.map((id) => lib.groups[id]).filter((g) => !g.parentId || !ids2.includes(g.parentId)) : [];
     const withSubs = roots.some((g) => g.subIds.length);
     const from = roots.length === 1 ? /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, "from ", /* @__PURE__ */ react_default.createElement("b", null, roots[0].name), " ", withSubs && "and its sub-groups ") : roots.length ? `from ${roots.length} groups ${withSubs ? "and their sub-groups " : ""}` : null;
+    const left = lib && ids2.length ? noGroupLeft(afterDelete(lib, ids2, target).filter((s) => !s.groupIds.length).length) : null;
     const moveTo = lib && /* @__PURE__ */ react_default.createElement("div", { className: "gm-delete-to" }, /* @__PURE__ */ react_default.createElement("span", null, "Move scenes ", from, "to"), /* @__PURE__ */ react_default.createElement(
       GroupSelect,
       {
@@ -4333,7 +4351,7 @@
         extra: hasMain ? { value: TO_MAIN, label: keptMains.length === 1 ? `${lib.groups[keptMains[0]].name} (main group)` : "<Their main group>" } : void 0,
         counts: true
       }
-    ));
+    ), left && /* @__PURE__ */ react_default.createElement("div", { className: "gm-delete-left text-danger" }, left));
     const main = mainId && lib?.groups[mainId];
     return /* @__PURE__ */ react_default.createElement(
       GmModal,
@@ -5066,7 +5084,7 @@
         dirty,
         busy: queue?.closing ? jobs.progress ?? true : null
       },
-      lib && scene2 && /* @__PURE__ */ react_default.createElement("div", { className: "gm-scene", ref: body }, /* @__PURE__ */ react_default.createElement("div", { className: "gm-scene-side" }, queue && /* @__PURE__ */ react_default.createElement(SceneVideo, { sceneId }), /* @__PURE__ */ react_default.createElement(Form.Group, null, /* @__PURE__ */ react_default.createElement(Form.Label, null, "Title"), /* @__PURE__ */ react_default.createElement(Form.Control, { className: "text-input", value: title, onChange: (e) => setTitle(e.target.value) })), /* @__PURE__ */ react_default.createElement(Form.Group, null, /* @__PURE__ */ react_default.createElement(Form.Label, null, "Studio"), /* @__PURE__ */ react_default.createElement(StudioSelect, { lib, value: studio, onChange: setStudio })), /* @__PURE__ */ react_default.createElement(Form.Label, null, "Group(s)"), !tree.length && !scene2.groupIds.length && /* @__PURE__ */ react_default.createElement("div", { className: "text-muted" }, "0 groups"), /* @__PURE__ */ react_default.createElement(GroupTree, { lib, ids: [.../* @__PURE__ */ new Set([...tree, ...scene2.groupIds])], mark, onRemove: (id) => setTree(tree.filter((x) => x !== id)), onRemoveAll: () => setTree([]) })), /* @__PURE__ */ react_default.createElement("div", { className: "gm-scene-main" }, /* @__PURE__ */ react_default.createElement("h5", { className: "gm-scene-head" }, "Assign group(s) to scene"), /* @__PURE__ */ react_default.createElement(GroupPicker, { lib, selected: tree, onChange: setTree, onCreate: create, onNewMain: openNewMain }))),
+      lib && scene2 && /* @__PURE__ */ react_default.createElement("div", { className: "gm-scene", ref: body }, /* @__PURE__ */ react_default.createElement("div", { className: "gm-scene-side" }, queue && /* @__PURE__ */ react_default.createElement(SceneVideo, { sceneId }), /* @__PURE__ */ react_default.createElement(Form.Group, null, /* @__PURE__ */ react_default.createElement(Form.Label, null, "Title"), /* @__PURE__ */ react_default.createElement(Form.Control, { className: "text-input", value: title, onKeyDown: onEnter(() => enter.current()), onChange: (e) => setTitle(e.target.value) })), /* @__PURE__ */ react_default.createElement(Form.Group, null, /* @__PURE__ */ react_default.createElement(Form.Label, null, "Studio"), /* @__PURE__ */ react_default.createElement(StudioSelect, { lib, value: studio, onChange: setStudio })), /* @__PURE__ */ react_default.createElement(Form.Label, null, "Group(s)"), !tree.length && !scene2.groupIds.length && /* @__PURE__ */ react_default.createElement("div", { className: "text-muted" }, "0 groups"), /* @__PURE__ */ react_default.createElement(GroupTree, { lib, ids: [.../* @__PURE__ */ new Set([...tree, ...scene2.groupIds])], mark, onRemove: (id) => setTree(tree.filter((x) => x !== id)), onRemoveAll: () => setTree([]) })), /* @__PURE__ */ react_default.createElement("div", { className: "gm-scene-main" }, /* @__PURE__ */ react_default.createElement("h5", { className: "gm-scene-head" }, "Assign group(s) to scene"), /* @__PURE__ */ react_default.createElement(GroupPicker, { lib, selected: tree, onChange: setTree, onCreate: create, onNewMain: openNewMain }))),
       newMain && /* @__PURE__ */ react_default.createElement(NewGroupModal, { library: lib, onHide: () => setNewMain(false), onSaved: created })
     );
   };
@@ -5146,8 +5164,7 @@
         await refreshStash();
         if (!on) return;
         onHide();
-        if (!finished.current) return;
-        onUsed?.();
+        if (finished.current) onUsed?.();
         const text = scenesSaved(done.saved.size);
         if (text) toast(text);
       })();
@@ -5510,7 +5527,7 @@
           checked: v[it.key],
           onChange: () => setV({ ...v, [it.key]: !v[it.key] })
         }
-      ), /* @__PURE__ */ react_default.createElement("div", { className: "gm-setting-text" }, it.text, it.key === "covers" && !opened.covers && " Will re-draw all groups on save.", it.key === "covers" && /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, " ", /* @__PURE__ */ react_default.createElement(Button, { variant: "link", className: "gm-see-example", "aria-expanded": example, onClick: () => setExample(!example) }, "See example"))), it.key === "covers" && example && /* @__PURE__ */ react_default.createElement("div", { className: "gm-setting-show gm-example-box" }, /* @__PURE__ */ react_default.createElement(Example, null)), it.key === "covers" && opened.covers && v.covers && /* @__PURE__ */ react_default.createElement("div", { className: "gm-setting-show" }, /* @__PURE__ */ react_default.createElement(
+      ), /* @__PURE__ */ react_default.createElement("div", { className: "gm-setting-text" }, it.text, it.key === "covers" && !opened.covers && " Will draw all covers on save. Your own covers are kept.", it.key === "covers" && /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, " ", /* @__PURE__ */ react_default.createElement(Button, { variant: "link", className: "gm-see-example", "aria-expanded": example, onClick: () => setExample(!example) }, "See example"))), it.key === "covers" && example && /* @__PURE__ */ react_default.createElement("div", { className: "gm-setting-show gm-example-box" }, /* @__PURE__ */ react_default.createElement(Example, null)), it.key === "covers" && opened.covers && v.covers && /* @__PURE__ */ react_default.createElement("div", { className: "gm-setting-show" }, /* @__PURE__ */ react_default.createElement(
         ConfirmButton,
         {
           label: "Re-draw all cover images",
@@ -5525,7 +5542,6 @@
   var questionMounted = false;
   var CoversQuestion = () => {
     const [show, setShow] = useState(false);
-    const [on, setOn] = useState(true);
     useEffect(() => {
       if (questionMounted) return;
       questionMounted = true;
@@ -5542,19 +5558,20 @@
     const { saver, busy, err, apply } = useApply(hide2);
     if (!show) return null;
     const s = currentSettings();
+    const answer = (covers) => apply({ covers, menuItem: s?.menuItem !== false, onlyMainGroups: s?.onlyMainGroups !== false });
     return /* @__PURE__ */ react_default.createElement(
       GmModal,
       {
         title: "Group Hierarchy Manager: draw group covers?",
-        dirty: !on,
         size: "lg",
         onHide: hide2,
         saver,
         busy: busy || null,
-        footer: /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(CloseButton, null), /* @__PURE__ */ react_default.createElement(Button, { onClick: () => apply({ covers: on, menuItem: s?.menuItem !== false, onlyMainGroups: s?.onlyMainGroups !== false }) }, "Save"))
+        footer: /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Button, { variant: "secondary", onClick: () => answer(false) }, "No thanks"), /* @__PURE__ */ react_default.createElement(Button, { onClick: () => answer(true) }, "Draw covers"))
       },
-      /* @__PURE__ */ react_default.createElement("p", null, "We recommend turning this on now. The plugin will draw a cover for every group, based on name, icon and colour. Sub-groups get the same colour as their main group. The first time can take a while, but after that only new and changed groups get a new cover. You can always change this later in Group Hierarchy \u2192 Settings, or in Stash under ", /* @__PURE__ */ react_default.createElement("i", null, "Settings \u2192 Plugins \u2192 Group Hierarchy Manager"), "."),
-      /* @__PURE__ */ react_default.createElement("div", { className: "gm-setting" }, /* @__PURE__ */ react_default.createElement(Form.Check, { id: "gm-ask-covers", type: "checkbox", label: /* @__PURE__ */ react_default.createElement("b", null, COVERS), checked: on, onChange: () => setOn(!on) }), /* @__PURE__ */ react_default.createElement("div", { className: on ? "gm-setting-show" : "gm-setting-show gm-off" }, /* @__PURE__ */ react_default.createElement("p", { className: "gm-example-caption" }, "Example of drawn group covers with this plugin's tree hierarchy:"), /* @__PURE__ */ react_default.createElement("div", { className: "gm-example-box" }, /* @__PURE__ */ react_default.createElement(Example, null)))),
+      /* @__PURE__ */ react_default.createElement("p", null, "We recommend turning this on now. The plugin will draw a cover for each group, based on name, icon and colour. Your own covers are kept. Sub-groups get the same colour as their main group. The first time can take a while, but after that only new and changed groups get a new cover. You can always change this later in Group Hierarchy \u2192 Settings, or in Stash under ", /* @__PURE__ */ react_default.createElement("i", null, "Settings \u2192 Plugins \u2192 Group Hierarchy Manager"), "."),
+      /* @__PURE__ */ react_default.createElement("p", { className: "gm-example-caption" }, "Example of drawn group covers with this plugin's tree hierarchy:"),
+      /* @__PURE__ */ react_default.createElement("div", { className: "gm-example-box" }, /* @__PURE__ */ react_default.createElement(Example, null)),
       err && /* @__PURE__ */ react_default.createElement(Alert, { variant: "danger" }, err)
     );
   };
@@ -5668,7 +5685,7 @@
   }
 
   // src/ui/page.tsx
-  var GROUPS = `{ findGroups(filter: { per_page: -1, sort: "name", direction: ASC }) { groups { id name front_image_path scene_count(depth: -1) containing_groups { group { id } } } } }`;
+  var GROUPS = `{ findGroups(filter: { per_page: -1, sort: "name", direction: ASC }) { groups { id name synopsis front_image_path scene_count(depth: -1) containing_groups { group { id } } } } }`;
   function useGroups() {
     const { gql: gql2, useQuery } = PluginApi.libraries.Apollo;
     const doc = react_default.useMemo(() => gql2(GROUPS), []);
@@ -5704,7 +5721,8 @@
     const picked = view?.subs ?? [];
     const loose = !!view?.loose;
     const names = picked.map((id) => all.find((g) => g.id === id)).filter((g) => !!g);
-    return /* @__PURE__ */ react_default.createElement("div", { className: "gm-page", onInput: keepSize }, /* @__PURE__ */ react_default.createElement("div", { className: "gm-page-bar" }, main && /* @__PURE__ */ react_default.createElement("h2", null, /* @__PURE__ */ react_default.createElement(Link, { to: PAGE }, "All groups"), " \u203A ", picked.length || loose ? /* @__PURE__ */ react_default.createElement(Link, { to: pageUrl(main.id) }, main.name) : main.name, names.length > 0 && /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, " \u203A ", names.map((g) => shortName(main.name, g.name)).join(", ")), loose && /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, " \u203A ", MAIN_ONLY)), !at && /* @__PURE__ */ react_default.createElement("input", { type: "search", className: "form-control text-input gm-search", placeholder: "Search", "aria-label": "Search groups", value: q, onChange: (e) => setQ(e.target.value) }), !at && /* @__PURE__ */ react_default.createElement(SizeSlider, { size, onChange: setSize }), main ? /* @__PURE__ */ react_default.createElement(ActionsMenu, { main, sub: names.length === 1 ? names[0] : null, subs: subsOf2(all, main.id).map((g) => g.id), several: picked.length > 1 ? picked : [], loose }) : !at && /* @__PURE__ */ react_default.createElement(GroupActionsMenu, null)), at && !main && /* @__PURE__ */ react_default.createElement("p", null, "No group with id ", at.id, "."), main ? /* @__PURE__ */ react_default.createElement(GroupView, { all, main, picked: loose ? [LOOSE] : picked }) : !at && /* @__PURE__ */ react_default.createElement(MainTiles, { all, mains: mains2, size, q: q.trim().toLocaleLowerCase() }));
+    const about = names.length === 1 ? names[0].synopsis : names.length || loose ? null : main?.synopsis;
+    return /* @__PURE__ */ react_default.createElement("div", { className: "gm-page", onInput: keepSize }, /* @__PURE__ */ react_default.createElement("div", { className: "gm-page-bar" }, main && /* @__PURE__ */ react_default.createElement("h2", null, /* @__PURE__ */ react_default.createElement(Link, { to: PAGE }, "All groups"), " \u203A ", picked.length || loose ? /* @__PURE__ */ react_default.createElement(Link, { to: pageUrl(main.id) }, main.name) : main.name, names.length > 0 && /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, " \u203A ", names.map((g) => shortName(main.name, g.name)).join(", ")), loose && /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, " \u203A ", MAIN_ONLY)), !at && /* @__PURE__ */ react_default.createElement("input", { type: "search", className: "form-control text-input gm-search", placeholder: "Search", "aria-label": "Search groups", value: q, onChange: (e) => setQ(e.target.value) }), !at && /* @__PURE__ */ react_default.createElement(SizeSlider, { size, onChange: setSize }), main ? /* @__PURE__ */ react_default.createElement(ActionsMenu, { main, sub: names.length === 1 ? names[0] : null, subs: subsOf2(all, main.id).map((g) => g.id), several: picked.length > 1 ? picked : [], loose }) : !at && /* @__PURE__ */ react_default.createElement(GroupActionsMenu, null)), about && /* @__PURE__ */ react_default.createElement("p", { className: "gm-about" }, about), at && !main && /* @__PURE__ */ react_default.createElement("p", null, "No group with id ", at.id, "."), main ? /* @__PURE__ */ react_default.createElement(GroupView, { all, main, picked: loose ? [LOOSE] : picked }) : !at && /* @__PURE__ */ react_default.createElement(MainTiles, { all, mains: mains2, size, q: q.trim().toLocaleLowerCase() }));
   };
   var MAIN_ONLY = "Scenes in main group only";
   var keepSize = (e) => {

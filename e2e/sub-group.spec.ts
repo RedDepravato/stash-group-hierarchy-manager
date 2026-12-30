@@ -88,7 +88,7 @@ test("Move scenes: all of them, and the emptied sub-group is deleted", async ({ 
   await d.getByLabel("All", { exact: true }).check();
   await button(d, "Move").click();
   await button(d, "Move").click();
-  await expect(d.getByText("Empty groups")).toBeVisible();
+  await expect(d.getByText(/Delete the empty group/)).toBeVisible();
   await expect(d.getByLabel("Travel/Snow")).toBeChecked();
   await finish(page, d, "Delete");
   await stash.load();

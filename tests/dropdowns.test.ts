@@ -723,6 +723,9 @@ describe("The message after a save", () => {
     const before = structuredClone(fake.lib);
     await moveGroup(ctx, { id: "12", parentId: "50" });
     expect(groupMoved(before, fake.lib, "12")).toBe("Running moved to Archive");
+    fake.lib.groups["12"].name += " 2";
+    expect(groupMoved(before, fake.lib, "12")).toBe("Running moved to Archive as Running 2");
+    fake.lib.groups["12"].name = fake.lib.groups["12"].name.replace(" 2", "");
     await moveGroup(ctx, { id: "12", parentId: null });
     expect(groupMoved(before, fake.lib, "12")).toBe("Running is now a main group");
     expect(groupMoved(before, fake.lib, "12", "21")).toBe("Running merged into Travel/Live");

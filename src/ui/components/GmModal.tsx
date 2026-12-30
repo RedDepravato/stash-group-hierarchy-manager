@@ -35,7 +35,7 @@ export interface Saver {
   progress: Progress | null;
   error: string | null;
   setError: (e: string | null) => void;
-  emptied: { lib: Library; ids: string[]; then: (r?: SaveResult, deleted?: number) => void } | null;
+  emptied: { lib: Library; ids: string[]; text: string | null; then: (r?: SaveResult, deleted?: number) => void } | null;
   /** Runs a save. `done` closes the window, `say` is the message after it (from the save itself, null: none).
    *  `fail` gets the error first and returns true when it handled it. */
   run: <R extends SaveResult>(fn: (ctx: Ctx) => Promise<R>, done: (r: SaveResult) => void, say?: (r: R) => string | null, fail?: (e: unknown) => boolean) => Promise<void>;
@@ -61,7 +61,7 @@ export function useSaver(): Saver {
         const text = say?.(r);
         if (text) toast(join(text, groupsDeleted(deleted))!);
       };
-      if (r.emptied.length) setEmptied({ lib: r.library, ids: r.emptied, then: (r2, deleted) => finish(r2 ?? r, deleted) });
+      if (r.emptied.length) setEmptied({ lib: r.library, ids: r.emptied, text: say?.(r) ?? null, then: (r2, deleted) => finish(r2 ?? r, deleted) });
       else finish(r);
     } catch (e) {
       if (!fail?.(e)) setError(errorText(e));
@@ -98,7 +98,9 @@ const EmptyGroups: React.FC<{ saver: Saver }> = ({ saver }) => {
   return (
     <>
       <Modal.Body>
-        <h6>Empty groups</h6>
+        <h6>
+          {e.text && `${e.text}. `}Delete the empty {e.ids.length === 1 ? "group" : "groups"}?
+        </h6>
         {e.ids.map((id) => (
           <Form.Check
             key={id}
@@ -199,7 +201,7 @@ export const GmModal: React.FC<{
   const [ask, setAsk] = useState(false);
   const hide = () => {
     if (saver.saving || busy) return;
-    if (saver.emptied) onHide();
+    if (saver.emptied) saver.keepEmpty();
     else if (onClose) onClose();
     else if (dirty) setAsk(true);
     else onHide();

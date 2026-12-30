@@ -1,4 +1,4 @@
-import { button, chip, expect, finish, menu, open, test } from "./helpers";
+import { button, chip, expect, expectToast, field, finish, menu, open, test } from "./helpers";
 
 test("Review ungrouped scenes: save and next, skip, delete, stop", async ({ page, stash }) => {
   await open(page, stash);
@@ -61,4 +61,14 @@ test("Skip and Delete questions: Enter is the button in the question, and never 
   await stash.load();
   expect(() => stash.scene(clip)).toThrow();
   expect(Object.values(stash.lib.scenes).filter((s) => s.groupIds.includes(stash.group("Home/DIY").id))).toHaveLength(1);
+});
+
+test("Enter in Title is Save and next, and Stop says how many scenes were saved", async ({ page, stash }) => {
+  await open(page, stash, "Pets");
+  const d = await menu(page, "Actions", "Review scenes in group and its sub-groups");
+  await field(d, "Title").fill("Reviewed");
+  await field(d, "Title").press("Enter");
+  await expect(d.locator(".gm-queue-status")).toHaveText("2 of 3 (1 saved)");
+  await finish(page, d, "Stop");
+  await expectToast(page, "1 scene saved");
 });

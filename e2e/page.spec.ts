@@ -77,6 +77,14 @@ test("Scenes in main group only: just the main group's own scenes, on the page a
   expect(stash.groupsOf("World Map")).toEqual(["Travel/Museums"]);
 });
 
+test("A group's description is on its page", async ({ page, stash }) => {
+  await stash.exec("mutation($i: GroupUpdateInput!) { groupUpdate(input: $i) { id } }", { i: { id: stash.group("Pets").id, synopsis: "Furry friends" } });
+  await open(page, stash, "Pets");
+  await expect(page.getByText("Furry friends")).toBeVisible();
+  await page.locator(".gm-band .gm-chip").getByText("Dogs (2)", { exact: true }).click();
+  await expect(page.getByText("Furry friends")).toHaveCount(0);
+});
+
 test("Search finds main groups and sub-groups", async ({ page, stash }) => {
   await open(page, stash);
   await page.getByLabel("Search groups").fill("lak");
