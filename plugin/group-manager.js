@@ -1447,7 +1447,7 @@
       total(inSubs(fromSubs), inSubs(intoSubs), inSubs([...intoSubs, ...fromSubs]), "unique scene")
     ]), section("Scenes", sceneRows, [total(fromScenes.length, intoScenes.length, intoScenes.length + added(sceneRows), "scene")], subRows.length > 0));
   };
-  var SceneCheck = ({ id, scene: scene2, checked, disabled, onToggle, onRemove }) => /* @__PURE__ */ react_default.createElement("div", { className: `gm-scene-row${disabled ? " gm-off" : ""}` }, /* @__PURE__ */ react_default.createElement(
+  var SceneCheck = ({ id, scene: scene2, checked, group, disabled, onToggle, onRemove }) => /* @__PURE__ */ react_default.createElement("div", { className: `gm-scene-row${disabled ? " gm-off" : ""}` }, /* @__PURE__ */ react_default.createElement(
     Form.Check,
     {
       id,
@@ -1457,7 +1457,7 @@
       checked,
       onChange: onToggle
     }
-  ), onRemove && /* @__PURE__ */ react_default.createElement(RemoveMark, { name: sceneLabel(scene2), onClick: onRemove }));
+  ), group !== void 0 && /* @__PURE__ */ react_default.createElement("div", { className: "gm-scene-group" }, group), onRemove && /* @__PURE__ */ react_default.createElement(RemoveMark, { name: sceneLabel(scene2), onClick: onRemove }));
   var SceneList = ({ lib, ids, picked, onChange, off }) => {
     const free = off ? ids.filter((id) => !off(id)) : ids;
     const all = free.length > 0 && picked.length === free.length;
@@ -4485,8 +4485,27 @@
         loadError: error,
         footer: /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(CloseButton, null), /* @__PURE__ */ react_default.createElement(Button, { onClick: save, disabled: !picked.length }, "Mark"))
       },
-      lib && /* @__PURE__ */ react_default.createElement(SceneList, { lib, ids: scenes, picked, onChange: setPicked })
+      lib && /* @__PURE__ */ react_default.createElement(MarkTable, { lib, groupId, ids: scenes, picked, onChange: setPicked })
     );
+  };
+  var MarkTable = ({ lib, groupId, ids, picked, onChange }) => {
+    const [closed, setClosed] = useState([]);
+    const sections = groupsInScope(lib, groupId).map((id) => ({ id, name: shortName2(lib, lib.groups[id]), sub: !!lib.groups[id].parentId, scenes: ids.filter((s) => lib.scenes[s].groupIds.includes(id)) })).filter((s) => s.scenes.length);
+    const set = (among, on) => onChange([...picked.filter((id) => !among.includes(id)), ...on ? among : []]);
+    const all = ids.length > 0 && picked.length === ids.length;
+    return /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Form.Check, { id: "gm-all", type: "checkbox", label: "All", className: "mb-2", disabled: !ids.length, checked: all, onChange: () => set(ids, !all) }), /* @__PURE__ */ react_default.createElement("div", { className: "gm-mt gm-mark" }, /* @__PURE__ */ react_default.createElement("div", { className: "gm-scene-row gm-mark-head" }, /* @__PURE__ */ react_default.createElement("div", null, "Name"), /* @__PURE__ */ react_default.createElement("div", { className: "gm-scene-group" }, "Sub-group")), sections.map((s) => {
+      const on = s.scenes.filter((id) => picked.includes(id)).length, open = !closed.includes(s.id);
+      return /* @__PURE__ */ react_default.createElement(react_default.Fragment, { key: s.id }, /* @__PURE__ */ react_default.createElement(
+        SectionHeader,
+        {
+          title: `${s.name} (${s.scenes.length})`,
+          open,
+          onToggle: () => setClosed(open ? [...closed, s.id] : closed.filter((x) => x !== s.id)),
+          check: { checked: on === s.scenes.length, some: on > 0, onChange: (x) => set(s.scenes, x) },
+          many: true
+        }
+      ), open && s.scenes.map((id) => /* @__PURE__ */ react_default.createElement(SceneCheck, { key: id, id: `gm-s-${s.id}-${id}`, scene: lib.scenes[id], group: s.sub ? s.name : "", checked: picked.includes(id), onToggle: () => set([id], !picked.includes(id)) })));
+    })));
   };
   var batchName = (lib, b) => b.from ? lib.groups[b.from].name : lib.scenes[b.sceneIds[0]].groupIds.map((id) => lib.groups[id]?.name).filter(Boolean).sort().join(", ") || "No group";
   var MoveHereModal = ({ groupId, onHide, onSaved }) => {
@@ -5188,7 +5207,7 @@
       /* @__PURE__ */ react_default.createElement(Item, { k: "mass" }, "Mass-edit groups"),
       /* @__PURE__ */ react_default.createElement(Item, { k: "move" }, "Move"),
       /* @__PURE__ */ react_default.createElement(Item, { k: "merge" }, "Merge"),
-      mainId && /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Item, { k: "mark", disabled: all === 0 }, "Mark for moving"), /* @__PURE__ */ react_default.createElement(Item, { k: "here" }, "Move scenes here", n(marked))),
+      mainId && /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Item, { k: "mark", disabled: all === 0 }, "Mark for moving"), /* @__PURE__ */ react_default.createElement(Item, { k: "here" }, "Move scenes here", marked !== null ? ` (${marked} marked)` : "")),
       /* @__PURE__ */ react_default.createElement(Item, { k: "delete" }, "Delete groups"),
       mainId && /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Dropdown.Divider, null), /* @__PURE__ */ react_default.createElement(Item, { k: "review", disabled: own === 0 }, "Review scenes in group", n(own)), /* @__PURE__ */ react_default.createElement(Item, { k: "reviewall", disabled: all === 0 }, "Review scenes in group and its sub-groups", n(all)))
     ), mainId && open === "review" && /* @__PURE__ */ react_default.createElement(ReviewQueue, { title: `Review scenes in ${mainName ?? "group"}`, scope: mainName, scenes: (l) => groupScenes(l, mainId), onHide: close }), mainId && open === "reviewall" && /* @__PURE__ */ react_default.createElement(ReviewQueue, { title: `Review scenes in ${mainName ?? "group"} and its sub-groups`, scope: mainName, scenes: (l) => groupScenes(l, mainId, true), onHide: close }), mainId && open === "mark" && /* @__PURE__ */ react_default.createElement(MarkScenesModal, { groupId: mainId, onHide: close }), mainId && open === "here" && /* @__PURE__ */ react_default.createElement(MoveHereModal, { groupId: mainId, onHide: close }), mainId && open === "edit" && /* @__PURE__ */ react_default.createElement(EditGroupModal, { groupId: mainId, onHide: close }), open === "mass" && /* @__PURE__ */ react_default.createElement(MassEditGroupsModal, { mainId, onHide: close }), open === "new" && (mainId ? /* @__PURE__ */ react_default.createElement(NewGroupModal, { parentId: mainId, lockParent: true, onHide: close, onSaved: saved }) : /* @__PURE__ */ react_default.createElement(NewGroupModal, { onHide: close, onSaved: saved })), open === "move" && /* @__PURE__ */ react_default.createElement(MoveGroupModal, { from: subs, onHide: close, onSaved: follow }), open === "merge" && /* @__PURE__ */ react_default.createElement(MergeGroupsModal, { from: subs, label: mainId ? "Sub-group" : "Group", onHide: close, onSaved: follow }), open === "delete" && /* @__PURE__ */ react_default.createElement(DeleteGroupsModal, { mainId, onHide: close, onSaved: (l) => mainId && !l.groups[mainId] && goTo(PAGE) }));
@@ -5211,7 +5230,7 @@
     return /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Menu, { id: "gm-sub-actions", text: "Sub-group Actions", disabled: !subId, title: subId ? void 0 : "Pick one sub-group", onSelect: select, onOpen: () => {
       recount();
       recountMarked();
-    } }, /* @__PURE__ */ react_default.createElement(Item, { k: "edit" }, "Edit"), /* @__PURE__ */ react_default.createElement(Item, { k: "move" }, "Move"), /* @__PURE__ */ react_default.createElement(Item, { k: "merge" }, "Merge into"), /* @__PURE__ */ react_default.createElement(Item, { k: "scenes", disabled: scenes === 0 }, "Mass-edit scenes"), /* @__PURE__ */ react_default.createElement(Item, { k: "movescenes", disabled: scenes === 0 }, "Move scenes"), /* @__PURE__ */ react_default.createElement(Item, { k: "mark", disabled: scenes === 0 }, "Mark for moving"), /* @__PURE__ */ react_default.createElement(Item, { k: "here" }, "Move scenes here", marked !== null ? ` (${marked})` : ""), /* @__PURE__ */ react_default.createElement(Item, { k: "delete" }, "Delete"), /* @__PURE__ */ react_default.createElement(Dropdown.Divider, null), /* @__PURE__ */ react_default.createElement(Item, { k: "review", disabled: scenes === 0 }, "Review scenes in sub-group", scenes !== null ? ` (${scenes})` : "")), on && open === "review" && /* @__PURE__ */ react_default.createElement(ReviewQueue, { title: `Review scenes in ${on.name ?? "sub-group"}`, scope: on.name, scenes: (l) => groupScenes(l, on.id), onHide: close }), on && open === "edit" && /* @__PURE__ */ react_default.createElement(EditGroupModal, { groupId: on.id, onHide: close, onSaved: saved }), on && open === "move" && /* @__PURE__ */ react_default.createElement(MoveGroupModal, { groupId: on.id, onHide: close, onSaved: follow }), on && open === "merge" && /* @__PURE__ */ react_default.createElement(MergeGroupsModal, { groupId: on.id, label: "Sub-group", onHide: close, onSaved: follow }), on && open === "delete" && /* @__PURE__ */ react_default.createElement(DeleteGroupsModal, { groupId: on.id, onHide: close, onSaved: saved }), on && open === "scenes" && /* @__PURE__ */ react_default.createElement(MassEditScenesModal, { groupId: on.id, onHide: close, onSaved: saved }), on && open === "mark" && /* @__PURE__ */ react_default.createElement(MarkScenesModal, { groupId: on.id, onHide: close }), on && open === "here" && /* @__PURE__ */ react_default.createElement(MoveHereModal, { groupId: on.id, onHide: close }), on && open === "movescenes" && /* @__PURE__ */ react_default.createElement(MoveScenesModal, { groupId: on.id, onHide: close, onSaved: saved }));
+    } }, /* @__PURE__ */ react_default.createElement(Item, { k: "edit" }, "Edit"), /* @__PURE__ */ react_default.createElement(Item, { k: "move" }, "Move"), /* @__PURE__ */ react_default.createElement(Item, { k: "merge" }, "Merge into"), /* @__PURE__ */ react_default.createElement(Item, { k: "scenes", disabled: scenes === 0 }, "Mass-edit scenes"), /* @__PURE__ */ react_default.createElement(Item, { k: "movescenes", disabled: scenes === 0 }, "Move scenes"), /* @__PURE__ */ react_default.createElement(Item, { k: "mark", disabled: scenes === 0 }, "Mark for moving"), /* @__PURE__ */ react_default.createElement(Item, { k: "here" }, "Move scenes here", marked !== null ? ` (${marked} marked)` : ""), /* @__PURE__ */ react_default.createElement(Item, { k: "delete" }, "Delete"), /* @__PURE__ */ react_default.createElement(Dropdown.Divider, null), /* @__PURE__ */ react_default.createElement(Item, { k: "review", disabled: scenes === 0 }, "Review scenes in sub-group", scenes !== null ? ` (${scenes})` : "")), on && open === "review" && /* @__PURE__ */ react_default.createElement(ReviewQueue, { title: `Review scenes in ${on.name ?? "sub-group"}`, scope: on.name, scenes: (l) => groupScenes(l, on.id), onHide: close }), on && open === "edit" && /* @__PURE__ */ react_default.createElement(EditGroupModal, { groupId: on.id, onHide: close, onSaved: saved }), on && open === "move" && /* @__PURE__ */ react_default.createElement(MoveGroupModal, { groupId: on.id, onHide: close, onSaved: follow }), on && open === "merge" && /* @__PURE__ */ react_default.createElement(MergeGroupsModal, { groupId: on.id, label: "Sub-group", onHide: close, onSaved: follow }), on && open === "delete" && /* @__PURE__ */ react_default.createElement(DeleteGroupsModal, { groupId: on.id, onHide: close, onSaved: saved }), on && open === "scenes" && /* @__PURE__ */ react_default.createElement(MassEditScenesModal, { groupId: on.id, onHide: close, onSaved: saved }), on && open === "mark" && /* @__PURE__ */ react_default.createElement(MarkScenesModal, { groupId: on.id, onHide: close }), on && open === "here" && /* @__PURE__ */ react_default.createElement(MoveHereModal, { groupId: on.id, onHide: close }), on && open === "movescenes" && /* @__PURE__ */ react_default.createElement(MoveScenesModal, { groupId: on.id, onHide: close, onSaved: saved }));
   };
   var MarkButton = ({ sceneId }) => {
     const [marked, setMarked] = useState(null);

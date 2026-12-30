@@ -94,7 +94,7 @@ export async function open(page: Page, stash: Stash, group?: string) {
 /** Picks an item in one of the plugin's menus and returns the window it opens, once loaded. */
 export async function menu(page: Page, button: "Group Hierarchy" | "Group Actions" | "Sub-group Actions", item: string): Promise<Locator> {
   await page.locator(".gm-entry", { hasText: new RegExp(`${button}$`) }).click();
-  await page.locator(".gm-menu.show .dropdown-item", { hasText: new RegExp(`^${item}( \\(\\d+\\))?$`) }).click();
+  await page.locator(".gm-menu.show .dropdown-item", { hasText: new RegExp(`^${item}( \\(\\d+( marked)?\\))?$`) }).click();
   return dialog(page);
 }
 

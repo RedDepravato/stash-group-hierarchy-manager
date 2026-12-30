@@ -166,7 +166,7 @@ export const GroupActionsMenu: React.FC<{ mainId?: string; mainName?: string; su
             <Item k="mark" disabled={all === 0}>
               Mark for moving
             </Item>
-            <Item k="here">Move scenes here{n(marked)}</Item>
+            <Item k="here">Move scenes here{marked !== null ? ` (${marked} marked)` : ""}</Item>
           </>
         )}
         <Item k="delete">Delete groups</Item>
@@ -231,7 +231,7 @@ export const SubGroupActionsMenu: React.FC<{ subId: string | null; subName?: str
         <Item k="mark" disabled={scenes === 0}>
           Mark for moving
         </Item>
-        <Item k="here">Move scenes here{marked !== null ? ` (${marked})` : ""}</Item>
+        <Item k="here">Move scenes here{marked !== null ? ` (${marked} marked)` : ""}</Item>
         <Item k="delete">Delete</Item>
         <Dropdown.Divider />
         <Item k="review" disabled={scenes === 0}>

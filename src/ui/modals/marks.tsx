@@ -3,7 +3,8 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Button, Form, Nav } from "react-bootstrap";
 import type { Library } from "../../model/types";
 import { herePlan, liveMarks, parentsIn, removeMarks, sortScenes, type Batch, type Pick } from "../../model/marks";
-import { sceneLabel } from "../../model/names";
+import { sceneLabel, shortName } from "../../model/names";
+import { groupsInScope } from "../../actions/groups";
 import { groupScenes, markScenes, moveScenesHere } from "../../actions/scenes";
 import { CloseButton, GmModal, useLibrary, useSaver } from "../components/GmModal";
 import { GroupSelect, PreviewSection, PreviewTable, SceneCheck, SceneList, SectionHeader } from "../components/shared";
@@ -46,8 +47,47 @@ export const MarkScenesModal: React.FC<{ groupId: string; onHide: () => void }> 
         </>
       }
     >
-      {lib && <SceneList lib={lib} ids={scenes} picked={picked} onChange={setPicked} />}
+      {lib && <MarkTable lib={lib} groupId={groupId} ids={scenes} picked={picked} onChange={setPicked} />}
     </GmModal>
+  );
+};
+
+/** The scenes under a header per sub-group, the group's own first. One in several sub-groups is under each, with one tick. */
+const MarkTable: React.FC<{ lib: Library; groupId: string; ids: string[]; picked: string[]; onChange: (ids: string[]) => void }> = ({ lib, groupId, ids, picked, onChange }) => {
+  const [closed, setClosed] = useState<string[]>([]);
+  const sections = groupsInScope(lib, groupId)
+    .map((id) => ({ id, name: shortName(lib, lib.groups[id]), sub: !!lib.groups[id].parentId, scenes: ids.filter((s) => lib.scenes[s].groupIds.includes(id)) }))
+    .filter((s) => s.scenes.length);
+  const set = (among: string[], on: boolean) => onChange([...picked.filter((id) => !among.includes(id)), ...(on ? among : [])]);
+  const all = ids.length > 0 && picked.length === ids.length;
+  return (
+    <>
+      <Form.Check id="gm-all" type="checkbox" label="All" className="mb-2" disabled={!ids.length} checked={all} onChange={() => set(ids, !all)} />
+      <div className="gm-mt gm-mark">
+        <div className="gm-scene-row gm-mark-head">
+          <div>Name</div>
+          <div className="gm-scene-group">Sub-group</div>
+        </div>
+        {sections.map((s) => {
+          const on = s.scenes.filter((id) => picked.includes(id)).length, open = !closed.includes(s.id);
+          return (
+            <React.Fragment key={s.id}>
+              <SectionHeader
+                title={`${s.name} (${s.scenes.length})`}
+                open={open}
+                onToggle={() => setClosed(open ? [...closed, s.id] : closed.filter((x) => x !== s.id))}
+                check={{ checked: on === s.scenes.length, some: on > 0, onChange: (x) => set(s.scenes, x) }}
+                many
+              />
+              {open &&
+                s.scenes.map((id) => (
+                  <SceneCheck key={id} id={`gm-s-${s.id}-${id}`} scene={lib.scenes[id]} group={s.sub ? s.name : ""} checked={picked.includes(id)} onToggle={() => set([id], !picked.includes(id))} />
+                ))}
+            </React.Fragment>
+          );
+        })}
+      </div>
+    </>
   );
 };
 

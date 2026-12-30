@@ -672,8 +672,8 @@ const PreviewRows: React.FC<PreviewProps> = ({ lib, fromId, intoId, move, counts
 };
 
 // ---------- scenes to pick ----------
-/** One scene with a checkbox and its picture. */
-export const SceneCheck: React.FC<{ id: string; scene: Scene; checked: boolean; disabled?: boolean; onToggle: () => void; onRemove?: () => void }> = ({ id, scene, checked, disabled, onToggle, onRemove }) => (
+/** One scene with a checkbox and its picture. `group`: a second column. */
+export const SceneCheck: React.FC<{ id: string; scene: Scene; checked: boolean; group?: string; disabled?: boolean; onToggle: () => void; onRemove?: () => void }> = ({ id, scene, checked, group, disabled, onToggle, onRemove }) => (
   <div className={`gm-scene-row${disabled ? " gm-off" : ""}`}>
     <Form.Check
       id={id}
@@ -688,6 +688,7 @@ export const SceneCheck: React.FC<{ id: string; scene: Scene; checked: boolean; 
       checked={checked}
       onChange={onToggle}
     />
+    {group !== undefined && <div className="gm-scene-group">{group}</div>}
     {onRemove && <RemoveMark name={sceneLabel(scene)} onClick={onRemove} />}
   </div>
 );
