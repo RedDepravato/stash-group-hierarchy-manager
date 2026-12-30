@@ -72,6 +72,18 @@ export async function countScenes(filter: Record<string, unknown>): Promise<numb
   return d.findScenes.count;
 }
 
+export interface SceneInfo {
+  seconds: number;
+  description: string;
+}
+
+/** What the library leaves out, for a few scenes. */
+export async function sceneInfo(ids: string[]): Promise<Record<string, SceneInfo>> {
+  const d = await exec("query($ids: [Int!]) { findScenes(scene_ids: $ids, filter: { per_page: -1 }) { scenes { id details files { duration } } } }", { ids: ids.map(Number) });
+  type S = { id: string; details: string | null; files: { duration: number }[] };
+  return Object.fromEntries((d.findScenes.scenes as S[]).map((s) => [s.id, { seconds: s.files[0]?.duration ?? 0, description: s.details ?? "" }]));
+}
+
 /** How many scenes are marked for moving, without loading the library. */
 export async function countMarked(): Promise<number> {
   const marks = await client.getMarks();

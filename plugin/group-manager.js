@@ -127,26 +127,13 @@
     const done = (b, id) => picks.some((p) => p.sceneId === id && (b.from === null || p.from === b.from));
     return batches.map((b) => ({ ...b, sceneIds: b.sceneIds.filter((id) => !done(b, id)) })).filter((b) => b.sceneIds.length);
   }
-  function herePlan(lib, toId, picks) {
+  function hereEdits(lib, toId, picks) {
     const parent = parentsIn(lib);
-    const leaves = /* @__PURE__ */ new Map();
-    for (const p of picks) {
-      const s = lib.scenes[p.sceneId];
-      if (!s) continue;
-      const set = leaves.get(s.id) ?? /* @__PURE__ */ new Set();
-      for (const g of s.groupIds) if (g !== toId && within(g, p.from, parent)) set.add(g);
-      leaves.set(s.id, set);
-    }
-    const edits = [];
-    const by2 = /* @__PURE__ */ new Map();
-    for (const [id, gone] of leaves) {
-      const kept = lib.scenes[id].groupIds.filter((g) => !gone.has(g));
-      edits.push({ id, groupIds: kept.includes(toId) ? kept : [...kept, toId] });
-      for (const g of gone.size ? gone : [null]) by2.set(g, [...by2.get(g) ?? [], id]);
-    }
-    const name = (id) => id ? lib.groups[id].name : "";
-    const sources = [...by2].map(([groupId, ids]) => ({ groupId, sceneIds: sortScenes(lib, ids) })).sort((a, b) => name(a.groupId).localeCompare(name(b.groupId)));
-    return { edits, sources };
+    return [...new Set(picks.map((p) => p.sceneId))].filter((id) => lib.scenes[id]).map((id) => {
+      const from = picks.filter((p) => p.sceneId === id).map((p) => p.from);
+      const kept = lib.scenes[id].groupIds.filter((g) => g === toId || !from.some((f) => within(g, f, parent)));
+      return { id, groupIds: kept.includes(toId) ? kept : [...kept, toId] };
+    });
   }
   var sortScenes = (lib, ids) => [...ids].sort((a, b) => sceneLabel(lib.scenes[a]).localeCompare(sceneLabel(lib.scenes[b])));
 
@@ -659,7 +646,7 @@
     const r = await runAction(ctx, "moveScenesHere", input, async (lib, c) => {
       need(lib, input.toId);
       for (const p of input.picks) scene(lib, p.sceneId);
-      const { edits } = herePlan(lib, input.toId, input.picks);
+      const edits = hereEdits(lib, input.toId, input.picks);
       if (edits.length) await c.client.updateScenes(edits);
     });
     try {
@@ -1032,6 +1019,10 @@
     const d = await exec("query($f: SceneFilterType) { findScenes(scene_filter: $f, filter: { per_page: 0 }) { count } }", { f: filter });
     return d.findScenes.count;
   }
+  async function sceneInfo(ids) {
+    const d = await exec("query($ids: [Int!]) { findScenes(scene_ids: $ids, filter: { per_page: -1 }) { scenes { id details files { duration } } } }", { ids: ids.map(Number) });
+    return Object.fromEntries(d.findScenes.scenes.map((s) => [s.id, { seconds: s.files[0]?.duration ?? 0, description: s.details ?? "" }]));
+  }
   async function countMarked() {
     const marks = await client.getMarks();
     const ids = [...new Set(marks.flatMap((b) => b.sceneIds))].map(Number);
@@ -1397,11 +1388,10 @@
     rows,
     arrows = true,
     second,
-    many,
     children
   }) => {
     const [open, setOpen] = useState(true);
-    return /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(SectionHeader, { title, open, onToggle: () => setOpen(!open), second, many }, children), open && rows.map((r, n) => /* @__PURE__ */ react_default.createElement("div", { key: r.k, className: `gm-mt-row${n % 2 ? " gm-mt-alt" : ""}` }, /* @__PURE__ */ react_default.createElement("div", null, r.left), /* @__PURE__ */ react_default.createElement("div", { className: "gm-mt-arrow" }, arrows && r.left !== null && "\u2192"), /* @__PURE__ */ react_default.createElement("div", { className: arrows && r.isNew ? "gm-mt-new text-success" : "" }, r.right))));
+    return /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(SectionHeader, { title, open, onToggle: () => setOpen(!open), second }, children), open && rows.map((r, n) => /* @__PURE__ */ react_default.createElement("div", { key: r.k, className: `gm-mt-row${n % 2 ? " gm-mt-alt" : ""}` }, /* @__PURE__ */ react_default.createElement("div", null, r.left), /* @__PURE__ */ react_default.createElement("div", { className: "gm-mt-arrow" }, arrows && r.left !== null && "\u2192"), /* @__PURE__ */ react_default.createElement("div", { className: arrows && r.isNew ? "gm-mt-new text-success" : "" }, r.right))));
   };
   var GroupPreview = ({ left, right, middle, ...p }) => /* @__PURE__ */ react_default.createElement(PreviewTable, { left, right, middle }, (p.fromId || p.intoId) && p.fromId !== p.intoId && /* @__PURE__ */ react_default.createElement(PreviewRows, { ...p }));
   var PreviewRows = ({ lib, fromId, intoId, move, counts }) => {
@@ -4507,7 +4497,8 @@
       ), open && s.scenes.map((id) => /* @__PURE__ */ react_default.createElement(SceneCheck, { key: id, id: `gm-s-${s.id}-${id}`, scene: lib.scenes[id], group: s.sub ? s.name : "", checked: picked.includes(id), onToggle: () => set([id], !picked.includes(id)) })));
     })));
   };
-  var batchName = (lib, b) => b.from ? lib.groups[b.from].name : lib.scenes[b.sceneIds[0]].groupIds.map((id) => lib.groups[id]?.name).filter(Boolean).sort().join(", ") || "No group";
+  var groupNames = (lib, sceneId) => lib.scenes[sceneId].groupIds.map((id) => lib.groups[id]?.name).filter(Boolean).sort().join(", ");
+  var batchName = (lib, b) => b.from ? lib.groups[b.from].name : groupNames(lib, b.sceneIds[0]) || "No group";
   var MoveHereModal = ({ groupId, onHide, onSaved }) => {
     const { lib, error } = useLibrary();
     const saver = useSaver();
@@ -4604,31 +4595,20 @@
           }
         )));
       }))) : /* @__PURE__ */ react_default.createElement("p", null, "No scenes are marked for moving")), tab === "find" && /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Form.Group, null, /* @__PURE__ */ react_default.createElement(Form.Label, null, "Group"), /* @__PURE__ */ react_default.createElement(GroupSelect, { lib, value: find, onChange: setFind, exclude: [groupId].filter((id) => lib.groups[id].parentId), counts: true })), find && /* @__PURE__ */ react_default.createElement("div", { className: "gm-here-list" }, /* @__PURE__ */ react_default.createElement(SceneList, { lib, ids: found, off: here, picked: pickedOf(find, found), onChange: (ids) => setFrom(find, found, ids) }))), chosen.length > 0 && /* @__PURE__ */ react_default.createElement("div", { className: "gm-here-chosen" }, /* @__PURE__ */ react_default.createElement("h6", null, "To move into ", target, " (", chosen.length, ")"), /* @__PURE__ */ react_default.createElement("div", { className: "gm-here-pills" }, chosen.map((id) => /* @__PURE__ */ react_default.createElement("span", { key: id, className: "gm-chip gm-pill" }, sceneLabel(lib.scenes[id]), /* @__PURE__ */ react_default.createElement("button", { type: "button", "aria-label": `Remove ${sceneLabel(lib.scenes[id])}`, onClick: () => setPicks(picks.filter((p) => p.sceneId !== id)) }, "\xD7")))))),
-      lib && confirm && /* @__PURE__ */ react_default.createElement(HerePreview, { lib, toId: groupId, picks })
+      lib && confirm && /* @__PURE__ */ react_default.createElement(HereConfirm, { lib, toId: groupId, ids: chosen })
     );
   };
-  var HerePreview = ({ lib, toId, picks }) => {
-    const { edits, sources } = herePlan(lib, toId, picks);
-    const own = sortScenes(lib, groupScenes(lib, toId));
-    const label = (id) => sceneLabel(lib.scenes[id]);
-    return /* @__PURE__ */ react_default.createElement(
-      PreviewTable,
-      {
-        left: /* @__PURE__ */ react_default.createElement("b", null, count(edits.length)),
-        right: /* @__PURE__ */ react_default.createElement("b", null, lib.groups[toId].name)
-      },
-      /* @__PURE__ */ react_default.createElement("div", { className: "gm-mt-row gm-mt-count gm-here-total" }, /* @__PURE__ */ react_default.createElement("div", null), /* @__PURE__ */ react_default.createElement("div", null), /* @__PURE__ */ react_default.createElement("div", null, own.length, " \u2192 ", /* @__PURE__ */ react_default.createElement("span", { className: "text-success" }, own.length + edits.length), " ", own.length + edits.length === 1 ? "scene" : "scenes")),
-      sources.map((s) => /* @__PURE__ */ react_default.createElement(
-        PreviewSection,
-        {
-          key: s.groupId ?? "none",
-          title: `${s.groupId ? lib.groups[s.groupId].name : "No group"} (${s.sceneIds.length})`,
-          rows: s.sceneIds.map((id) => ({ k: id, left: label(id), right: label(id), isNew: true })),
-          many: true
-        }
-      )),
-      own.length > 0 && /* @__PURE__ */ react_default.createElement(PreviewSection, { title: `Already in ${lib.groups[toId].name} (${own.length})`, rows: own.map((id) => ({ k: id, left: null, right: label(id), isNew: false })), many: true })
-    );
+  var length = (sec) => {
+    const t = Math.round(sec), two = (n) => String(n).padStart(2, "0");
+    return t >= 3600 ? `${Math.floor(t / 3600)}:${two(Math.floor(t / 60) % 60)}:${two(t % 60)}` : `${Math.floor(t / 60)}:${two(t % 60)}`;
+  };
+  var HereConfirm = ({ lib, toId, ids }) => {
+    const [info, setInfo] = useState({});
+    const [error, setError] = useState(null);
+    useEffect(() => {
+      sceneInfo(ids).then(setInfo, (e) => setError(errorText(e)));
+    }, []);
+    return /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Table, { size: "sm", className: "gm-table gm-here-confirm" }, /* @__PURE__ */ react_default.createElement("thead", null, /* @__PURE__ */ react_default.createElement("tr", null, /* @__PURE__ */ react_default.createElement("th", null, "Name"), /* @__PURE__ */ react_default.createElement("th", null, "Length"), /* @__PURE__ */ react_default.createElement("th", null, "Description"), /* @__PURE__ */ react_default.createElement("th", null, "Current group"))), /* @__PURE__ */ react_default.createElement("tbody", null, ids.map((id) => /* @__PURE__ */ react_default.createElement("tr", { key: id }, /* @__PURE__ */ react_default.createElement("td", null, sceneLabel(lib.scenes[id])), /* @__PURE__ */ react_default.createElement("td", null, info[id] && length(info[id].seconds)), /* @__PURE__ */ react_default.createElement("td", null, /* @__PURE__ */ react_default.createElement("div", { className: "gm-here-text" }, info[id]?.description)), /* @__PURE__ */ react_default.createElement("td", null, groupNames(lib, id)))))), error && /* @__PURE__ */ react_default.createElement("p", { className: "text-danger" }, error), /* @__PURE__ */ react_default.createElement("p", { className: "mb-0" }, "Move ", ids.length === 1 ? "this scene" : "these scenes", " into ", /* @__PURE__ */ react_default.createElement("b", null, lib.groups[toId].name), "?"));
   };
 
   // src/ui/jobs.ts

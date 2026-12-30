@@ -1,14 +1,14 @@
 // Mark for moving, and Move scenes here: scenes from any groups into one, with a confirm step.
 import React, { useEffect, useMemo, useState } from "react";
-import { Button, Form, Nav } from "react-bootstrap";
+import { Button, Form, Nav, Table } from "react-bootstrap";
 import type { Library } from "../../model/types";
-import { herePlan, liveMarks, parentsIn, removeMarks, sortScenes, type Batch, type Pick } from "../../model/marks";
+import { liveMarks, parentsIn, removeMarks, sortScenes, type Batch, type Pick } from "../../model/marks";
 import { sceneLabel, shortName } from "../../model/names";
 import { groupsInScope } from "../../actions/groups";
 import { groupScenes, markScenes, moveScenesHere } from "../../actions/scenes";
 import { CloseButton, GmModal, useLibrary, useSaver } from "../components/GmModal";
-import { GroupSelect, PreviewSection, PreviewTable, SceneCheck, SceneList, SectionHeader } from "../components/shared";
-import { client, errorText } from "../stash";
+import { GroupSelect, SceneCheck, SceneList, SectionHeader } from "../components/shared";
+import { client, errorText, sceneInfo, type SceneInfo } from "../stash";
 import type { Done } from "./groups";
 
 const has = (picks: Pick[], sceneId: string, from: string | null) => picks.some((p) => p.sceneId === sceneId && p.from === from);
@@ -92,9 +92,11 @@ const MarkTable: React.FC<{ lib: Library; groupId: string; ids: string[]; picked
 };
 
 // ---------- Move scenes here ----------
+const groupNames = (lib: Library, sceneId: string) => lib.scenes[sceneId].groupIds.map((id) => lib.groups[id]?.name).filter(Boolean).sort().join(", ");
+
 /** Where a batch was marked. On a scene's own page: the groups it's in. */
 const batchName = (lib: Library, b: Batch) =>
-  b.from ? lib.groups[b.from].name : lib.scenes[b.sceneIds[0]].groupIds.map((id) => lib.groups[id]?.name).filter(Boolean).sort().join(", ") || "No group";
+  b.from ? lib.groups[b.from].name : groupNames(lib, b.sceneIds[0]) || "No group";
 
 export const MoveHereModal: React.FC<Done & { groupId: string }> = ({ groupId, onHide, onSaved }) => {
   const { lib, error } = useLibrary();
@@ -262,37 +264,51 @@ export const MoveHereModal: React.FC<Done & { groupId: string }> = ({ groupId, o
           )}
         </>
       )}
-      {lib && confirm && <HerePreview lib={lib} toId={groupId} picks={picks} />}
+      {lib && confirm && <HereConfirm lib={lib} toId={groupId} ids={chosen} />}
     </GmModal>
   );
 };
 
-/** The confirm step: a section per group the scenes leave, then what this group has already. */
-const HerePreview: React.FC<{ lib: Library; toId: string; picks: Pick[] }> = ({ lib, toId, picks }) => {
-  const { edits, sources } = herePlan(lib, toId, picks);
-  const own = sortScenes(lib, groupScenes(lib, toId));
-  const label = (id: string) => sceneLabel(lib.scenes[id]);
+const length = (sec: number) => {
+  const t = Math.round(sec), two = (n: number) => String(n).padStart(2, "0");
+  return t >= 3600 ? `${Math.floor(t / 3600)}:${two(Math.floor(t / 60) % 60)}:${two(t % 60)}` : `${Math.floor(t / 60)}:${two(t % 60)}`;
+};
+
+/** The confirm step: the picked scenes, with every group they're in now. */
+const HereConfirm: React.FC<{ lib: Library; toId: string; ids: string[] }> = ({ lib, toId, ids }) => {
+  const [info, setInfo] = useState<Record<string, SceneInfo>>({});
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    sceneInfo(ids).then(setInfo, (e) => setError(errorText(e)));
+  }, []);
   return (
-    <PreviewTable
-      left={<b>{count(edits.length)}</b>}
-      right={<b>{lib.groups[toId].name}</b>}
-    >
-      <div className="gm-mt-row gm-mt-count gm-here-total">
-        <div />
-        <div />
-        <div>
-          {own.length} → <span className="text-success">{own.length + edits.length}</span> {own.length + edits.length === 1 ? "scene" : "scenes"}
-        </div>
-      </div>
-      {sources.map((s) => (
-        <PreviewSection
-          key={s.groupId ?? "none"}
-          title={`${s.groupId ? lib.groups[s.groupId].name : "No group"} (${s.sceneIds.length})`}
-          rows={s.sceneIds.map((id) => ({ k: id, left: label(id), right: label(id), isNew: true }))}
-          many
-        />
-      ))}
-      {own.length > 0 && <PreviewSection title={`Already in ${lib.groups[toId].name} (${own.length})`} rows={own.map((id) => ({ k: id, left: null, right: label(id), isNew: false }))} many />}
-    </PreviewTable>
+    <>
+      <Table size="sm" className="gm-table gm-here-confirm">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Length</th>
+            <th>Description</th>
+            <th>Current group</th>
+          </tr>
+        </thead>
+        <tbody>
+          {ids.map((id) => (
+            <tr key={id}>
+              <td>{sceneLabel(lib.scenes[id])}</td>
+              <td>{info[id] && length(info[id].seconds)}</td>
+              <td>
+                <div className="gm-here-text">{info[id]?.description}</div>
+              </td>
+              <td>{groupNames(lib, id)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </Table>
+      {error && <p className="text-danger">{error}</p>}
+      <p className="mb-0">
+        Move {ids.length === 1 ? "this scene" : "these scenes"} into <b>{lib.groups[toId].name}</b>?
+      </p>
+    </>
   );
 };

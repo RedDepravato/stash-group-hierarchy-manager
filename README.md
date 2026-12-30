@@ -34,7 +34,7 @@ On a scene's page, click **Manage group(s)** to change the title, studio and gro
 ## Moving scenes between groups
 1. Use **Mark for moving** in a main group or sub-group to pick scenes, or on a scene's page to mark that scene. This doesn't change any groups yet.
 2. Go to the group you want them in and choose **Move scenes here**. Tick scenes from **Marked for moving**, or use **Find scenes** to pick scenes from any group.
-3. Click Move, check the preview and click Move again.
+3. Click Move, check the list and click Move again.
 
 A scene leaves the group it was marked or found in and keeps its other groups. If you picked it in a main group, it leaves that group and its sub-groups. A scene marked on its own page leaves all its groups. Marked scenes stay in the list until you move them or remove them with ×. They also disappear if they're no longer in the group they were marked in.
 

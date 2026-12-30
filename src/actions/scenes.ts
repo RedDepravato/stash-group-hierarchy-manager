@@ -1,7 +1,7 @@
 // Scene functions: Mass-edit scenes, Move scenes (Manage sub-group), Manage group(s) and the review queue.
 import type { Ctx, SceneWrite, StashClient } from "../client/types";
 import type { Library } from "../model/types";
-import { addMarks, herePlan, liveMarks, movedMarks, parentsIn, type Pick } from "../model/marks";
+import { addMarks, hereEdits, liveMarks, movedMarks, parentsIn, type Pick } from "../model/marks";
 import { need, RuleError } from "../model/rules";
 import { runAction, type SaveResult } from "./run";
 import { addGroup } from "./groups";
@@ -74,7 +74,7 @@ export async function moveScenesHere(ctx: Ctx, input: { toId: string; picks: Pic
   const r = await runAction(ctx, "moveScenesHere", input, async (lib, c) => {
     need(lib, input.toId);
     for (const p of input.picks) scene(lib, p.sceneId);
-    const { edits } = herePlan(lib, input.toId, input.picks);
+    const edits = hereEdits(lib, input.toId, input.picks);
     if (edits.length) await c.client.updateScenes(edits);
   });
   try {

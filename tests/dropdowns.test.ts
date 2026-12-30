@@ -6,7 +6,7 @@ import { createGroup, deleteGroups, editGroups, groupsInScope, mergeGroups, move
 import { deleteScene, editScenes, groupScenes, markScene, markScenes, moveScenes, moveScenesHere, setSceneGroups, ungroupedScenes } from "../src/actions/scenes";
 import { ClashError, RuleError } from "../src/model/rules";
 import { mergePlan } from "../src/model/merge";
-import { herePlan, liveMarks, parentsIn } from "../src/model/marks";
+import { hereEdits, liveMarks, parentsIn } from "../src/model/marks";
 import { findSibling, nameClashes, nearby } from "../src/model/names";
 import { Jobs } from "../src/ui/jobs";
 import { drawAllCovers } from "../src/actions/run";
@@ -698,10 +698,11 @@ describe("Mark for moving and Move scenes here", () => {
     expect(fake.marks).toEqual([]);
   });
 
-  it("the preview: one source per group left, a scene picked twice is one edit", () => {
-    const p = herePlan(fake.lib, "50", [{ sceneId: "101", from: "2" }, { sceneId: "101", from: "11" }, { sceneId: "100", from: "1" }, { sceneId: "190", from: null }]);
-    expect(p.sources).toEqual([{ groupId: null, sceneIds: ["190"] }, { groupId: "2", sceneIds: ["100", "101"] }, { groupId: "11", sceneIds: ["101"] }]);
-    expect(p.edits.map((e) => e.id)).toEqual(["101", "100", "190"]);
+  it("a scene picked from two groups leaves both, in one edit", () => {
+    expect(hereEdits(fake.lib, "50", [{ sceneId: "101", from: "2" }, { sceneId: "101", from: "11" }, { sceneId: "100", from: "1" }])).toEqual([
+      { id: "101", groupIds: ["50"] },
+      { id: "100", groupIds: ["50"] },
+    ]);
   });
 
   it("deleted scenes, and scenes that left the group in another way, are no longer marked", async () => {

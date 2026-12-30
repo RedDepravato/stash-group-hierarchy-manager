@@ -45,33 +45,16 @@ export function movedMarks(batches: Batch[], picks: Pick[]): Batch[] {
   return batches.map((b) => ({ ...b, sceneIds: b.sceneIds.filter((id) => !done(b, id)) })).filter((b) => b.sceneIds.length);
 }
 
-export interface HerePlan {
-  edits: { id: string; groupIds: string[] }[];
-  /** the groups scenes leave (null: they were in none), with those scenes */
-  sources: { groupId: string | null; sceneIds: string[] }[];
-}
-
 /** Picked scenes into one group: each leaves the groups it was picked from, the others stay. */
-export function herePlan(lib: Library, toId: string, picks: Pick[]): HerePlan {
+export function hereEdits(lib: Library, toId: string, picks: Pick[]): { id: string; groupIds: string[] }[] {
   const parent = parentsIn(lib);
-  const leaves = new Map<string, Set<string>>();
-  for (const p of picks) {
-    const s = lib.scenes[p.sceneId];
-    if (!s) continue;
-    const set = leaves.get(s.id) ?? new Set<string>();
-    for (const g of s.groupIds) if (g !== toId && within(g, p.from, parent)) set.add(g);
-    leaves.set(s.id, set);
-  }
-  const edits: HerePlan["edits"] = [];
-  const by = new Map<string | null, string[]>();
-  for (const [id, gone] of leaves) {
-    const kept = lib.scenes[id].groupIds.filter((g) => !gone.has(g));
-    edits.push({ id, groupIds: kept.includes(toId) ? kept : [...kept, toId] });
-    for (const g of gone.size ? gone : [null]) by.set(g, [...(by.get(g) ?? []), id]);
-  }
-  const name = (id: string | null) => (id ? lib.groups[id].name : "");
-  const sources = [...by].map(([groupId, ids]) => ({ groupId, sceneIds: sortScenes(lib, ids) })).sort((a, b) => name(a.groupId).localeCompare(name(b.groupId)));
-  return { edits, sources };
+  return [...new Set(picks.map((p) => p.sceneId))]
+    .filter((id) => lib.scenes[id])
+    .map((id) => {
+      const from = picks.filter((p) => p.sceneId === id).map((p) => p.from);
+      const kept = lib.scenes[id].groupIds.filter((g) => g === toId || !from.some((f) => within(g, f, parent)));
+      return { id, groupIds: kept.includes(toId) ? kept : [...kept, toId] };
+    });
 }
 
 export const sortScenes = (lib: Library, ids: string[]): string[] => [...ids].sort((a, b) => sceneLabel(lib.scenes[a]).localeCompare(sceneLabel(lib.scenes[b])));

@@ -113,7 +113,7 @@ test("Move scenes here: marked and found scenes, with a confirm step", async ({ 
   await d.getByRole("checkbox", { name: "Dog Beach" }).check();
   await expect(d.locator(".gm-here-pills .gm-pill")).toHaveText([/Dog Beach/, /Lake Swim/, /Trail Race/]);
   await button(d, "Move").click();
-  await expect(d.locator(".gm-mt-title")).toHaveText(["Pets/Dogs (1)", "Sports/Running (1)", "Sports/Swimming (1)"]);
+  await expect(d.locator("tbody td:last-child")).toHaveText(["Pets/Dogs, Travel/Beach", "Sports/Swimming", "Sports/Running, Travel/Mountains"]);
   expect(stash.log()).toEqual([]);
   await button(d, "Move").click();
   await expect(d.getByLabel("Sports/Swimming")).toBeChecked();

@@ -563,18 +563,17 @@ export interface PreviewRow {
 }
 
 /** One section of the table. Rows: `left` → `right` (green when new there), or only `right`. */
-export const PreviewSection: React.FC<{ title: string; rows: PreviewRow[]; arrows?: boolean; second?: boolean; many?: boolean; children?: React.ReactNode }> = ({
+export const PreviewSection: React.FC<{ title: string; rows: PreviewRow[]; arrows?: boolean; second?: boolean; children?: React.ReactNode }> = ({
   title,
   rows,
   arrows = true,
   second,
-  many,
   children,
 }) => {
   const [open, setOpen] = useState(true);
   return (
     <>
-      <SectionHeader title={title} open={open} onToggle={() => setOpen(!open)} second={second} many={many}>
+      <SectionHeader title={title} open={open} onToggle={() => setOpen(!open)} second={second}>
         {children}
       </SectionHeader>
       {open &&
