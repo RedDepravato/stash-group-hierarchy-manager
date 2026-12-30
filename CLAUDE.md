@@ -6,6 +6,7 @@ What it does, install, build and the change log format: `README.md`. Ask the own
 - No em dashes or semicolons in the UI and `README.md`.
 - Write like a person: short, direct sentences and normal words. Good example: "If using the native Group page in Stash, this setting will add a filter to remove sub-groups. So you can only navigate to a sub-group via its main group."
 - The repo is public. Never put real group names, addresses, server details or anything from `tools/local/` in tracked files or commit messages. Use neutral example names.
+- **Privacy check before every commit, and over all unpushed commits before a push:** read the file list and the diff. No personal names, emails, addresses, real group names, secrets or stray files such as screenshots. The author is the GitHub noreply address and dates are in UTC (`TZ=UTC git commit`). Something found in an unpushed commit is taken out of the history, not deleted in a new commit.
 
 ## Layout
 - `src/actions/`: one function per dropdown item, no React. Every save goes through `runAction` (`run.ts`), which also syncs filters, draws covers and writes the change log line. New dropdown item = new action + a test in `tests/dropdowns.test.ts`.
