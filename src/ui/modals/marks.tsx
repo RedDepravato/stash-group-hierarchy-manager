@@ -1,4 +1,4 @@
-// Mark for moving, and Move scenes here: scenes from any groups into one, with a confirm step.
+// Mark for moving, and Bring scenes here: scenes from any groups into one, with a confirm step.
 import React, { useEffect, useMemo, useState } from "react";
 import { Button, Form, Nav } from "react-bootstrap";
 import type { Library } from "../../model/types";
@@ -103,7 +103,7 @@ const MarkTable: React.FC<{ lib: Library; groupId: string; ids: string[]; picked
   );
 };
 
-// ---------- Move scenes here ----------
+// ---------- Bring scenes here ----------
 const groupNames = (lib: Library, sceneId: string) => lib.scenes[sceneId].groupIds.map((id) => lib.groups[id]?.name).filter(Boolean).sort().join(", ");
 
 /** Where a batch was marked. On a scene's own page: the groups it's in. */
@@ -172,7 +172,7 @@ export const MoveHereModal: React.FC<Done & Among & { groupId: string }> = ({ gr
   return (
     <GmModal
       className="gm-pair gm-here"
-      title={`Move scenes into ${target}`}
+      title={`Bring scenes into ${target}`}
       onHide={onHide}
       dirty={picks.length > 0}
       saver={saver}

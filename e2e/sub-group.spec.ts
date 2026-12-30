@@ -127,10 +127,10 @@ test("Mark for moving", async ({ page, stash }) => {
   expect(await stash.marked()).toEqual(["Travel/Beach: Beach Day, Beach Weekend, Dog Beach"]);
 });
 
-test("Move scenes here: one of the marked scenes, the others stay marked", async ({ page, stash }) => {
+test("Bring scenes here: one of the marked scenes, the others stay marked", async ({ page, stash }) => {
   await stash.mark("Travel/Beach", ["Beach Day", "Beach Weekend", "Dog Beach"]);
   await open(page, stash, "Nature/Lakes");
-  const d = await menu(page, "Actions", "Move scenes here");
+  const d = await menu(page, "Actions", "Bring scenes here");
   await d.getByRole("checkbox", { name: "Beach Day" }).check();
   await button(d, "Move").click();
   await finish(page, d, "Move");
@@ -152,7 +152,7 @@ test("New sub-group: next to the picked one, in the same main group", async ({ p
 
 test("Another sub-group can be picked in every window", async ({ page, stash }) => {
   await open(page, stash, "Pets/Cats");
-  for (const item of ["Move sub-group", "Merge sub-group", "Delete sub-group", "Mass-edit scenes", "Move scenes", "Mark for moving", "Move scenes here", "Edit sub-group"]) {
+  for (const item of ["Move sub-group", "Merge sub-group", "Delete sub-group", "Mass-edit scenes", "Move scenes", "Mark for moving", "Bring scenes here", "Edit sub-group"]) {
     const d = await menu(page, "Actions", item);
     await expect(d.locator(".gm-gs-toggle").first()).toContainText("Pets/Cats");
     await pick(d, 0, "Pets/Dogs");

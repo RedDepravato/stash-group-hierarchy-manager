@@ -23,6 +23,12 @@ test("Move scenes: the ticked scenes are picked already, and more can be added",
   expect(stash.groupsOf("Hill Climb")).toEqual(["Sports/Cycling"]);
 });
 
+test("Actions shows how many scenes are ticked", async ({ page, stash }) => {
+  await open(page, stash, "Sports");
+  await tick(page, ["Lake Swim", "Hill Climb"]);
+  await expect(page.getByRole("button", { name: "Actions (2)", exact: true })).toBeVisible();
+});
+
 test("Mark for moving: at once, without a window", async ({ page, stash }) => {
   await open(page, stash, "Sports");
   await tick(page, ["Trail Race", "Lake Swim"]);

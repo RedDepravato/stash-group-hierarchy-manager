@@ -77,7 +77,7 @@ export async function markScene(client: StashClient, sceneId: string): Promise<v
   await client.setMarks(addMarks(await client.getMarks(), { id: String(Date.now()), from: null, sceneIds: [sceneId] }, () => null));
 }
 
-/** Move scenes here: picked scenes from any groups into one. What was marked and moved is no longer marked. */
+/** Bring scenes here: picked scenes from any groups into one. What was marked and moved is no longer marked. */
 export async function moveScenesHere(ctx: Ctx, input: { toId: string; picks: Pick[] }): Promise<SaveResult> {
   const r = await runAction(ctx, "moveScenesHere", input, async (lib, c) => {
     need(lib, input.toId);

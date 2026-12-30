@@ -183,6 +183,15 @@ div.gm-video { aspect-ratio: 16 / 9; }
 .gm-stash-redraw .progress { flex: 1; max-width: 20rem; }
 .gm-gate-spinner { margin-left: 0.5rem; }
 
+/* the arrow: after the text in a wide menu, else beside the icon above it */
+.gm-nav { position: relative; }
+.gm-nav-more.btn.btn-primary { display: flex; align-items: center; justify-content: center; width: 1.75rem; height: 2.2rem; padding: 0; }
+.gm-nav > .dropdown { position: absolute; top: 1rem; right: 0.25rem; z-index: 1; }
+@media (min-width: 1200px) {
+  .gm-nav { display: flex; align-items: center; }
+  .gm-nav > .dropdown { position: static; }
+}
+.gm-nav-more.btn::after { margin: 0; vertical-align: middle; }
 .gm-page { padding: 0.5rem 1rem; }
 .gm-page-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; }
 .gm-page-bar h2 { font-size: 1.5rem; margin: 0 auto 0 0; }

@@ -182,7 +182,7 @@ export const MassEditGroupsModal: React.FC<Done & { mainId?: string }> = ({ onHi
   const enter = onEnter(save, changed.length > 0 && !clashes.length && ready);
   return (
     <GmModal
-      title={mainId && lib ? `Mass-edit ${lib.groups[mainId]?.name}` : "Mass-edit groups"}
+      title={mainId && lib ? `Mass-edit groups in ${lib.groups[mainId]?.name}` : "Mass-edit groups"}
       size="xl"
       onHide={onHide}
       saver={saver}
@@ -299,7 +299,7 @@ export const EditGroupModal: React.FC<Done & Among & { groupId: string }> = ({ o
     );
   return (
     <GmModal
-      title={g ? `Edit ${g.name}` : "Edit"}
+      title={g ? `Edit ${g.parentId ? "sub-group" : "group"} ${g.name}` : "Edit"}
       onHide={onHide}
       saver={saver}
       loading={!lib || !v}
@@ -343,6 +343,9 @@ export const EditGroupModal: React.FC<Done & Among & { groupId: string }> = ({ o
     </GmModal>
   );
 };
+
+/** The main group of the sub-groups a window picks from. */
+const parentOf = (lib: Library | null, from?: string[]) => lib?.groups[lib.groups[from?.[0] ?? ""]?.parentId ?? ""]?.name;
 
 // ---------- Move ----------
 /** Move one group (picked from `from`, starting on `groupId`) under a main group, or make it a main group. */
@@ -405,7 +408,7 @@ export const MoveGroupModal: React.FC<Done & { groupId?: string; from?: string[]
   return (
     <GmModal
       className="gm-pair"
-      title={groupId && g ? `Move ${g.name} to…` : "Move"}
+      title={groupId && g ? `Move sub-group ${g.name}` : parentOf(lib, from) ? `Move a sub-group in ${parentOf(lib, from)}` : "Move"}
       onHide={onHide}
       dirty={id !== (groupId ?? null) || !!target}
       saver={saver}
@@ -613,7 +616,7 @@ export const MergeGroupsModal: React.FC<Done & { groupId?: string; from?: string
   return (
     <GmModal
       className="gm-pair"
-      title={b && lib?.groups[b] ? `Merge ${lib.groups[b].name} into${plan ? ` ${lib.groups[a!].name}` : "…"}` : "Merge"}
+      title={plan && lib ? `Merge ${lib.groups[b!].name} into ${lib.groups[a!].name}` : groupId && own && lib ? `Merge sub-group ${lib.groups[own]?.name}` : parentOf(lib, from) ? `Merge sub-groups in ${parentOf(lib, from)}` : "Merge"}
       onHide={onHide}
       dirty={!!plan || Object.keys(fixes).length > 0 || swapped || own !== (groupId ?? null) || other !== onlyTwin(own)}
       saver={saver}
@@ -724,7 +727,7 @@ export const DeleteGroupsModal: React.FC<Done & Among & { mainId?: string; group
   const main = mainId && lib?.groups[mainId];
   return (
     <GmModal
-      title={groupId && lib ? `Delete ${lib.groups[ids[0]]?.name}` : main ? `Delete groups in ${main.name}` : "Delete groups"}
+      title={groupId && lib ? `Delete sub-group ${lib.groups[ids[0]]?.name}` : main ? `Delete groups in ${main.name}` : "Delete groups"}
       size={groupId ? "lg" : "xl"}
       className="gm-delete"
       onHide={onHide}

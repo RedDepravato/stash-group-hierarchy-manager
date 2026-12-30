@@ -1,4 +1,4 @@
-// Finding scenes to move: a group and its scenes to tick, and the ticked ones from every group. Used by Move scenes and Move scenes here.
+// Finding scenes to move: a group and its scenes to tick, and the ticked ones from every group. Used by Move scenes and Bring scenes here.
 import React, { useMemo } from "react";
 import { Form } from "react-bootstrap";
 import type { Library } from "../../model/types";

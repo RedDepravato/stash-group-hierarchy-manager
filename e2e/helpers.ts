@@ -103,7 +103,7 @@ export async function tick(page: Page, clips: string[]) {
 
 /** Clicks an item in one of the plugin's menus that opens no window. */
 export async function choose(page: Page, button: string, item: string) {
-  await page.locator(".gm-entry", { hasText: new RegExp(`${button}$`) }).click();
+  await page.locator(".gm-entry", { hasText: new RegExp(`${button}( \\(\\d+\\))?$`) }).click();
   await page.locator(".gm-menu.show .dropdown-item").getByText(item, { exact: true }).click();
 }
 
@@ -111,9 +111,16 @@ export async function choose(page: Page, button: string, item: string) {
 export const expectToast = (page: Page, text: string) => expect(page.locator(".gm-toast")).toHaveText(text);
 
 /** Picks an item in one of the plugin's menus and returns the window it opens, once loaded. */
-export async function menu(page: Page, button: "Group Hierarchy" | "Actions", item: string): Promise<Locator> {
-  await page.locator(".gm-entry", { hasText: new RegExp(`${button}$`) }).click();
+export async function menu(page: Page, button: "Actions", item: string): Promise<Locator> {
+  await page.locator(".gm-entry", { hasText: new RegExp(`${button}( \\(\\d+\\))?$`) }).click();
   await page.locator(".gm-menu.show .dropdown-item", { hasText: new RegExp(`^${item}( \\(\\d+( marked)?\\))?$`) }).click();
+  return dialog(page);
+}
+
+/** The settings window, from the arrow beside Group Hierarchy in the top menu. */
+export async function openSettings(page: Page): Promise<Locator> {
+  await page.locator("#gm-nav-more:visible").click();
+  await page.locator(".gm-menu.show").getByText("Settings", { exact: true }).click();
   return dialog(page);
 }
 

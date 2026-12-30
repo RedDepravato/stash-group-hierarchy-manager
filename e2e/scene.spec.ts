@@ -66,7 +66,7 @@ test("Mark for moving: the scene leaves all its groups when it's moved", async (
   await choose(page, "Actions", "Mark for moving");
   await expectToast(page, "1 scene marked for moving");
   await open(page, stash, "Archive");
-  const d = await menu(page, "Actions", "Move scenes here");
+  const d = await menu(page, "Actions", "Bring scenes here");
   await d.getByRole("checkbox", { name: "Gym Warmup" }).check();
   await button(d, "Move").click();
   await finish(page, d, "Move");

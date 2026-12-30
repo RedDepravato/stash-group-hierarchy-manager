@@ -1,4 +1,4 @@
-import { button, dialog, expect, field, finish, menu, open, test, type Stash } from "./helpers";
+import { button, dialog, expect, field, finish, menu, open, openSettings, test, type Stash } from "./helpers";
 
 const uncovered = (stash: Stash) => Object.values(stash.lib.groups).filter((g) => !g.hasCover).map((g) => g.name);
 const RED = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==";
@@ -26,7 +26,7 @@ test("Settings: the menu item and the Groups page's filter", async ({ page, stas
   await expect(cards).toHaveCount(10);
 
   await open(page, stash);
-  const d = await menu(page, "Group Hierarchy", "Settings");
+  const d = await openSettings(page);
   await d.getByLabel("Add Group Hierarchy to menu").uncheck();
   await d.getByLabel("Stash's Groups page shows only main groups").uncheck();
   await finish(page, d, "Save");
@@ -59,7 +59,7 @@ test.describe("covers on", () => {
     await setCover(stash, "Cooking");
     const before = (await stash.load()).group("Cooking").coverUrl;
     await open(page, stash);
-    const d = await menu(page, "Group Hierarchy", "Settings");
+    const d = await openSettings(page);
     await d.getByRole("button", { name: "Re-draw all cover images" }).click();
     await page.getByRole("button", { name: "Replace every cover" }).click();
     await expect(d.locator(".gm-saving")).toBeVisible();

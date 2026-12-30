@@ -1,5 +1,4 @@
-// The plugin's menus. Its own page: Group Hierarchy (settings, ungrouped scenes), and Actions: for all groups, or inside a main group
-// for that one or the one picked sub-group. A scene's page: Actions for that scene.
+// The plugin's Actions menus. Its own page: for all groups, or inside a main group for that one or the one picked sub-group. A scene's page: Actions for that scene.
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Dropdown } from "react-bootstrap";
@@ -13,7 +12,6 @@ import { client, countMarked, countScenes, errorText, looseFilter, sceneIds } fr
 import { scenesMarked } from "../model/messages";
 import { clearTicked, useShown, useTicked } from "./selection";
 import { toast } from "./toast";
-import { SetupModal } from "./modals/setup";
 import { MarkScenesModal, MoveHereModal } from "./modals/marks";
 import { MassEditScenesModal, MoveSceneModal, MoveScenesModal, ReviewQueue, SceneGroupsModal } from "./modals/scenes";
 
@@ -117,7 +115,7 @@ function useShownIds(filter: Record<string, unknown> | null, q: string): [string
 }
 
 /** Fixed, so headers with overflow: hidden don't clip the menu. */
-const POPPER = { strategy: "fixed" as const };
+export const POPPER = { strategy: "fixed" as const };
 
 const Menu: React.FC<{ id: string; text: string; variant?: string; disabled?: boolean; title?: string; onSelect: (k: string | null) => void; onOpen?: () => void; children: React.ReactNode }> = ({
   id,
@@ -145,51 +143,39 @@ const Item: React.FC<{ k: string; disabled?: boolean; children: React.ReactNode 
   </Dropdown.Item>
 );
 
-// ---------- Group Hierarchy: settings and the review queue ----------
-export const GroupManagerMenu: React.FC = () => {
-  const [open, setOpen] = useState<Open>(null);
-  const [ungrouped, recount] = useCount({ groups: { modifier: "IS_NULL" } });
-  const close = () => {
-    setOpen(null);
-    recount();
-  };
-  return (
-    <>
-      <Menu id="gm-manager" text="Group Hierarchy" onSelect={setOpen} onOpen={recount}>
-        <Item k="settings">Settings</Item>
-        <Item k="review" disabled={ungrouped === 0}>
-          Review ungrouped scenes{ungrouped !== null ? ` (${ungrouped})` : ""}
-        </Item>
-      </Menu>
-      {open === "settings" && <SetupModal onHide={close} onDone={close} />}
-      {open === "review" && <ReviewQueue onHide={close} />}
-    </>
-  );
-};
-
 // ---------- Actions: the page with all groups ----------
 export const GroupActionsMenu: React.FC = () => {
   const [open, setOpen] = useState<Open>(null);
+  const [ungrouped, recount] = useCount({ groups: { modifier: "IS_NULL" } });
   const goTo = useGoTo();
   const follow = useFollow();
   const close = () => setOpen(null);
+  const reviewed = () => {
+    close();
+    recount();
+  };
   const created = (l: Library, info?: { created?: string }) => {
     if (info?.created && l.groups[info.created]) goTo(pageUrl(info.created));
   };
   return (
     <>
-      <Menu id="gm-group-actions" text="Actions" onSelect={setOpen}>
+      <Menu id="gm-group-actions" text="Actions" onSelect={setOpen} onOpen={recount}>
         <Item k="new">New group</Item>
         <Item k="mass">Mass-edit groups</Item>
         <Item k="move">Move</Item>
         <Item k="merge">Merge</Item>
         <Item k="delete">Delete groups</Item>
+        <Dropdown.Divider />
+        <Item k="review" disabled={ungrouped === 0}>
+          Review ungrouped scenes{ungrouped !== null ? ` (${ungrouped})` : ""}
+        </Item>
       </Menu>
       {open === "new" && <NewGroupModal onHide={close} onSaved={created} />}
       {open === "mass" && <MassEditGroupsModal onHide={close} />}
       {open === "move" && <MoveGroupModal onHide={close} onSaved={follow} />}
       {open === "merge" && <MergeGroupsModal label="Group" onHide={close} onSaved={follow} />}
       {open === "delete" && <DeleteGroupsModal onHide={close} />}
+      {open === "review" && <ReviewQueue onHide={reviewed} />}
     </>
   );
 };
@@ -255,7 +241,7 @@ export const ActionsMenu: React.FC<{ main: { id: string; name: string }; sub: { 
     <>
       <Menu
         id="gm-actions"
-        text="Actions"
+        text={ticked.length ? `Actions (${ticked.length})` : "Actions"}
         onSelect={select}
         onOpen={() => {
           recountOwn();
@@ -267,8 +253,8 @@ export const ActionsMenu: React.FC<{ main: { id: string; name: string }; sub: { 
         <Item k="new">New sub-group</Item>
         <Item k="edit">{sub ? "Edit sub-group" : "Edit group"}</Item>
         {!sub && <Item k="mass">Mass-edit groups</Item>}
-        <Item k="move">{sub ? "Move sub-group" : "Move a sub-group"}</Item>
-        <Item k="merge">{sub ? "Merge sub-group" : "Merge sub-groups"}</Item>
+        <Item k="move" disabled={!subs.length}>{sub ? "Move sub-group" : "Move a sub-group"}</Item>
+        <Item k="merge" disabled={!subs.length}>{sub ? "Merge sub-group" : "Merge sub-groups"}</Item>
         <Item k="delete">{sub ? "Delete sub-group" : "Delete groups"}</Item>
         <Dropdown.Divider />
         <Item k="scenes" disabled={none}>
@@ -280,7 +266,7 @@ export const ActionsMenu: React.FC<{ main: { id: string; name: string }; sub: { 
         <Item k="mark" disabled={none}>
           {chosen.length ? `Mark ${some(chosen)} for moving` : "Mark for moving"}
         </Item>
-        <Item k="here">Move scenes here{marked !== null ? ` (${marked} marked)` : ""}</Item>
+        <Item k="here">Bring scenes here{marked !== null ? ` (${marked} marked)` : ""}</Item>
         <Dropdown.Divider />
         {chosen.length || nothing ? (
           <Item k="reviewall" disabled={nothing}>
@@ -293,6 +279,10 @@ export const ActionsMenu: React.FC<{ main: { id: string; name: string }; sub: { 
         ) : loose ? (
           <Item k="reviewall" disabled={all === 0}>
             Review scenes without a sub-group{n(all)}
+          </Item>
+        ) : !subs.length ? (
+          <Item k="reviewall" disabled={all === 0}>
+            Review scenes in group{n(all)}
           </Item>
         ) : (
           <>
@@ -317,7 +307,7 @@ export const ActionsMenu: React.FC<{ main: { id: string; name: string }; sub: { 
       {open === "here" && <MoveHereModal {...scenes} />}
       {open === "review" && <ReviewQueue title={`Review scenes in ${on.name}`} scenes={(l) => groupScenes(l, on.id)} {...review} />}
       {open === "reviewall" && (
-        <ReviewQueue title={`Review scenes in ${on.name}${on.sub || use.length ? "" : on.loose ? " without a sub-group" : " and its sub-groups"}`} scenes={scenesOf(on.id, use, on.loose)} onUsed={clearTicked} {...review} />
+        <ReviewQueue title={`Review scenes in ${on.name}${on.sub || use.length ? "" : on.loose ? " without a sub-group" : subs.length ? " and its sub-groups" : ""}`} scenes={scenesOf(on.id, use, on.loose)} onUsed={clearTicked} {...review} />
       )}
     </>
   );

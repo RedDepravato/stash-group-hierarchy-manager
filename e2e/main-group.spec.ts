@@ -173,10 +173,10 @@ test("Mark for moving", async ({ page, stash }) => {
   expect(stash.log()).toEqual([]);
 });
 
-test("Move scenes here: marked and found scenes, with a confirm step", async ({ page, stash }) => {
+test("Bring scenes here: marked and found scenes, with a confirm step", async ({ page, stash }) => {
   await stash.mark("Sports", ["Trail Race", "Lake Swim"]);
   await open(page, stash, "Nature");
-  const d = await menu(page, "Actions", "Move scenes here");
+  const d = await menu(page, "Actions", "Bring scenes here");
   await d.getByLabel("Sports, 2 scenes", { exact: true }).check();
   await d.getByText("Find scenes").click();
   await pick(d, 0, "Pets");
@@ -194,4 +194,12 @@ test("Move scenes here: marked and found scenes, with a confirm step", async ({ 
   expect(stash.groupsOf("Lake Swim")).toEqual(["Nature"]);
   expect(stash.groupsOf("Trail Race")).toEqual(["Nature", "Travel/Mountains"]);
   expect(await stash.marked()).toEqual([]);
+});
+
+test("A group without sub-groups: one Review item, and no sub-groups to move or merge", async ({ page, stash }) => {
+  await open(page, stash, "Gaming");
+  await page.getByRole("button", { name: "Actions", exact: true }).click();
+  const items = page.locator(".gm-menu.show .dropdown-item");
+  await expect(items.filter({ hasText: "Review" })).toHaveText(["Review scenes in group (2)"]);
+  for (const name of ["Move a sub-group", "Merge sub-groups"]) await expect(items.getByText(name, { exact: true })).toHaveClass(/disabled/);
 });

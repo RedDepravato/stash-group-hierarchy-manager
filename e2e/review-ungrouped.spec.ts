@@ -2,7 +2,7 @@ import { button, chip, expect, finish, menu, open, test } from "./helpers";
 
 test("Review ungrouped scenes: save and next, skip, delete, stop", async ({ page, stash }) => {
   await open(page, stash);
-  let d = await menu(page, "Group Hierarchy", "Review ungrouped scenes");
+  let d = await menu(page, "Actions", "Review ungrouped scenes");
   const status = d.locator(".gm-queue-status");
   const clip = async () => (await d.locator(".modal-title").innerText()).replace(/\.mp4$/, "");
 
@@ -32,7 +32,7 @@ test("Review ungrouped scenes: save and next, skip, delete, stop", async ({ page
   expect(stash.files()).toContain(`${second}.mp4`);
 
   // the skipped scene comes last next time
-  d = await menu(page, "Group Hierarchy", "Review ungrouped scenes");
+  d = await menu(page, "Actions", "Review ungrouped scenes");
   await expect(d.locator(".gm-queue-status")).toHaveText("1 of 3");
   expect(await clip()).not.toBe(second);
   await button(d, "Skip").click();

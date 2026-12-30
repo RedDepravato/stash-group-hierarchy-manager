@@ -3953,7 +3953,7 @@
     return /* @__PURE__ */ react_default.createElement(
       GmModal,
       {
-        title: mainId && lib ? `Mass-edit ${lib.groups[mainId]?.name}` : "Mass-edit groups",
+        title: mainId && lib ? `Mass-edit groups in ${lib.groups[mainId]?.name}` : "Mass-edit groups",
         size: "xl",
         onHide,
         saver,
@@ -4027,7 +4027,7 @@
     return /* @__PURE__ */ react_default.createElement(
       GmModal,
       {
-        title: g ? `Edit ${g.name}` : "Edit",
+        title: g ? `Edit ${g.parentId ? "sub-group" : "group"} ${g.name}` : "Edit",
         onHide,
         saver,
         loading: !lib || !v,
@@ -4065,6 +4065,7 @@
       )
     );
   };
+  var parentOf = (lib, from) => lib?.groups[lib.groups[from?.[0] ?? ""]?.parentId ?? ""]?.name;
   var MoveGroupModal = ({ onHide, onSaved, groupId, from }) => {
     const { lib, error } = useLibrary();
     const saver = useSaver();
@@ -4113,7 +4114,7 @@
       GmModal,
       {
         className: "gm-pair",
-        title: groupId && g ? `Move ${g.name} to\u2026` : "Move",
+        title: groupId && g ? `Move sub-group ${g.name}` : parentOf(lib, from) ? `Move a sub-group in ${parentOf(lib, from)}` : "Move",
         onHide,
         dirty: id !== (groupId ?? null) || !!target,
         saver,
@@ -4237,7 +4238,7 @@
       GmModal,
       {
         className: "gm-pair",
-        title: b && lib?.groups[b] ? `Merge ${lib.groups[b].name} into${plan ? ` ${lib.groups[a].name}` : "\u2026"}` : "Merge",
+        title: plan && lib ? `Merge ${lib.groups[b].name} into ${lib.groups[a].name}` : groupId && own && lib ? `Merge sub-group ${lib.groups[own]?.name}` : parentOf(lib, from) ? `Merge sub-groups in ${parentOf(lib, from)}` : "Merge",
         onHide,
         dirty: !!plan || Object.keys(fixes).length > 0 || swapped || own !== (groupId ?? null) || other !== onlyTwin(own),
         saver,
@@ -4302,7 +4303,7 @@
     return /* @__PURE__ */ react_default.createElement(
       GmModal,
       {
-        title: groupId && lib ? `Delete ${lib.groups[ids2[0]]?.name}` : main ? `Delete groups in ${main.name}` : "Delete groups",
+        title: groupId && lib ? `Delete sub-group ${lib.groups[ids2[0]]?.name}` : main ? `Delete groups in ${main.name}` : "Delete groups",
         size: groupId ? "lg" : "xl",
         className: "gm-delete",
         onHide,
@@ -4382,256 +4383,6 @@
       []
     );
     return null;
-  };
-
-  // src/actions/settings.ts
-  var MAIN_GROUPS = "Main groups";
-  var mainGroupsFilter = () => ({
-    mode: "GROUPS",
-    name: MAIN_GROUPS,
-    find_filter: { q: "", sort: "name", direction: "ASC", per_page: 40 },
-    object_filter: { containing_groups: { modifier: "IS_NULL", value: { items: [], excluded: [], depth: 0 } } },
-    ui_options: { display_mode: 0, zoom_index: 1 }
-  });
-  function isOurDefault(f) {
-    const c = f?.object_filter?.containing_groups;
-    return !!f && f.name === MAIN_GROUPS && c?.modifier === "IS_NULL";
-  }
-  async function applyMainGroups(client2, on, replace = false) {
-    let changed = false;
-    const cur = await client2.getGroupsDefault();
-    const saved = (await client2.groupFilters()).filter((f) => f.name === MAIN_GROUPS);
-    if (on) {
-      if (!cur || replace && !isOurDefault(cur)) {
-        await client2.setGroupsDefault(mainGroupsFilter());
-        changed = true;
-      }
-      if (!saved.length) {
-        await client2.saveGroupFilter(mainGroupsFilter());
-        changed = true;
-      }
-    } else {
-      if (isOurDefault(cur)) {
-        await client2.setGroupsDefault(null);
-        changed = true;
-      }
-      for (const f of saved) {
-        await client2.deleteFilter(f.id);
-        changed = true;
-      }
-    }
-    return changed;
-  }
-  async function coversTurnedOn(client2, s) {
-    const seen = await client2.getCoversSeen();
-    if (s.covers === true) return !seen;
-    if (seen) await client2.setCoversSeen(false);
-    return false;
-  }
-
-  // src/ui/modals/setup.tsx
-  var EXAMPLE = [
-    ["Music", "faMusic", ["Live", "Piano", "Covers"]],
-    ["Travel", "faPlane", ["Beach", "Hiking"]]
-  ];
-  var Cover = ({ name, picture, small }) => {
-    const [url, setUrl] = useState("");
-    useEffect(() => {
-      let live = true;
-      drawCover({ name, picture }).then((u) => live && setUrl(u));
-      return () => {
-        live = false;
-      };
-    }, [name]);
-    return /* @__PURE__ */ react_default.createElement("img", { className: small ? "gm-ex-cover gm-ex-small" : "gm-ex-cover", src: url || void 0, alt: "" });
-  };
-  var Example = () => /* @__PURE__ */ react_default.createElement("div", { className: "gm-example" }, EXAMPLE.map(([main, icon, subs]) => {
-    const picture = { ...defaultPicture(main), icon };
-    return /* @__PURE__ */ react_default.createElement("div", { key: main, className: "gm-ex-main" }, /* @__PURE__ */ react_default.createElement("div", { className: "gm-ex-row" }, /* @__PURE__ */ react_default.createElement(Cover, { name: main, picture }), /* @__PURE__ */ react_default.createElement("b", null, main)), subs.map((s) => /* @__PURE__ */ react_default.createElement("div", { key: s, className: "gm-ex-row gm-ex-sub" }, /* @__PURE__ */ react_default.createElement(Cover, { name: s, picture, small: true }), main, "/", s)));
-  }));
-  var COVERS = "Group Hierarchy Manager handles cover images";
-  var ITEMS = [
-    { key: "covers", label: COVERS, text: "Draws a cover for each group, based on name, icon and colour when a group is new or changed." },
-    { key: "menuItem", label: "Add Group Hierarchy to menu", text: "Add Group Hierarchy to the top menu in Stash" },
-    { key: "onlyMainGroups", label: "Stash's Groups page shows only main groups", text: "If using the native Group page in Stash, this setting will add a filter to remove sub-groups. So you can only navigate to a sub-group via its main group." }
-  ];
-  var initial = (s) => ({
-    covers: s?.covers === true,
-    menuItem: s?.menuItem !== false,
-    onlyMainGroups: s?.onlyMainGroups !== false
-  });
-  var drawn = (r) => coversDrawn(r.value);
-  function useApply(onDone) {
-    const saver = useSaver();
-    const [busy, setBusy] = useState(false);
-    const [err, setErr] = useState(null);
-    const apply = async (v) => {
-      const before = currentSettings();
-      setBusy(true);
-      setErr(null);
-      try {
-        await client.setCoversSeen(v.covers);
-        await storeSettings({ ...before, ...v });
-        if (await applyMainGroups(client, v.onlyMainGroups, before?.onlyMainGroups === false)) await refreshStash();
-      } catch (e) {
-        setErr(errorText(e));
-        setBusy(false);
-        return;
-      }
-      setBusy(false);
-      if (v.covers && before?.covers !== true) saver.run((ctx) => drawAllCovers({ ...ctx, covers: true }, "drawn"), () => onDone(), (r) => join("Settings saved", coversDrawn(r.value)));
-      else {
-        onDone();
-        if (JSON.stringify(initial(before)) !== JSON.stringify(v)) toast("Settings saved");
-      }
-    };
-    const redraw = (how) => saver.run((ctx) => drawAllCovers(ctx, how), () => void 0, drawn);
-    return { saver, busy, err, apply, redraw };
-  }
-  var SetupModal = ({ onHide, onDone }) => {
-    const [opened] = useState(() => initial(currentSettings()));
-    const [v, setV] = useState(opened);
-    const [example, setExample] = useState(false);
-    const { saver, busy, err, apply, redraw } = useApply(onDone);
-    return /* @__PURE__ */ react_default.createElement(
-      GmModal,
-      {
-        title: "Group Hierarchy Manager settings",
-        dirty: ITEMS.some((it) => v[it.key] !== opened[it.key]),
-        size: "xl",
-        onHide,
-        saver,
-        busy: busy || null,
-        footer: /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(CloseButton, null), /* @__PURE__ */ react_default.createElement(Button, { onClick: () => apply(v) }, "Save"))
-      },
-      ITEMS.map((it) => /* @__PURE__ */ react_default.createElement("div", { key: it.key, className: "gm-setting" }, /* @__PURE__ */ react_default.createElement(
-        Form.Check,
-        {
-          id: `gm-set-${it.key}`,
-          type: "checkbox",
-          label: /* @__PURE__ */ react_default.createElement("b", null, it.label),
-          checked: v[it.key],
-          onChange: () => setV({ ...v, [it.key]: !v[it.key] })
-        }
-      ), /* @__PURE__ */ react_default.createElement("div", { className: "gm-setting-text" }, it.text, it.key === "covers" && !opened.covers && " Will re-draw all groups on save.", it.key === "covers" && /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, " ", /* @__PURE__ */ react_default.createElement(Button, { variant: "link", className: "gm-see-example", "aria-expanded": example, onClick: () => setExample(!example) }, "See example"))), it.key === "covers" && example && /* @__PURE__ */ react_default.createElement("div", { className: "gm-setting-show gm-example-box" }, /* @__PURE__ */ react_default.createElement(Example, null)), it.key === "covers" && opened.covers && v.covers && /* @__PURE__ */ react_default.createElement("div", { className: "gm-setting-show" }, /* @__PURE__ */ react_default.createElement(
-        ConfirmButton,
-        {
-          label: "Re-draw all cover images",
-          confirm: "Keep covers from elsewhere",
-          onConfirm: () => redraw("drawn"),
-          other: { label: "Replace every cover", onConfirm: () => redraw("all") }
-        }
-      )))),
-      err && /* @__PURE__ */ react_default.createElement(Alert, { variant: "danger" }, err)
-    );
-  };
-  var questionMounted = false;
-  var CoversQuestion = () => {
-    const [show, setShow] = useState(false);
-    const [on, setOn] = useState(true);
-    useEffect(() => {
-      if (questionMounted) return;
-      questionMounted = true;
-      loadSettings().then(
-        async (s2) => {
-          if (!askCovers(s2)) return;
-          setShow(true);
-          await storeSettings({ ...s2, coversAsked: (s2.coversAsked ?? 0) + 1 });
-        },
-        () => void 0
-      );
-    }, []);
-    const hide2 = () => setShow(false);
-    const { saver, busy, err, apply } = useApply(hide2);
-    if (!show) return null;
-    const s = currentSettings();
-    return /* @__PURE__ */ react_default.createElement(
-      GmModal,
-      {
-        title: "Group Hierarchy Manager: draw group covers?",
-        dirty: !on,
-        size: "lg",
-        onHide: hide2,
-        saver,
-        busy: busy || null,
-        footer: /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(CloseButton, null), /* @__PURE__ */ react_default.createElement(Button, { onClick: () => apply({ covers: on, menuItem: s?.menuItem !== false, onlyMainGroups: s?.onlyMainGroups !== false }) }, "Save"))
-      },
-      /* @__PURE__ */ react_default.createElement("p", null, "We recommend turning this on now. The plugin will draw a cover for every group, based on name, icon and colour. Sub-groups get the same colour as their main group. The first time can take a while, but after that only new and changed groups get a new cover. You can always change this later in Group Hierarchy \u2192 Settings, or in Stash under ", /* @__PURE__ */ react_default.createElement("i", null, "Settings \u2192 Plugins \u2192 Group Hierarchy Manager"), "."),
-      /* @__PURE__ */ react_default.createElement("div", { className: "gm-setting" }, /* @__PURE__ */ react_default.createElement(Form.Check, { id: "gm-ask-covers", type: "checkbox", label: /* @__PURE__ */ react_default.createElement("b", null, COVERS), checked: on, onChange: () => setOn(!on) }), /* @__PURE__ */ react_default.createElement("div", { className: on ? "gm-setting-show" : "gm-setting-show gm-off" }, /* @__PURE__ */ react_default.createElement("p", { className: "gm-example-caption" }, "Example of drawn group covers with this plugin's tree hierarchy:"), /* @__PURE__ */ react_default.createElement("div", { className: "gm-example-box" }, /* @__PURE__ */ react_default.createElement(Example, null)))),
-      err && /* @__PURE__ */ react_default.createElement(Alert, { variant: "danger" }, err)
-    );
-  };
-  var watching = false;
-  var CoversTurnedOn = () => {
-    const [show, setShow] = useState(false);
-    const saver = useSaver();
-    useEffect(() => {
-      if (watching) return;
-      watching = true;
-      let busy = false;
-      let was = true;
-      const look = async () => {
-        const here = window.location.pathname.endsWith("/settings");
-        if (busy || !(here || was)) return;
-        was = here;
-        busy = true;
-        try {
-          const s = await client.getSettings();
-          if (JSON.stringify(s) !== JSON.stringify(currentSettings())) await loadSettings();
-          if (await coversTurnedOn(client, s)) setShow(true);
-        } catch {
-        }
-        busy = false;
-      };
-      look();
-      const t = setInterval(look, 1500);
-      return () => {
-        clearInterval(t);
-        watching = false;
-      };
-    }, []);
-    if (!show) return null;
-    const close = async () => {
-      await client.setCoversSeen(true).catch(() => void 0);
-      setShow(false);
-    };
-    const redraw = (how) => saver.run((ctx) => drawAllCovers({ ...ctx, covers: true }, how), close, drawn);
-    return /* @__PURE__ */ react_default.createElement(
-      GmModal,
-      {
-        title: "Re-draw cover images?",
-        size: "lg",
-        onHide: close,
-        saver,
-        footer: /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Button, { variant: "secondary", onClick: close }, "No"), /* @__PURE__ */ react_default.createElement(
-          ConfirmButton,
-          {
-            label: "Re-draw",
-            variant: "primary",
-            confirm: "Keep covers from elsewhere",
-            onConfirm: () => redraw("drawn"),
-            other: { label: "Replace every cover", onConfirm: () => redraw("all") }
-          }
-        ))
-      },
-      /* @__PURE__ */ react_default.createElement("p", null, "You turned on ", /* @__PURE__ */ react_default.createElement("b", null, COVERS), ". New and changed groups will now get a cover, based on name, icon and colour."),
-      /* @__PURE__ */ react_default.createElement("div", { className: "gm-example-box mb-3" }, /* @__PURE__ */ react_default.createElement(Example, null)),
-      /* @__PURE__ */ react_default.createElement("p", { className: "mb-0" }, "Would you like to re-draw the covers of all current groups in the same style?")
-    );
-  };
-  var RedrawInStash = () => {
-    const saver = useSaver();
-    const p = saver.progress;
-    return /* @__PURE__ */ react_default.createElement("div", { className: "gm-stash-redraw" }, /* @__PURE__ */ react_default.createElement(
-      ConfirmButton,
-      {
-        label: "Re-draw all cover images",
-        confirm: "Keep covers from elsewhere",
-        disabled: saver.saving,
-        onConfirm: () => saver.run((ctx) => drawAllCovers({ ...ctx, covers: true }, "drawn"), () => void 0, drawn),
-        other: { label: "Replace every cover", onConfirm: () => saver.run((ctx) => drawAllCovers({ ...ctx, covers: true }, "all"), () => void 0, drawn) }
-      }
-    ), saver.saving && /* @__PURE__ */ react_default.createElement(ProgressBar, { animated: true, now: p?.total ? p.done / p.total * 100 : 0 }), saver.error && /* @__PURE__ */ react_default.createElement("span", { className: "text-danger" }, saver.error));
   };
 
   // src/ui/components/FindScenes.tsx
@@ -4785,7 +4536,7 @@
       GmModal,
       {
         className: "gm-pair gm-here",
-        title: `Move scenes into ${target}`,
+        title: `Bring scenes into ${target}`,
         onHide,
         dirty: picks.length > 0,
         saver,
@@ -5068,7 +4819,7 @@
       GmModal,
       {
         className: "gm-pair gm-here",
-        title: main ? `Move scenes from ${lib.groups[groupId]?.name}` : "Move scenes",
+        title: lib ? `Move scenes from ${lib.groups[from]?.name}` : "Move scenes",
         onHide,
         dirty: changed || !!to,
         saver,
@@ -5098,7 +4849,7 @@
       GmModal,
       {
         className: "gm-pair",
-        title: lib?.scenes[sceneId] ? `Move ${sceneLabel(lib.scenes[sceneId])}` : "Move scene",
+        title: lib?.scenes[sceneId] ? `Move scene ${sceneLabel(lib.scenes[sceneId])}` : "Move scene",
         onHide,
         dirty: !!dest.to || from !== ALL,
         saver,
@@ -5264,7 +5015,7 @@
     return /* @__PURE__ */ react_default.createElement(
       GmModal,
       {
-        title: scene2 ? queue?.scope ? `${queue.scope}: ${sceneLabel(scene2)}` : sceneLabel(scene2) : "",
+        title: !scene2 ? "" : !queue ? `Manage group(s): ${sceneLabel(scene2)}` : queue.scope ? `${queue.scope}: ${sceneLabel(scene2)}` : sceneLabel(scene2),
         size: "xl",
         className: "gm-scene-modal",
         onHide,
@@ -5492,24 +5243,20 @@
     children
   }) => /* @__PURE__ */ react_default.createElement(Dropdown, { title, onSelect, onToggle: (o) => o && onOpen?.() }, /* @__PURE__ */ react_default.createElement(Dropdown.Toggle, { variant, className: "gm-entry", id, disabled }, /* @__PURE__ */ react_default.createElement(Label, { text })), /* @__PURE__ */ react_default.createElement(Dropdown.Menu, { className: "gm-menu bg-secondary text-white", popperConfig: POPPER }, children));
   var Item = ({ k, disabled, children }) => /* @__PURE__ */ react_default.createElement(Dropdown.Item, { eventKey: k, className: "text-white", disabled }, children);
-  var GroupManagerMenu = () => {
-    const [open, setOpen] = useState(null);
-    const [ungrouped, recount] = useCount({ groups: { modifier: "IS_NULL" } });
-    const close = () => {
-      setOpen(null);
-      recount();
-    };
-    return /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Menu, { id: "gm-manager", text: "Group Hierarchy", onSelect: setOpen, onOpen: recount }, /* @__PURE__ */ react_default.createElement(Item, { k: "settings" }, "Settings"), /* @__PURE__ */ react_default.createElement(Item, { k: "review", disabled: ungrouped === 0 }, "Review ungrouped scenes", ungrouped !== null ? ` (${ungrouped})` : "")), open === "settings" && /* @__PURE__ */ react_default.createElement(SetupModal, { onHide: close, onDone: close }), open === "review" && /* @__PURE__ */ react_default.createElement(ReviewQueue, { onHide: close }));
-  };
   var GroupActionsMenu = () => {
     const [open, setOpen] = useState(null);
+    const [ungrouped, recount] = useCount({ groups: { modifier: "IS_NULL" } });
     const goTo = useGoTo();
     const follow = useFollow();
     const close = () => setOpen(null);
+    const reviewed = () => {
+      close();
+      recount();
+    };
     const created = (l, info) => {
       if (info?.created && l.groups[info.created]) goTo(pageUrl(info.created));
     };
-    return /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Menu, { id: "gm-group-actions", text: "Actions", onSelect: setOpen }, /* @__PURE__ */ react_default.createElement(Item, { k: "new" }, "New group"), /* @__PURE__ */ react_default.createElement(Item, { k: "mass" }, "Mass-edit groups"), /* @__PURE__ */ react_default.createElement(Item, { k: "move" }, "Move"), /* @__PURE__ */ react_default.createElement(Item, { k: "merge" }, "Merge"), /* @__PURE__ */ react_default.createElement(Item, { k: "delete" }, "Delete groups")), open === "new" && /* @__PURE__ */ react_default.createElement(NewGroupModal, { onHide: close, onSaved: created }), open === "mass" && /* @__PURE__ */ react_default.createElement(MassEditGroupsModal, { onHide: close }), open === "move" && /* @__PURE__ */ react_default.createElement(MoveGroupModal, { onHide: close, onSaved: follow }), open === "merge" && /* @__PURE__ */ react_default.createElement(MergeGroupsModal, { label: "Group", onHide: close, onSaved: follow }), open === "delete" && /* @__PURE__ */ react_default.createElement(DeleteGroupsModal, { onHide: close }));
+    return /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Menu, { id: "gm-group-actions", text: "Actions", onSelect: setOpen, onOpen: recount }, /* @__PURE__ */ react_default.createElement(Item, { k: "new" }, "New group"), /* @__PURE__ */ react_default.createElement(Item, { k: "mass" }, "Mass-edit groups"), /* @__PURE__ */ react_default.createElement(Item, { k: "move" }, "Move"), /* @__PURE__ */ react_default.createElement(Item, { k: "merge" }, "Merge"), /* @__PURE__ */ react_default.createElement(Item, { k: "delete" }, "Delete groups"), /* @__PURE__ */ react_default.createElement(Dropdown.Divider, null), /* @__PURE__ */ react_default.createElement(Item, { k: "review", disabled: ungrouped === 0 }, "Review ungrouped scenes", ungrouped !== null ? ` (${ungrouped})` : "")), open === "new" && /* @__PURE__ */ react_default.createElement(NewGroupModal, { onHide: close, onSaved: created }), open === "mass" && /* @__PURE__ */ react_default.createElement(MassEditGroupsModal, { onHide: close }), open === "move" && /* @__PURE__ */ react_default.createElement(MoveGroupModal, { onHide: close, onSaved: follow }), open === "merge" && /* @__PURE__ */ react_default.createElement(MergeGroupsModal, { label: "Group", onHide: close, onSaved: follow }), open === "delete" && /* @__PURE__ */ react_default.createElement(DeleteGroupsModal, { onHide: close }), open === "review" && /* @__PURE__ */ react_default.createElement(ReviewQueue, { onHide: reviewed }));
   };
   var ActionsMenu = ({ main, sub, subs, several, loose }) => {
     const [open, setOpen] = useState(null);
@@ -5555,7 +5302,7 @@
       Menu,
       {
         id: "gm-actions",
-        text: "Actions",
+        text: ticked.length ? `Actions (${ticked.length})` : "Actions",
         onSelect: select,
         onOpen: () => {
           recountOwn();
@@ -5567,17 +5314,17 @@
       /* @__PURE__ */ react_default.createElement(Item, { k: "new" }, "New sub-group"),
       /* @__PURE__ */ react_default.createElement(Item, { k: "edit" }, sub ? "Edit sub-group" : "Edit group"),
       !sub && /* @__PURE__ */ react_default.createElement(Item, { k: "mass" }, "Mass-edit groups"),
-      /* @__PURE__ */ react_default.createElement(Item, { k: "move" }, sub ? "Move sub-group" : "Move a sub-group"),
-      /* @__PURE__ */ react_default.createElement(Item, { k: "merge" }, sub ? "Merge sub-group" : "Merge sub-groups"),
+      /* @__PURE__ */ react_default.createElement(Item, { k: "move", disabled: !subs.length }, sub ? "Move sub-group" : "Move a sub-group"),
+      /* @__PURE__ */ react_default.createElement(Item, { k: "merge", disabled: !subs.length }, sub ? "Merge sub-group" : "Merge sub-groups"),
       /* @__PURE__ */ react_default.createElement(Item, { k: "delete" }, sub ? "Delete sub-group" : "Delete groups"),
       /* @__PURE__ */ react_default.createElement(Dropdown.Divider, null),
       /* @__PURE__ */ react_default.createElement(Item, { k: "scenes", disabled: none2 }, "Mass-edit ", some2(chosen)),
       /* @__PURE__ */ react_default.createElement(Item, { k: "movescenes", disabled: none2 }, "Move ", some2(chosen)),
       /* @__PURE__ */ react_default.createElement(Item, { k: "mark", disabled: none2 }, chosen.length ? `Mark ${some2(chosen)} for moving` : "Mark for moving"),
-      /* @__PURE__ */ react_default.createElement(Item, { k: "here" }, "Move scenes here", marked !== null ? ` (${marked} marked)` : ""),
+      /* @__PURE__ */ react_default.createElement(Item, { k: "here" }, "Bring scenes here", marked !== null ? ` (${marked} marked)` : ""),
       /* @__PURE__ */ react_default.createElement(Dropdown.Divider, null),
-      chosen.length || nothing ? /* @__PURE__ */ react_default.createElement(Item, { k: "reviewall", disabled: nothing }, "Review ", some2(chosen)) : sub ? /* @__PURE__ */ react_default.createElement(Item, { k: "reviewall", disabled: all === 0 }, "Review scenes in sub-group", n(all)) : loose ? /* @__PURE__ */ react_default.createElement(Item, { k: "reviewall", disabled: all === 0 }, "Review scenes without a sub-group", n(all)) : /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Item, { k: "review", disabled: own === 0 }, "Review scenes in group", n(own)), /* @__PURE__ */ react_default.createElement(Item, { k: "reviewall", disabled: all === 0 }, "Review scenes in group and its sub-groups", n(all)))
-    ), open === "new" && /* @__PURE__ */ react_default.createElement(NewGroupModal, { parentId: main.id, lockParent: true, onHide: close, onSaved: created }), open === "edit" && /* @__PURE__ */ react_default.createElement(EditGroupModal, { groupId: on.id, among, onHide: close, onSaved: saved }), open === "mass" && /* @__PURE__ */ react_default.createElement(MassEditGroupsModal, { mainId: main.id, onHide: close }), open === "move" && /* @__PURE__ */ react_default.createElement(MoveGroupModal, { groupId: on.sub ? on.id : void 0, from: subs, onHide: close, onSaved: follow }), open === "merge" && /* @__PURE__ */ react_default.createElement(MergeGroupsModal, { groupId: on.sub ? on.id : void 0, from: subs, label: "Sub-group", onHide: close, onSaved: follow }), open === "delete" && /* @__PURE__ */ react_default.createElement(DeleteGroupsModal, { ...on.sub ? { groupId: on.id, among } : { mainId: on.id }, onHide: close, onSaved: saved }), open === "scenes" && /* @__PURE__ */ react_default.createElement(MassEditScenesModal, { ...withTicks }), open === "movescenes" && /* @__PURE__ */ react_default.createElement(MoveScenesModal, { ...withTicks, only, several }), open === "mark" && /* @__PURE__ */ react_default.createElement(MarkScenesModal, { groupId: on.id, among, loose: on.loose, onHide: close }), open === "here" && /* @__PURE__ */ react_default.createElement(MoveHereModal, { ...scenes }), open === "review" && /* @__PURE__ */ react_default.createElement(ReviewQueue, { title: `Review scenes in ${on.name}`, scenes: (l) => groupScenes(l, on.id), ...review }), open === "reviewall" && /* @__PURE__ */ react_default.createElement(ReviewQueue, { title: `Review scenes in ${on.name}${on.sub || use.length ? "" : on.loose ? " without a sub-group" : " and its sub-groups"}`, scenes: scenesOf(on.id, use, on.loose), onUsed: clearTicked, ...review }));
+      chosen.length || nothing ? /* @__PURE__ */ react_default.createElement(Item, { k: "reviewall", disabled: nothing }, "Review ", some2(chosen)) : sub ? /* @__PURE__ */ react_default.createElement(Item, { k: "reviewall", disabled: all === 0 }, "Review scenes in sub-group", n(all)) : loose ? /* @__PURE__ */ react_default.createElement(Item, { k: "reviewall", disabled: all === 0 }, "Review scenes without a sub-group", n(all)) : !subs.length ? /* @__PURE__ */ react_default.createElement(Item, { k: "reviewall", disabled: all === 0 }, "Review scenes in group", n(all)) : /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Item, { k: "review", disabled: own === 0 }, "Review scenes in group", n(own)), /* @__PURE__ */ react_default.createElement(Item, { k: "reviewall", disabled: all === 0 }, "Review scenes in group and its sub-groups", n(all)))
+    ), open === "new" && /* @__PURE__ */ react_default.createElement(NewGroupModal, { parentId: main.id, lockParent: true, onHide: close, onSaved: created }), open === "edit" && /* @__PURE__ */ react_default.createElement(EditGroupModal, { groupId: on.id, among, onHide: close, onSaved: saved }), open === "mass" && /* @__PURE__ */ react_default.createElement(MassEditGroupsModal, { mainId: main.id, onHide: close }), open === "move" && /* @__PURE__ */ react_default.createElement(MoveGroupModal, { groupId: on.sub ? on.id : void 0, from: subs, onHide: close, onSaved: follow }), open === "merge" && /* @__PURE__ */ react_default.createElement(MergeGroupsModal, { groupId: on.sub ? on.id : void 0, from: subs, label: "Sub-group", onHide: close, onSaved: follow }), open === "delete" && /* @__PURE__ */ react_default.createElement(DeleteGroupsModal, { ...on.sub ? { groupId: on.id, among } : { mainId: on.id }, onHide: close, onSaved: saved }), open === "scenes" && /* @__PURE__ */ react_default.createElement(MassEditScenesModal, { ...withTicks }), open === "movescenes" && /* @__PURE__ */ react_default.createElement(MoveScenesModal, { ...withTicks, only, several }), open === "mark" && /* @__PURE__ */ react_default.createElement(MarkScenesModal, { groupId: on.id, among, loose: on.loose, onHide: close }), open === "here" && /* @__PURE__ */ react_default.createElement(MoveHereModal, { ...scenes }), open === "review" && /* @__PURE__ */ react_default.createElement(ReviewQueue, { title: `Review scenes in ${on.name}`, scenes: (l) => groupScenes(l, on.id), ...review }), open === "reviewall" && /* @__PURE__ */ react_default.createElement(ReviewQueue, { title: `Review scenes in ${on.name}${on.sub || use.length ? "" : on.loose ? " without a sub-group" : subs.length ? " and its sub-groups" : ""}`, scenes: scenesOf(on.id, use, on.loose), onUsed: clearTicked, ...review }));
   };
   var SceneButton = ({ scene: scene2 }) => {
     const [open, setOpen] = useState(null);
@@ -5592,6 +5339,256 @@
       );
     };
     return /* @__PURE__ */ react_default.createElement(Mount, { selector: ".scene-tabs > div:first-child", className: "gm-scene-button" }, /* @__PURE__ */ react_default.createElement(Menu, { id: "gm-scene-actions", text: "Actions", onSelect: select, onOpen: recount }, /* @__PURE__ */ react_default.createElement(Item, { k: "manage" }, "Manage group(s)"), /* @__PURE__ */ react_default.createElement(Item, { k: "move" }, "Move scene"), /* @__PURE__ */ react_default.createElement(Item, { k: "mark", disabled: marked }, marked ? "Marked for moving" : "Mark for moving")), open === "manage" && /* @__PURE__ */ react_default.createElement(SceneGroupsModal, { sceneId: scene2.id, onHide: close }), open === "move" && /* @__PURE__ */ react_default.createElement(MoveSceneModal, { sceneId: scene2.id, onHide: close }));
+  };
+
+  // src/actions/settings.ts
+  var MAIN_GROUPS = "Main groups";
+  var mainGroupsFilter = () => ({
+    mode: "GROUPS",
+    name: MAIN_GROUPS,
+    find_filter: { q: "", sort: "name", direction: "ASC", per_page: 40 },
+    object_filter: { containing_groups: { modifier: "IS_NULL", value: { items: [], excluded: [], depth: 0 } } },
+    ui_options: { display_mode: 0, zoom_index: 1 }
+  });
+  function isOurDefault(f) {
+    const c = f?.object_filter?.containing_groups;
+    return !!f && f.name === MAIN_GROUPS && c?.modifier === "IS_NULL";
+  }
+  async function applyMainGroups(client2, on, replace = false) {
+    let changed = false;
+    const cur = await client2.getGroupsDefault();
+    const saved = (await client2.groupFilters()).filter((f) => f.name === MAIN_GROUPS);
+    if (on) {
+      if (!cur || replace && !isOurDefault(cur)) {
+        await client2.setGroupsDefault(mainGroupsFilter());
+        changed = true;
+      }
+      if (!saved.length) {
+        await client2.saveGroupFilter(mainGroupsFilter());
+        changed = true;
+      }
+    } else {
+      if (isOurDefault(cur)) {
+        await client2.setGroupsDefault(null);
+        changed = true;
+      }
+      for (const f of saved) {
+        await client2.deleteFilter(f.id);
+        changed = true;
+      }
+    }
+    return changed;
+  }
+  async function coversTurnedOn(client2, s) {
+    const seen = await client2.getCoversSeen();
+    if (s.covers === true) return !seen;
+    if (seen) await client2.setCoversSeen(false);
+    return false;
+  }
+
+  // src/ui/modals/setup.tsx
+  var EXAMPLE = [
+    ["Music", "faMusic", ["Live", "Piano", "Covers"]],
+    ["Travel", "faPlane", ["Beach", "Hiking"]]
+  ];
+  var Cover = ({ name, picture, small }) => {
+    const [url, setUrl] = useState("");
+    useEffect(() => {
+      let live = true;
+      drawCover({ name, picture }).then((u) => live && setUrl(u));
+      return () => {
+        live = false;
+      };
+    }, [name]);
+    return /* @__PURE__ */ react_default.createElement("img", { className: small ? "gm-ex-cover gm-ex-small" : "gm-ex-cover", src: url || void 0, alt: "" });
+  };
+  var Example = () => /* @__PURE__ */ react_default.createElement("div", { className: "gm-example" }, EXAMPLE.map(([main, icon, subs]) => {
+    const picture = { ...defaultPicture(main), icon };
+    return /* @__PURE__ */ react_default.createElement("div", { key: main, className: "gm-ex-main" }, /* @__PURE__ */ react_default.createElement("div", { className: "gm-ex-row" }, /* @__PURE__ */ react_default.createElement(Cover, { name: main, picture }), /* @__PURE__ */ react_default.createElement("b", null, main)), subs.map((s) => /* @__PURE__ */ react_default.createElement("div", { key: s, className: "gm-ex-row gm-ex-sub" }, /* @__PURE__ */ react_default.createElement(Cover, { name: s, picture, small: true }), main, "/", s)));
+  }));
+  var COVERS = "Group Hierarchy Manager handles cover images";
+  var ITEMS = [
+    { key: "covers", label: COVERS, text: "Draws a cover for each group, based on name, icon and colour when a group is new or changed." },
+    { key: "menuItem", label: "Add Group Hierarchy to menu", text: "Add Group Hierarchy to the top menu in Stash" },
+    { key: "onlyMainGroups", label: "Stash's Groups page shows only main groups", text: "If using the native Group page in Stash, this setting will add a filter to remove sub-groups. So you can only navigate to a sub-group via its main group." }
+  ];
+  var initial = (s) => ({
+    covers: s?.covers === true,
+    menuItem: s?.menuItem !== false,
+    onlyMainGroups: s?.onlyMainGroups !== false
+  });
+  var drawn = (r) => coversDrawn(r.value);
+  function useApply(onDone) {
+    const saver = useSaver();
+    const [busy, setBusy] = useState(false);
+    const [err, setErr] = useState(null);
+    const apply = async (v) => {
+      const before = currentSettings();
+      setBusy(true);
+      setErr(null);
+      try {
+        await client.setCoversSeen(v.covers);
+        await storeSettings({ ...before, ...v });
+        if (await applyMainGroups(client, v.onlyMainGroups, before?.onlyMainGroups === false)) await refreshStash();
+      } catch (e) {
+        setErr(errorText(e));
+        setBusy(false);
+        return;
+      }
+      setBusy(false);
+      if (v.covers && before?.covers !== true) saver.run((ctx) => drawAllCovers({ ...ctx, covers: true }, "drawn"), () => onDone(), (r) => join("Settings saved", coversDrawn(r.value)));
+      else {
+        onDone();
+        if (JSON.stringify(initial(before)) !== JSON.stringify(v)) toast("Settings saved");
+      }
+    };
+    const redraw = (how) => saver.run((ctx) => drawAllCovers(ctx, how), () => void 0, drawn);
+    return { saver, busy, err, apply, redraw };
+  }
+  var SetupModal = ({ onHide, onDone }) => {
+    const [opened] = useState(() => initial(currentSettings()));
+    const [v, setV] = useState(opened);
+    const [example, setExample] = useState(false);
+    const { saver, busy, err, apply, redraw } = useApply(onDone);
+    return /* @__PURE__ */ react_default.createElement(
+      GmModal,
+      {
+        title: "Group Hierarchy Manager settings",
+        dirty: ITEMS.some((it) => v[it.key] !== opened[it.key]),
+        size: "xl",
+        onHide,
+        saver,
+        busy: busy || null,
+        footer: /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(CloseButton, null), /* @__PURE__ */ react_default.createElement(Button, { onClick: () => apply(v) }, "Save"))
+      },
+      ITEMS.map((it) => /* @__PURE__ */ react_default.createElement("div", { key: it.key, className: "gm-setting" }, /* @__PURE__ */ react_default.createElement(
+        Form.Check,
+        {
+          id: `gm-set-${it.key}`,
+          type: "checkbox",
+          label: /* @__PURE__ */ react_default.createElement("b", null, it.label),
+          checked: v[it.key],
+          onChange: () => setV({ ...v, [it.key]: !v[it.key] })
+        }
+      ), /* @__PURE__ */ react_default.createElement("div", { className: "gm-setting-text" }, it.text, it.key === "covers" && !opened.covers && " Will re-draw all groups on save.", it.key === "covers" && /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, " ", /* @__PURE__ */ react_default.createElement(Button, { variant: "link", className: "gm-see-example", "aria-expanded": example, onClick: () => setExample(!example) }, "See example"))), it.key === "covers" && example && /* @__PURE__ */ react_default.createElement("div", { className: "gm-setting-show gm-example-box" }, /* @__PURE__ */ react_default.createElement(Example, null)), it.key === "covers" && opened.covers && v.covers && /* @__PURE__ */ react_default.createElement("div", { className: "gm-setting-show" }, /* @__PURE__ */ react_default.createElement(
+        ConfirmButton,
+        {
+          label: "Re-draw all cover images",
+          confirm: "Keep covers from elsewhere",
+          onConfirm: () => redraw("drawn"),
+          other: { label: "Replace every cover", onConfirm: () => redraw("all") }
+        }
+      )))),
+      err && /* @__PURE__ */ react_default.createElement(Alert, { variant: "danger" }, err)
+    );
+  };
+  var questionMounted = false;
+  var CoversQuestion = () => {
+    const [show, setShow] = useState(false);
+    const [on, setOn] = useState(true);
+    useEffect(() => {
+      if (questionMounted) return;
+      questionMounted = true;
+      loadSettings().then(
+        async (s2) => {
+          if (!askCovers(s2)) return;
+          setShow(true);
+          await storeSettings({ ...s2, coversAsked: (s2.coversAsked ?? 0) + 1 });
+        },
+        () => void 0
+      );
+    }, []);
+    const hide2 = () => setShow(false);
+    const { saver, busy, err, apply } = useApply(hide2);
+    if (!show) return null;
+    const s = currentSettings();
+    return /* @__PURE__ */ react_default.createElement(
+      GmModal,
+      {
+        title: "Group Hierarchy Manager: draw group covers?",
+        dirty: !on,
+        size: "lg",
+        onHide: hide2,
+        saver,
+        busy: busy || null,
+        footer: /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(CloseButton, null), /* @__PURE__ */ react_default.createElement(Button, { onClick: () => apply({ covers: on, menuItem: s?.menuItem !== false, onlyMainGroups: s?.onlyMainGroups !== false }) }, "Save"))
+      },
+      /* @__PURE__ */ react_default.createElement("p", null, "We recommend turning this on now. The plugin will draw a cover for every group, based on name, icon and colour. Sub-groups get the same colour as their main group. The first time can take a while, but after that only new and changed groups get a new cover. You can always change this later in Group Hierarchy \u2192 Settings, or in Stash under ", /* @__PURE__ */ react_default.createElement("i", null, "Settings \u2192 Plugins \u2192 Group Hierarchy Manager"), "."),
+      /* @__PURE__ */ react_default.createElement("div", { className: "gm-setting" }, /* @__PURE__ */ react_default.createElement(Form.Check, { id: "gm-ask-covers", type: "checkbox", label: /* @__PURE__ */ react_default.createElement("b", null, COVERS), checked: on, onChange: () => setOn(!on) }), /* @__PURE__ */ react_default.createElement("div", { className: on ? "gm-setting-show" : "gm-setting-show gm-off" }, /* @__PURE__ */ react_default.createElement("p", { className: "gm-example-caption" }, "Example of drawn group covers with this plugin's tree hierarchy:"), /* @__PURE__ */ react_default.createElement("div", { className: "gm-example-box" }, /* @__PURE__ */ react_default.createElement(Example, null)))),
+      err && /* @__PURE__ */ react_default.createElement(Alert, { variant: "danger" }, err)
+    );
+  };
+  var watching = false;
+  var CoversTurnedOn = () => {
+    const [show, setShow] = useState(false);
+    const saver = useSaver();
+    useEffect(() => {
+      if (watching) return;
+      watching = true;
+      let busy = false;
+      let was = true;
+      const look = async () => {
+        const here = window.location.pathname.endsWith("/settings");
+        if (busy || !(here || was)) return;
+        was = here;
+        busy = true;
+        try {
+          const s = await client.getSettings();
+          if (JSON.stringify(s) !== JSON.stringify(currentSettings())) await loadSettings();
+          if (await coversTurnedOn(client, s)) setShow(true);
+        } catch {
+        }
+        busy = false;
+      };
+      look();
+      const t = setInterval(look, 1500);
+      return () => {
+        clearInterval(t);
+        watching = false;
+      };
+    }, []);
+    if (!show) return null;
+    const close = async () => {
+      await client.setCoversSeen(true).catch(() => void 0);
+      setShow(false);
+    };
+    const redraw = (how) => saver.run((ctx) => drawAllCovers({ ...ctx, covers: true }, how), close, drawn);
+    return /* @__PURE__ */ react_default.createElement(
+      GmModal,
+      {
+        title: "Re-draw cover images?",
+        size: "lg",
+        onHide: close,
+        saver,
+        footer: /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Button, { variant: "secondary", onClick: close }, "No"), /* @__PURE__ */ react_default.createElement(
+          ConfirmButton,
+          {
+            label: "Re-draw",
+            variant: "primary",
+            confirm: "Keep covers from elsewhere",
+            onConfirm: () => redraw("drawn"),
+            other: { label: "Replace every cover", onConfirm: () => redraw("all") }
+          }
+        ))
+      },
+      /* @__PURE__ */ react_default.createElement("p", null, "You turned on ", /* @__PURE__ */ react_default.createElement("b", null, COVERS), ". New and changed groups will now get a cover, based on name, icon and colour."),
+      /* @__PURE__ */ react_default.createElement("div", { className: "gm-example-box mb-3" }, /* @__PURE__ */ react_default.createElement(Example, null)),
+      /* @__PURE__ */ react_default.createElement("p", { className: "mb-0" }, "Would you like to re-draw the covers of all current groups in the same style?")
+    );
+  };
+  var RedrawInStash = () => {
+    const saver = useSaver();
+    const p = saver.progress;
+    return /* @__PURE__ */ react_default.createElement("div", { className: "gm-stash-redraw" }, /* @__PURE__ */ react_default.createElement(
+      ConfirmButton,
+      {
+        label: "Re-draw all cover images",
+        confirm: "Keep covers from elsewhere",
+        disabled: saver.saving,
+        onConfirm: () => saver.run((ctx) => drawAllCovers({ ...ctx, covers: true }, "drawn"), () => void 0, drawn),
+        other: { label: "Replace every cover", onConfirm: () => saver.run((ctx) => drawAllCovers({ ...ctx, covers: true }, "all"), () => void 0, drawn) }
+      }
+    ), saver.saving && /* @__PURE__ */ react_default.createElement(ProgressBar, { animated: true, now: p?.total ? p.done / p.total * 100 : 0 }), saver.error && /* @__PURE__ */ react_default.createElement("span", { className: "text-danger" }, saver.error));
   };
 
   // src/ui/cardSubs.ts
@@ -5666,7 +5663,7 @@
     const picked = view?.subs ?? [];
     const loose = !!view?.loose;
     const names = picked.map((id) => all.find((g) => g.id === id)).filter((g) => !!g);
-    return /* @__PURE__ */ react_default.createElement("div", { className: "gm-page", onInput: keepSize }, /* @__PURE__ */ react_default.createElement("div", { className: "gm-page-bar" }, main && /* @__PURE__ */ react_default.createElement("h2", null, /* @__PURE__ */ react_default.createElement(Link, { to: PAGE }, "All groups"), " \u203A ", picked.length || loose ? /* @__PURE__ */ react_default.createElement(Link, { to: pageUrl(main.id) }, main.name) : main.name, names.length > 0 && /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, " \u203A ", names.map((g) => shortName(main.name, g.name)).join(", ")), loose && /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, " \u203A ", MAIN_ONLY)), !at && /* @__PURE__ */ react_default.createElement(SizeSlider, { size, onChange: setSize }), /* @__PURE__ */ react_default.createElement(GroupManagerMenu, null), main ? /* @__PURE__ */ react_default.createElement(ActionsMenu, { main, sub: names.length === 1 ? names[0] : null, subs: subsOf2(all, main.id).map((g) => g.id), several: picked.length > 1 ? picked : [], loose }) : !at && /* @__PURE__ */ react_default.createElement(GroupActionsMenu, null)), at && !main && /* @__PURE__ */ react_default.createElement("p", null, "No group with id ", at.id, "."), main ? /* @__PURE__ */ react_default.createElement(GroupView, { all, main, picked: loose ? [LOOSE] : picked }) : !at && /* @__PURE__ */ react_default.createElement(MainTiles, { all, mains: mains2, size }));
+    return /* @__PURE__ */ react_default.createElement("div", { className: "gm-page", onInput: keepSize }, /* @__PURE__ */ react_default.createElement("div", { className: "gm-page-bar" }, main && /* @__PURE__ */ react_default.createElement("h2", null, /* @__PURE__ */ react_default.createElement(Link, { to: PAGE }, "All groups"), " \u203A ", picked.length || loose ? /* @__PURE__ */ react_default.createElement(Link, { to: pageUrl(main.id) }, main.name) : main.name, names.length > 0 && /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, " \u203A ", names.map((g) => shortName(main.name, g.name)).join(", ")), loose && /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, " \u203A ", MAIN_ONLY)), !at && /* @__PURE__ */ react_default.createElement(SizeSlider, { size, onChange: setSize }), main ? /* @__PURE__ */ react_default.createElement(ActionsMenu, { main, sub: names.length === 1 ? names[0] : null, subs: subsOf2(all, main.id).map((g) => g.id), several: picked.length > 1 ? picked : [], loose }) : !at && /* @__PURE__ */ react_default.createElement(GroupActionsMenu, null)), at && !main && /* @__PURE__ */ react_default.createElement("p", null, "No group with id ", at.id, "."), main ? /* @__PURE__ */ react_default.createElement(GroupView, { all, main, picked: loose ? [LOOSE] : picked }) : !at && /* @__PURE__ */ react_default.createElement(MainTiles, { all, mains: mains2, size }));
   };
   var MAIN_ONLY = "Scenes in main group only";
   var keepSize = (e) => {
@@ -5745,7 +5742,10 @@
   var MenuItem = () => {
     const s = useSettings();
     const { NavLink } = PluginApi.libraries.ReactRouterDOM;
-    if (s?.menuItem === false) return null;
+    const [open, setOpen] = useState(false);
+    const close = () => setOpen(false);
+    const settings2 = open && /* @__PURE__ */ react_default.createElement(SetupModal, { onHide: close, onDone: close });
+    if (s?.menuItem === false) return /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, settings2);
     return /* @__PURE__ */ react_default.createElement("div", { className: "col-4 col-sm-3 col-md-2 col-lg-auto nav-link gm-nav" }, /* @__PURE__ */ react_default.createElement(
       NavLink,
       {
@@ -5755,7 +5755,7 @@
       },
       /* @__PURE__ */ react_default.createElement(FontAwesomeIcon, { icon: PluginApi.libraries.FontAwesomeSolid.faLayerGroup, className: "fa-icon nav-menu-icon d-block d-xl-inline mb-2 mb-xl-0" }),
       /* @__PURE__ */ react_default.createElement("span", null, "Group Hierarchy")
-    ));
+    ), /* @__PURE__ */ react_default.createElement(Dropdown, { onSelect: () => setOpen(true) }, /* @__PURE__ */ react_default.createElement(Dropdown.Toggle, { id: "gm-nav-more", className: "minimal gm-nav-more", "aria-label": "Group Hierarchy menu" }), /* @__PURE__ */ react_default.createElement(Dropdown.Menu, { className: "gm-menu bg-secondary text-white", popperConfig: POPPER }, /* @__PURE__ */ react_default.createElement(Dropdown.Item, { eventKey: "settings", className: "text-white" }, "Settings"))), settings2);
   };
   var CardSubs = ({ scene: scene2 }) => {
     const v = useCardSubs();

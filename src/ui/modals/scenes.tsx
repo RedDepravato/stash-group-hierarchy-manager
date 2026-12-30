@@ -263,7 +263,7 @@ export const MoveScenesModal: React.FC<Done & Ticked & Among & { groupId: string
   return (
     <GmModal
       className="gm-pair gm-here"
-      title={main ? `Move scenes from ${lib.groups[groupId]?.name}` : "Move scenes"}
+      title={lib ? `Move scenes from ${lib.groups[from]?.name}` : "Move scenes"}
       onHide={onHide}
       dirty={changed || !!to}
       saver={saver}
@@ -319,7 +319,7 @@ export const MoveSceneModal: React.FC<{ sceneId: string; onHide: () => void }> =
   return (
     <GmModal
       className="gm-pair"
-      title={lib?.scenes[sceneId] ? `Move ${sceneLabel(lib.scenes[sceneId])}` : "Move scene"}
+      title={lib?.scenes[sceneId] ? `Move scene ${sceneLabel(lib.scenes[sceneId])}` : "Move scene"}
       onHide={onHide}
       dirty={!!dest.to || from !== ALL}
       saver={saver}
@@ -573,7 +573,7 @@ export const SceneGroupsModal: React.FC<Done & { sceneId: string; queue?: QueueP
 
   return (
     <GmModal
-      title={scene ? (queue?.scope ? `${queue.scope}: ${sceneLabel(scene)}` : sceneLabel(scene)) : ""}
+      title={!scene ? "" : !queue ? `Manage group(s): ${sceneLabel(scene)}` : queue.scope ? `${queue.scope}: ${sceneLabel(scene)}` : sceneLabel(scene)}
       size="xl"
       className="gm-scene-modal"
       onHide={onHide}
