@@ -1,0 +1,600 @@
+// Shared pieces of every modal: SavingOverlay, ConfirmButton, GroupSelect, GroupTree, GroupPicker, MergePreview.
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Button, Dropdown, Form, Overlay, Popover, ProgressBar, Spinner } from "react-bootstrap";
+import { pictureOf } from "../../actions/picture";
+import type { Group, Library } from "../../model/types";
+import { checkTypedName, findSibling, mains, sceneLabel, shortName, subsOf } from "../../model/names";
+import { bestPick, pickList, sceneTotals, topKey, type PickOptions } from "../../model/pickList";
+import { splitColumns, tileWeight } from "../columns";
+
+// ---------- SavingOverlay ----------
+export interface Progress {
+  name: string;
+  done: number;
+  total: number;
+}
+
+export const SavingOverlay: React.FC<{ progress: Progress | null }> = ({ progress }) => (
+  <div className="gm-saving">
+    <Spinner animation="border" />
+    {progress && progress.total > 1 && (
+      <div className="gm-saving-steps">
+        <div>{progress.name}</div>
+        <ProgressBar now={(progress.done / progress.total) * 100} />
+      </div>
+    )}
+  </div>
+);
+
+// ---------- ConfirmButton ----------
+/** Escape closes only the open confirm: the capture listener runs before the modal's own Escape.
+ *  Keyup is swallowed too: the overlay's rootClose would close a confirm the same Escape just opened. */
+export function useEscape(active: boolean, close: () => void) {
+  useEffect(() => {
+    if (!active) return;
+    const down = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      close();
+    };
+    const up = (e: KeyboardEvent) => e.key === "Escape" && e.stopPropagation();
+    window.addEventListener("keydown", down, true);
+    window.addEventListener("keyup", up, true);
+    return () => {
+      window.removeEventListener("keydown", down, true);
+      window.removeEventListener("keyup", up, true);
+    };
+  }, [active]);
+}
+
+export const ConfirmButton: React.FC<{
+  label: string;
+  confirm: string;
+  /** a question before the button in the bubble */
+  question?: string;
+  onConfirm: () => void;
+  /** a click on the button itself, instead of opening the bubble */
+  onClick?: () => void;
+  /** a second choice in the bubble, red */
+  other?: { label: string; onConfirm: () => void };
+  /** the confirm's button is red (the button itself stays grey) */
+  danger?: boolean;
+  disabled?: boolean;
+  variant?: string;
+  /** controlled: the modal opens it on Escape and × */
+  show?: boolean;
+  onShow?: (show: boolean) => void;
+}> = ({ label, confirm, question, onClick, onConfirm, other, danger, disabled, variant, show: shown, onShow }) => {
+  const [own, setOwn] = useState(false);
+  const show = shown ?? own;
+  const setShow = onShow ?? setOwn;
+  const target = useRef<HTMLButtonElement>(null);
+  useEscape(show, () => setShow(false));
+  return (
+    <>
+      <Button ref={target} variant={variant ?? "secondary"} disabled={disabled} onClick={onClick ?? (() => setShow(!show))}>
+        {label}
+      </Button>
+      <Overlay target={target.current} show={show} placement="top" rootClose onHide={() => setShow(false)} transition={false}>
+        <Popover id="gm-confirm">
+          <Popover.Content>
+            {question && <span className="mr-2">{question}</span>}
+            <Button
+              variant={danger ? "danger" : "primary"}
+              size="sm"
+              onClick={() => {
+                setShow(false);
+                onConfirm();
+              }}
+            >
+              {confirm}
+            </Button>
+            {other && (
+              <Button
+                variant="danger"
+                size="sm"
+                className="ml-2"
+                onClick={() => {
+                  setShow(false);
+                  other.onConfirm();
+                }}
+              >
+                {other.label}
+              </Button>
+            )}
+          </Popover.Content>
+        </Popover>
+      </Overlay>
+    </>
+  );
+};
+
+// ---------- GroupSelect: one group, with sub-groups by full name (a closed select doesn't show the main group) ----------
+const NONE = "none", EXTRA = "extra";
+
+export const GroupSelect: React.FC<
+  PickOptions & {
+    lib: Library;
+    value: string | null;
+    onChange: (id: string | null) => void;
+    none?: string;
+    /** a choice that isn't a group, first in the list (Move scenes: New sub-group) */
+    extra?: { value: string; label: string };
+    /** words after a group's name in the list (Move: "(has <name>)") */
+    mark?: (id: string) => string | null;
+    /** the number of scenes after each name (a main group's with its sub-groups') */
+    counts?: boolean;
+    /** shows the group, but it can't be changed */
+    disabled?: boolean;
+  }
+> = ({ lib, value, onChange, none, extra, mark, counts, disabled, ...options }) => {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  /** where the arrow keys or the mouse went, null: the search's best match, or the picked group */
+  const [moved, setMoved] = useState<string | null>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  /** the highlight scrolls into view after a key or a search, not after a mouse move */
+  const follow = useRef(false);
+  /** browsers also send a mouse move when the list scrolls under a still mouse: only a new position counts */
+  const mouse = useRef("");
+  const hover = (key: string) => (e: React.MouseEvent) => {
+    const pos = `${e.clientX},${e.clientY}`, real = !!mouse.current && mouse.current !== pos;
+    mouse.current = pos;
+    if (real && key !== cur && keys.includes(key)) setMoved(key);
+  };
+  const { top, families, picks } = useMemo(
+    () => (open ? pickList(lib, q, options) : { top: [], families: [], picks: [] }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [open, lib, q, value],
+  );
+  const keys = [...(q ? [] : [...(none !== undefined ? [NONE] : []), ...(extra ? [EXTRA] : [])]), ...picks.map((p) => p.key)];
+  const valueKey = extra && value === extra.value ? EXTRA : value;
+  const start = q.trim() ? bestPick(lib, picks, q) : valueKey;
+  const at = moved ?? start;
+  const cur = at !== null && keys.includes(at) ? at : null;
+  const show = (o: boolean) => {
+    setOpen(o);
+    setQ("");
+    setMoved(null);
+    follow.current = o;
+    mouse.current = "";
+  };
+  const pick = (key: string) => {
+    onChange(key === NONE ? null : key === EXTRA ? extra!.value : (picks.find((p) => p.key === key)?.group.id ?? null));
+    show(false);
+    toggle.current?.focus();
+  };
+  const search = (text: string) => {
+    setQ(text);
+    setMoved(null);
+    if (list.current) list.current.scrollTop = 0;
+    follow.current = true;
+  };
+  useLayoutEffect(() => {
+    if (!follow.current || !list.current) return;
+    follow.current = false;
+    const el = list.current.querySelector<HTMLElement>(".gm-gs-cur");
+    if (!el) return;
+    const box = list.current.getBoundingClientRect(), r = el.getBoundingClientRect();
+    // a sub-group stays clear of its main group's name, which sits at the top of the list
+    const head = el.classList.contains("gm-gs-sub") ? (el.parentElement!.firstElementChild as HTMLElement).offsetHeight : 0;
+    if (r.top < box.top + head) list.current.scrollTop -= box.top + head - r.top;
+    else if (r.bottom > box.bottom) list.current.scrollTop += r.bottom - box.bottom;
+  });
+  // every time it opens: the menu stays mounted, so autoFocus would only work once
+  useEffect(() => {
+    if (open) field.current?.focus({ preventScroll: true });
+  }, [open]);
+  const onKey = (e: React.KeyboardEvent) => {
+    e.stopPropagation();
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (cur !== null) pick(cur);
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!keys.length) return;
+      const n = cur === null ? -1 : keys.indexOf(cur);
+      setMoved(keys[e.key === "ArrowDown" ? Math.min(n + 1, keys.length - 1) : Math.max(n - 1, 0)]);
+      follow.current = true;
+    }
+  };
+  const colour = (g: Group) => pictureOf(lib, g).colour;
+  const totals = useMemo(() => (counts ? sceneTotals(lib) : null), [lib, counts]);
+  const count = (id: string) => totals && <span className="gm-gs-mark">&nbsp;({totals[id] ?? 0})</span>;
+  const clearable = value !== null && !disabled;
+  const label = value === null ? none ?? "" : extra && value === extra.value ? extra.label : lib.groups[value]?.name ?? "";
+  const entry = (key: string, cls: string, text: React.ReactNode, on: boolean) => (
+    <button
+      type="button"
+      key={key}
+      tabIndex={-1}
+      className={`gm-gs-item ${cls}${on ? " gm-gs-on" : ""}${key === cur ? " gm-gs-cur" : ""}`}
+      disabled={!keys.includes(key)}
+      onMouseMove={hover(key)}
+      onClick={() => pick(key)}
+    >
+      {text}
+    </button>
+  );
+  const item = (g: Group, cls: string, key = g.id) => {
+    const why = options.off?.(g.id);
+    return entry(
+      key,
+      cls,
+      <>
+        {cls === "gm-gs-sub" ? shortName(lib, g) : g.name}
+        {count(g.id)}
+        {mark?.(g.id) && <span className="gm-gs-mark">{mark(g.id)}</span>}
+        {why && <span className="gm-gs-mark"> ({why})</span>}
+      </>,
+      g.id === value,
+    );
+  };
+  return (
+    <Dropdown className={clearable ? "gm-gs gm-gs-has-x" : "gm-gs"} show={open} onToggle={show}>
+      <Dropdown.Toggle ref={toggle} variant="secondary" className="gm-gs-toggle input-control" disabled={disabled}>
+        {value && lib.groups[value] && <span className="gm-gs-dot" style={{ background: colour(lib.groups[value]) }} />}
+        <span className="gm-gs-label">
+          <span>{label || "\u00a0"}</span>
+          {value && lib.groups[value] && count(value)}
+        </span>
+      </Dropdown.Toggle>
+      {clearable && (
+        <button type="button" className="gm-gs-clear" title="Clear" onClick={() => { onChange(null); show(false); }}>
+          ×
+        </button>
+      )}
+      <Dropdown.Menu className="gm-gs-menu" popperConfig={{ strategy: "fixed" }}>
+        <Form.Control
+          size="sm"
+          className="text-input gm-gs-search"
+          ref={field}
+          placeholder="Search"
+          value={q}
+          onChange={(e: React.ChangeEvent<HTMLInputElement>) => search(e.target.value)}
+          onKeyDown={onKey}
+        />
+        <div className="gm-gs-list" ref={list}>
+          {none !== undefined && !q && entry(NONE, "gm-gs-main", none || "\u00a0", false)}
+          {extra && !q && entry(EXTRA, "gm-gs-main", extra.label, value === extra.value)}
+          {top.length > 0 && <div className="gm-gs-family">{top.map((g) => item(g, "gm-gs-main", topKey(g.id)))}</div>}
+          {families.map(({ main, subs }) => (
+            <div key={main.id} className="gm-gs-family" style={{ borderLeftColor: colour(main) }}>
+              {item(main, "gm-gs-main gm-gs-head")}
+              {subs.map((x) => item(x, "gm-gs-sub"))}
+            </div>
+          ))}
+        </div>
+      </Dropdown.Menu>
+    </Dropdown>
+  );
+};
+
+// ---------- GroupTree: selected groups by main group ----------
+export const GroupTree: React.FC<{
+  lib: Library;
+  ids: string[];
+  onRemove?: (id: string) => void;
+  onRemoveAll?: () => void;
+  mark?: Record<string, "add" | "remove">;
+}> = ({ lib, ids, onRemove, onRemoveAll, mark = {} }) => {
+  const rows: { main: Group; self: boolean; subs: Group[] }[] = [];
+  for (const m of mains(lib)) {
+    const subs = subsOf(lib, m.id).filter((s) => ids.includes(s.id));
+    const self = ids.includes(m.id);
+    if (self || subs.length) rows.push({ main: m, self, subs });
+  }
+  const cls = (id: string) => (mark[id] === "add" ? "text-success" : mark[id] === "remove" ? "text-danger gm-struck" : "");
+  const sign = (id: string) => (mark[id] === "add" ? "+ " : mark[id] === "remove" ? "− " : "");
+  const x = (id: string) =>
+    onRemove &&
+    mark[id] !== "remove" && (
+      <Button variant="link" size="sm" className="gm-x text-danger" onClick={() => onRemove(id)}>
+        ×
+      </Button>
+    );
+  return (
+    <div className="gm-tree">
+      {rows.map(({ main, self, subs }) => (
+        <div key={main.id} className="gm-tree-main">
+          <div className={self ? cls(main.id) : "text-muted"}>
+            {self && sign(main.id)}
+            <b>{main.name}</b>
+            {self && x(main.id)}
+          </div>
+          {subs.map((s) => (
+            <div key={s.id} className={`gm-tree-sub ${cls(s.id)}`}>
+              {sign(s.id)}
+              {shortName(lib, s)}
+              {x(s.id)}
+            </div>
+          ))}
+        </div>
+      ))}
+      {onRemoveAll && ids.some((id) => mark[id] !== "remove") && (
+        <Button variant="link" size="sm" className="text-danger p-0" onClick={onRemoveAll}>
+          Remove all
+        </Button>
+      )}
+    </div>
+  );
+};
+
+// ---------- GroupPicker: tiles of main groups with their sub-groups. A click adds or removes, + makes a sub-group ----------
+/** A name that already exists in this main group picks that sub-group instead of making one. */
+const NewChip: React.FC<{
+  onCreate: (name: string) => Promise<string | null>;
+  existing: (name: string) => string | null;
+  onPick: (id: string) => void;
+  /** opened by the tile's + button */
+  editing: boolean;
+  setEditing: (on: boolean) => void;
+}> = ({ onCreate, existing, onPick, editing, setEditing }) => {
+  const [name, setName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  /** the name being made: a spinner chip, the rest of the window stays usable */
+  const [making, setMaking] = useState<string | null>(null);
+  const stop = () => {
+    setEditing(false);
+    setName("");
+    setError(null);
+  };
+  const bad = name.trim() ? checkTypedName(name) : null;
+  if (making)
+    return (
+      <span className="gm-chip gm-chip-making">
+        <Spinner animation="border" size="sm" className="mr-1" />
+        {making}
+      </span>
+    );
+  if (!editing) return null;
+  return (
+    <span className="gm-chip-input">
+      <Form.Control
+        size="sm"
+        className="text-input"
+        autoFocus
+        value={name}
+        isInvalid={!!error || !!bad}
+        onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+          setName(e.target.value);
+          setError(null);
+        }}
+        onKeyDown={async (e: React.KeyboardEvent) => {
+          if (e.key === "Escape") {
+            e.stopPropagation();
+            stop();
+          } else if (e.key === "Enter" && name.trim() && !bad) {
+            e.preventDefault();
+            const id = existing(name);
+            const typed = name.trim();
+            stop();
+            if (id) return onPick(id);
+            setMaking(typed);
+            const err = await onCreate(typed);
+            setMaking(null);
+            if (err) {
+              setEditing(true);
+              setName(typed);
+              setError(err);
+            }
+          }
+        }}
+        onBlur={() => !name.trim() && stop()}
+      />
+      {(error || bad) && <Form.Control.Feedback type="invalid">{error ?? bad}</Form.Control.Feedback>}
+    </span>
+  );
+};
+
+/** Columns that fit the picker's width (12rem each, as before), measured once and on resize. */
+export function useColumnCount(el: React.RefObject<HTMLDivElement>): number {
+  const [n, setN] = useState(4);
+  useEffect(() => {
+    if (!el.current) return;
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const measure = () => el.current && setN(Math.max(1, Math.floor((el.current.clientWidth + 0.5 * rem) / (12.5 * rem))));
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el.current);
+    return () => ro.disconnect();
+  }, []);
+  return n;
+}
+
+/** One main group's tile: its head (a click picks it), a + button top right for a new sub-group, and its sub-groups. */
+const Tile: React.FC<{
+  lib: Library;
+  m: Group;
+  on: (id: string) => string;
+  pick: (id: string) => void;
+  onCreate?: (mainId: string, name: string) => Promise<string | null>;
+  onPickNew: (id: string) => void;
+}> = ({ lib, m, on, pick, onCreate, onPickNew }) => {
+  const [adding, setAdding] = useState(false);
+  return (
+    <div className="gm-tile">
+      <div className="gm-tile-top">
+        <div className={`gm-tile-head ${on(m.id)}`} onClick={() => pick(m.id)}>
+          {m.coverUrl && <img src={m.coverUrl} alt="" />}
+          <span>{m.name}</span>
+        </div>
+        {onCreate && (
+          <Button size="sm" variant="secondary" className="gm-tile-add" title="New sub-group" onClick={() => setAdding(true)}>
+            +
+          </Button>
+        )}
+      </div>
+      <div className="gm-tile-subs">
+        {subsOf(lib, m.id).map((s) => (
+          <span key={s.id} className={`gm-chip ${on(s.id)}`} onClick={() => pick(s.id)}>
+            {shortName(lib, s)}
+          </span>
+        ))}
+        {onCreate && (
+          <NewChip
+            onCreate={(name) => onCreate(m.id, name)}
+            existing={(name) => findSibling(lib, m.id, name)?.id ?? null}
+            onPick={onPickNew}
+            editing={adding}
+            setEditing={setAdding}
+          />
+        )}
+      </div>
+    </div>
+  );
+};
+
+export const GroupPicker: React.FC<{
+  lib: Library;
+  selected: string[];
+  onChange: (ids: string[]) => void;
+  /** makes a sub-group in mainId, resolves to an error, or null when it worked */
+  onCreate?: (mainId: string, name: string) => Promise<string | null>;
+  /** opens New group (a main group) */
+  onNewMain?: () => void;
+}> = ({ lib, selected, onChange, onCreate, onNewMain }) => {
+  const pick = (id: string) => onChange(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
+  const on = (id: string) => (selected.includes(id) ? "gm-on" : "");
+  const box = useRef<HTMLDivElement>(null);
+  const n = useColumnCount(box);
+  const list = mains(lib);
+  const weights = list.map((m) => tileWeight(subsOf(lib, m.id).map((s) => shortName(lib, s)), !!onCreate));
+  if (onNewMain) weights.push(1);
+  const cols = splitColumns(weights, n);
+  const tile = (i: number) => {
+    const m = list[i];
+    if (!m)
+      return (
+        <div key="gm-new-main" className="gm-tile gm-tile-new" onClick={onNewMain}>
+          + New group
+        </div>
+      );
+    return <Tile key={m.id} lib={lib} m={m} on={on} pick={pick} onCreate={onCreate} onPickNew={(id) => !selected.includes(id) && onChange([...selected, id])} />;
+  };
+  return (
+    <div className="gm-picker" ref={box} onMouseDown={(e) => e.shiftKey && e.preventDefault()}>
+      {cols.map((c, k) => (
+        <div key={k} className="gm-col">
+          {c.map(tile)}
+        </div>
+      ))}
+    </div>
+  );
+};
+
+// ---------- MergePreview ----------
+/** The merge table: `left` and `right` (the group names, or the dropdowns that pick them) on top, and under them what
+ *  goes from one group into the other (with one picked: what that one has). Rows: an item of `from` → where it lands in `into`
+ *  (green "+": new there, plain: already there), then what `into` has already. Sub-groups, then the group's own scenes. */
+export const MergePreview: React.FC<{ lib: Library; fromId: string | null; intoId: string | null; left: React.ReactNode; right: React.ReactNode; middle?: React.ReactNode; counts?: boolean }> = ({ lib, fromId, intoId, left, right, middle = "→", counts }) => (
+  <div className="gm-mt">
+    <div className="gm-mt-row gm-mt-head">
+      <div>{left}</div>
+      <div className="gm-mt-arrow">{middle}</div>
+      <div>{right}</div>
+    </div>
+    {(fromId || intoId) && fromId !== intoId && <MergeRows lib={lib} fromId={fromId} intoId={intoId} counts={counts} />}
+  </div>
+);
+
+const MergeRows: React.FC<{ lib: Library; fromId: string | null; intoId: string | null; counts?: boolean }> = ({ lib, fromId, intoId, counts }) => {
+  const [closed, setClosed] = useState<string[]>([]);
+  const key = (g: Group) => shortName(lib, g).toLocaleLowerCase();
+  const both = !!fromId && !!intoId;
+  const fromSubs = fromId ? subsOf(lib, fromId) : [], intoSubs = intoId ? subsOf(lib, intoId) : [];
+  const scenesOf = (id: string | null) => (id ? Object.values(lib.scenes).filter((s) => s.groupIds.includes(id)) : []);
+  const fromScenes = scenesOf(fromId), intoScenes = scenesOf(intoId);
+  const intoSceneIds = new Set(intoScenes.map((s) => s.id));
+  type Row = { left: string | null; right: React.ReactNode; isNew: boolean; k: string };
+  const rows = (left: { k: string; name: string; right?: React.ReactNode; there: boolean }[], rest: { k: string; name: string }[]): Row[] => [
+    ...left.map((x) => ({ left: x.name, right: x.right ?? x.name, isNew: !x.there, k: x.k })),
+    ...rest.map((x) => ({ left: null, right: x.name, isNew: false, k: x.k })),
+  ];
+  const fromSubKeys = new Set(fromSubs.map(key));
+  const sceneIds: Record<string, string[]> = {};
+  for (const s of Object.values(lib.scenes)) for (const g of s.groupIds) (sceneIds[g] ??= []).push(s.id);
+  const inSub = (g: Group) => sceneIds[g.id] ?? [];
+  const named = (g: Group) => shortName(lib, g) + (counts ? ` (${inSub(g).length})` : "");
+  /** "x → y" with y green, or just x when the merge doesn't change it */
+  const grows = (had: number, after: number) =>
+    !both || after === had ? (
+      had
+    ) : (
+      <>
+        {had} → <span className="text-success">{after}</span>
+      </>
+    );
+  /** the scenes in these sub-groups, one in several counts once */
+  const inSubs = (gs: Group[]) => new Set(gs.flatMap(inSub)).size;
+  const subRows = rows(
+    fromSubs.map((s) => {
+      const twin = intoSubs.find((x) => key(x) === key(s));
+      return { k: "g" + s.id, name: named(s), right: twin && (counts ? <>{shortName(lib, twin)} ({grows(inSub(twin).length, inSubs([twin, s]))})</> : named(twin)), there: !!twin };
+    }),
+    intoSubs.filter((s) => !fromSubKeys.has(key(s))).map((s) => ({ k: "g" + s.id, name: named(s) })),
+  );
+  const fromSceneIds = new Set(fromScenes.map((s) => s.id));
+  const sceneRows = rows(
+    fromScenes.map((s) => ({ k: "s" + s.id, name: sceneLabel(s), there: intoSceneIds.has(s.id) })),
+    intoScenes.filter((s) => !fromSceneIds.has(s.id)).map((s) => ({ k: "s" + s.id, name: sceneLabel(s) })),
+  );
+  // headers and rows side by side, not in a box per section: a sticky header can't leave its own box
+  const section = (title: string, rs: Row[], totals: { left: React.ReactNode; right: React.ReactNode }[], second = false) => {
+    if (!rs.length) return null;
+    const open = !closed.includes(title);
+    return (
+      <>
+        <button
+          type="button"
+          className={`gm-mt-section${second ? " gm-mt-second" : ""}`}
+          aria-expanded={open}
+          onClick={() => setClosed(open ? [...closed, title] : closed.filter((t) => t !== title))}
+        >
+          <div className="gm-mt-title">
+            <span className="gm-mt-caret" />
+            {title}
+          </div>
+          {totals.map((t, n) => (
+            <div key={n} className="gm-mt-row gm-mt-count">
+              <div>{fromId && t.left}</div>
+              <div />
+              <div>{intoId && t.right}</div>
+            </div>
+          ))}
+        </button>
+        {open &&
+          rs.map((r, n) => (
+            <div key={r.k} className={`gm-mt-row${n % 2 ? " gm-mt-alt" : ""}`}>
+              <div>{r.left}</div>
+              <div className="gm-mt-arrow">{both && r.left !== null && "→"}</div>
+              <div className={both && r.isNew ? "gm-mt-new text-success" : ""}>{intoId && r.right}</div>
+            </div>
+          ))}
+      </>
+    );
+  };
+  if (both && !subRows.length && !sceneRows.length) return <div className="gm-mt-empty">Both groups are empty, merging will delete {lib.groups[fromId].name}</div>;
+  /** a count row: what each side has, the right one before → after the merge */
+  const total = (left: number, had: number, after: number, unit: string) => ({
+    left: `${left} ${unit}${left === 1 ? "" : "s"}`,
+    right: (
+      <>
+        {grows(had, after)} {unit}
+        {after === 1 ? "" : "s"}
+      </>
+    ),
+  });
+  const added = (rs: Row[]) => (both ? rs.filter((r) => r.isNew).length : 0);
+  return (
+    <>
+      {section("Sub-groups", subRows, [
+        total(fromSubs.length, intoSubs.length, intoSubs.length + added(subRows), "sub-group"),
+        total(inSubs(fromSubs), inSubs(intoSubs), inSubs([...intoSubs, ...fromSubs]), "unique scene"),
+      ])}
+      {section("Scenes", sceneRows, [total(fromScenes.length, intoScenes.length, intoScenes.length + added(sceneRows), "scene")], subRows.length > 0)}
+    </>
+  );
+};

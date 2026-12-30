@@ -1,0 +1,41 @@
+# Group Hierarchy Manager: Stash plugin
+
+What it does, install, build and the change log format: `README.md`. Ask the owner before changing what a dropdown does.
+
+## Text
+- No em dashes or semicolons in the UI and `README.md`.
+- Write like a person: short, direct sentences and normal words. Good example: "If using the native Group page in Stash, this setting will add a filter to remove sub-groups. So you can only navigate to a sub-group via its main group."
+- The repo is public. Never put real group names, addresses, server details or anything from `tools/local/` in tracked files or commit messages. Use neutral example names.
+
+## Layout
+- `src/actions/`: one function per dropdown item, no React. Every save goes through `runAction` (`run.ts`), which also syncs filters, draws covers and writes the change log line. New dropdown item = new action + a test in `tests/dropdowns.test.ts`.
+- `src/client/`: `StashClient` (what actions may call), `graphql.ts` (Stash), `tests/fake-client.ts` (in memory). A new write goes in all three.
+- `src/ui/`: only modals and menus. They collect input and call an action.
+- `plugin/`: what Stash loads. Only mount this folder, because Stash scans every `*.yml` under a plugin folder, including `node_modules`.
+- `tools/local/`: private files, not in git.
+
+## Build and test
+- `npm run build` = typecheck + vitest + esbuild. Commit `plugin/group-manager.js` with the source.
+- Test Stash: a second Stash container called `stash-test` on port 9998, no key. `npm run seed-test` resets it to `tools/demo-library.json`, which the end-to-end tests also use. After a build, run `mutation{reloadPlugins}` on it and do a hard reload in the browser.
+- **End-to-end tests (`e2e/`):** when a change to functionality requires changing one, ask the owner first. Say which test and what changes. New functionality gets one main run from each place it can be used, no edge cases.
+- `npm run e2e` takes about 4 minutes, so run it in the background. `npx playwright test <file>` runs one file on the last build. More workers only help on a fast CPU.
+
+## Stash plugin API (v0.32.1)
+- React, react-bootstrap 1.x (Bootstrap 4), Apollo and Font Awesome 7 come from `window.PluginApi`. `src/shim/` maps the imports to them (esbuild `alias`). Never bundle a second React.
+- Patched: `ScenePage`, `SceneCard.Details` and `MainNavBar.UtilityItems` (after), `MainNavBar.MenuItems` (before, its children are the menu items, keyed by `eventKey`). `register.route` adds the page. The scene header (`.scene-tabs > div:first-child`) and the chip band (after the list's `.pagination-index-container`) can't be patched, so `Mount` in `menus.tsx` portals into them.
+- `MainNavBar.UtilityItems` is drawn twice (wide and narrow screens). Anything with state there must run once (`CoversQuestion`, `CoversTurnedOn`).
+- The page's scenes are `PluginApi.components.FilteredSceneList` (after `useLoadComponents([loadableComponents.SceneList])`). Its `filterHook` adds the group through `filter.makeCriterion("groups")`. Its sidebar is `position: fixed`, so anything the page draws above the list moves over with it (CSS). Its `view` (`group_manager_scenes`) remembers if the sidebar is open. Without a view it opens on every load.
+- Dropdown menus need `popperConfig={{ strategy: "fixed" }}`, otherwise modals and Stash's headers cut them off. Stash limits `.dropdown-menu` to 300px with its own scrollbar, so a menu with its own scrolling list removes that limit.
+- `patch.after` gets `(props, ref, result)`. Take the result as the last argument.
+- `PluginApi.utils.StashService.getClient()` is Stash's Apollo client. `resetStore()` after a save refreshes the pages behind the modal, but it also breaks queries that are still running. Never call it while a window can be opening.
+- `runPluginOperation(plugin_id: "group-manager", args: {line})` runs `changelog.py` (exec + `interface: raw`, no task needed).
+- A group's parent is `containing_groups`. Setting it to `[]` makes it a main group. `custom_fields` on update takes `{partial, remove}`, on create a plain map.
+- Default cover: `front_image_path` contains `default=true`.
+- Stash lists a plugin's settings alphabetically by key, so the keys keep the same order as the settings window (names and texts match it too).
+- A page's default filter is the UI setting `defaultFilters.<view>` (`configureUISetting`, the Groups page is `groups`). `configurePlugin` replaces the plugin's whole settings map.
+- Stash allows duplicate group names. The plugin's clash check is the only guard.
+
+## Traps
+- Loading the library (every scene) is the slow part, and a save loads it three times. Don't add queries per scene.
+- `+` and the queue's background saves run one at a time (`Jobs`, `src/ui/jobs.ts`). Two `runAction`s at once would mix their change log diffs.
+- `npm run seed-test` clears the plugin settings, so the covers question shows again on the next load.

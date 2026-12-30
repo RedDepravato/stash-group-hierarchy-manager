@@ -1,0 +1,226 @@
+// The plugin's buttons. Its own page: Group Hierarchy, Group Actions (all groups, or scoped to the main group shown)
+// and Sub-group Actions (the one picked sub-group). A scene's page: Group Hierarchy and Manage group(s).
+import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { Button, Dropdown } from "react-bootstrap";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { PluginApi } from "../shim/api";
+import type { Library } from "../model/types";
+import { pageUrl } from "../actions/page";
+import { groupScenes } from "../actions/scenes";
+import { EditGroupModal, MassEditGroupsModal, MergeGroupsModal, MoveGroupModal, NewGroupModal } from "./modals/groups";
+import { countScenes } from "./stash";
+import { SetupModal } from "./modals/setup";
+import { MassEditScenesModal, MoveScenesModal, ReviewQueue, SceneGroupsModal } from "./modals/scenes";
+
+type Open = string | null;
+
+/** Renders children into an element that Stash's page draws, once it's there (`after`: as the element's next sibling). */
+export const Mount: React.FC<{ selector: string; className: string; after?: boolean; children: React.ReactNode }> = ({ selector, className, after, children }) => {
+  const [el, setEl] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    const host = document.createElement("div");
+    host.className = className;
+    const attach = () => {
+      const at = document.querySelector(selector);
+      if (at && after && host.previousElementSibling !== at) at.after(host);
+      else if (at && !after && host.parentElement !== at) at.appendChild(host);
+      setEl(at ? host : null);
+    };
+    attach();
+    const mo = new MutationObserver(attach);
+    mo.observe(document.body, { childList: true, subtree: true });
+    return () => {
+      mo.disconnect();
+      host.remove();
+    };
+  }, [selector, className, after]);
+  return el ? createPortal(children, el) : null;
+};
+
+function useGoTo() {
+  const history = PluginApi.libraries.ReactRouterDOM.useHistory();
+  return (path: string) => history.push(path);
+}
+
+/** After Move or Merge: the page shows where the group went. */
+function useFollow() {
+  const goTo = useGoTo();
+  return (l: Library, info?: { movedTo?: string }) => {
+    if (info?.movedTo && l.groups[info.movedTo]) goTo(pageUrl(info.movedTo));
+  };
+}
+
+/** The plugin's buttons look the same everywhere: icon + text, the theme's info colour. */
+const Label: React.FC<{ text: string }> = ({ text }) => (
+  <>
+    <FontAwesomeIcon icon={PluginApi.libraries.FontAwesomeSolid.faLayerGroup} className="mr-2" />
+    {text}
+  </>
+);
+
+/** A scene count for a menu, fetched when the menu mounts and each time it opens, null until known. */
+function useCount(filter: Record<string, unknown> | null): [number | null, () => void] {
+  const [n, setN] = useState<number | null>(null);
+  const key = JSON.stringify(filter);
+  const load = () => {
+    if (filter) countScenes(filter).then(setN, () => setN(null));
+  };
+  useEffect(load, [key]);
+  return [n, load];
+}
+
+/** Fixed, so headers with overflow: hidden don't clip the menu. */
+const POPPER = { strategy: "fixed" as const };
+
+const Menu: React.FC<{ id: string; text: string; variant?: string; disabled?: boolean; title?: string; onSelect: (k: string | null) => void; onOpen?: () => void; children: React.ReactNode }> = ({
+  id,
+  text,
+  variant = "info",
+  disabled,
+  title,
+  onSelect,
+  onOpen,
+  children,
+}) => (
+  <Dropdown title={title} onSelect={onSelect} onToggle={(o: boolean) => o && onOpen?.()}>
+    <Dropdown.Toggle variant={variant} className="gm-entry" id={id} disabled={disabled}>
+      <Label text={text} />
+    </Dropdown.Toggle>
+    <Dropdown.Menu className="gm-menu bg-secondary text-white" popperConfig={POPPER}>
+      {children}
+    </Dropdown.Menu>
+  </Dropdown>
+);
+
+const Item: React.FC<{ k: string; disabled?: boolean; children: React.ReactNode }> = ({ k, disabled, children }) => (
+  <Dropdown.Item eventKey={k} className="text-white" disabled={disabled}>
+    {children}
+  </Dropdown.Item>
+);
+
+// ---------- Group Hierarchy: settings and the review queue ----------
+export const GroupManagerMenu: React.FC = () => {
+  const [open, setOpen] = useState<Open>(null);
+  const [ungrouped, recount] = useCount({ groups: { modifier: "IS_NULL" } });
+  const close = () => {
+    setOpen(null);
+    recount();
+  };
+  return (
+    <>
+      <Menu id="gm-manager" text="Group Hierarchy" onSelect={setOpen} onOpen={recount}>
+        <Item k="settings">Settings</Item>
+        <Item k="review" disabled={ungrouped === 0}>
+          Review ungrouped scenes{ungrouped !== null ? ` (${ungrouped})` : ""}
+        </Item>
+      </Menu>
+      {open === "settings" && <SetupModal onHide={close} onDone={close} />}
+      {open === "review" && <ReviewQueue onHide={close} />}
+    </>
+  );
+};
+
+// ---------- Group Actions: all groups, or one main group and its sub-groups ----------
+export const GroupActionsMenu: React.FC<{ mainId?: string; mainName?: string; subs?: string[] }> = ({ mainId, mainName, subs }) => {
+  const [open, setOpen] = useState<Open>(null);
+  const goTo = useGoTo();
+  const follow = useFollow();
+  const [own, recountOwn] = useCount(mainId ? { groups: { value: [mainId], modifier: "INCLUDES", depth: 0 } } : null);
+  const [all, recountAll] = useCount(mainId ? { groups: { value: [mainId], modifier: "INCLUDES", depth: -1 } } : null);
+  const close = () => setOpen(null);
+  const n = (c: number | null) => (c !== null ? ` (${c})` : "");
+  const saved = (l: Library, info?: { created?: string }) => {
+    if (!info?.created || !l.groups[info.created]) return;
+    goTo(mainId ? pageUrl(mainId, [info.created]) : pageUrl(info.created));
+  };
+  return (
+    <>
+      <Menu
+        id="gm-group-actions"
+        text="Group Actions"
+        onSelect={setOpen}
+        onOpen={() => {
+          recountOwn();
+          recountAll();
+        }}
+      >
+        {mainId && <Item k="edit">Edit</Item>}
+        <Item k="mass">Mass-edit groups</Item>
+        <Item k="new">{mainId ? "New sub-group" : "New group"}</Item>
+        <Item k="move">Move</Item>
+        <Item k="merge">Merge</Item>
+        {mainId && (
+          <>
+            <Item k="review" disabled={own === 0}>
+              Review scenes in group{n(own)}
+            </Item>
+            <Item k="reviewall" disabled={all === 0}>
+              Review scenes in group and its sub-groups{n(all)}
+            </Item>
+          </>
+        )}
+      </Menu>
+      {mainId && open === "review" && <ReviewQueue title={`Review scenes in ${mainName ?? "group"}`} scope={mainName} scenes={(l) => groupScenes(l, mainId)} onHide={close} />}
+      {mainId && open === "reviewall" && (
+        <ReviewQueue title={`Review scenes in ${mainName ?? "group"} and its sub-groups`} scope={mainName} scenes={(l) => groupScenes(l, mainId, true)} onHide={close} />
+      )}
+      {mainId && open === "edit" && <EditGroupModal groupId={mainId} onHide={close} />}
+      {open === "mass" && <MassEditGroupsModal mainId={mainId} onHide={close} />}
+      {open === "new" && (mainId ? <NewGroupModal parentId={mainId} lockParent onHide={close} onSaved={saved} /> : <NewGroupModal onHide={close} onSaved={saved} />)}
+      {open === "move" && <MoveGroupModal from={subs} onHide={close} onSaved={follow} />}
+      {open === "merge" && <MergeGroupsModal from={subs} label={mainId ? "Sub-group" : "Group"} onHide={close} onSaved={follow} />}
+    </>
+  );
+};
+
+// ---------- Sub-group Actions: the one picked sub-group ----------
+export const SubGroupActionsMenu: React.FC<{ subId: string | null; subName?: string; mainId: string }> = ({ subId, subName, mainId }) => {
+  const [open, setOpen] = useState<Open>(null);
+  const goTo = useGoTo();
+  const follow = useFollow();
+  const [scenes, recount] = useCount(subId ? { groups: { value: [subId], modifier: "INCLUDES", depth: 0 } } : null);
+  const close = () => setOpen(null);
+  /** the sub-group left this main group (moved, merged): the page shows the main group again */
+  const saved = (l: Library) => {
+    if (subId && l.groups[subId]?.parentId !== mainId) goTo(pageUrl(mainId));
+  };
+  return (
+    <>
+      <Menu id="gm-sub-actions" text="Sub-group Actions" disabled={!subId} title={subId ? undefined : "Pick one sub-group"} onSelect={setOpen} onOpen={recount}>
+        <Item k="edit">Edit</Item>
+        <Item k="move">Move</Item>
+        <Item k="merge">Merge into</Item>
+        <Item k="scenes" disabled={scenes === 0}>
+          Mass-edit scenes
+        </Item>
+        <Item k="movescenes" disabled={scenes === 0}>
+          Move scenes
+        </Item>
+        <Item k="review" disabled={scenes === 0}>
+          Review scenes in sub-group{scenes !== null ? ` (${scenes})` : ""}
+        </Item>
+      </Menu>
+      {subId && open === "review" && <ReviewQueue title={`Review scenes in ${subName ?? "sub-group"}`} scope={subName} scenes={(l) => groupScenes(l, subId)} onHide={close} />}
+      {subId && open === "edit" && <EditGroupModal groupId={subId} onHide={close} onSaved={saved} />}
+      {subId && open === "move" && <MoveGroupModal groupId={subId} onHide={close} onSaved={follow} />}
+      {subId && open === "merge" && <MergeGroupsModal groupId={subId} label="Sub-group" onHide={close} onSaved={follow} />}
+      {subId && open === "scenes" && <MassEditScenesModal groupId={subId} onHide={close} onSaved={saved} />}
+      {subId && open === "movescenes" && <MoveScenesModal groupId={subId} onHide={close} onSaved={saved} />}
+    </>
+  );
+};
+
+// ---------- scene page ----------
+export const SceneButton: React.FC<{ scene: { id: string } }> = ({ scene }) => {
+  const [open, setOpen] = useState(false);
+  return (
+    <Mount selector=".scene-tabs > div:first-child" className="gm-scene-button">
+      <GroupManagerMenu />
+      <Button variant="info" className="gm-entry" onClick={() => setOpen(true)}>
+        <Label text="Manage group(s)" />
+      </Button>
+      {open && <SceneGroupsModal sceneId={scene.id} onHide={() => setOpen(false)} />}
+    </Mount>
+  );
+};

@@ -1,0 +1,77 @@
+// Group Actions on the main groups view: across all groups.
+import { button, expect, expectAt, field, finish, menu, open, pick, test } from "./helpers";
+
+test("New group", async ({ page, stash }) => {
+  await open(page, stash);
+  const d = await menu(page, "Group Actions", "New group");
+  await field(d, "Name").fill("cooking");
+  await expect(d.getByText('"Cooking" already exists')).toBeVisible();
+  await expect(button(d, "Create")).toBeDisabled();
+  await field(d, "Name").fill("Crafts");
+  await field(d, "Description").fill("Things to make");
+  await finish(page, d, "Create");
+  await stash.load();
+  expect(stash.group("Crafts")).toMatchObject({ parentId: null, description: "Things to make" });
+  await expectAt(page, stash, "Crafts");
+});
+
+test("Mass-edit groups", async ({ page, stash }) => {
+  await open(page, stash);
+  const d = await menu(page, "Group Actions", "Mass-edit groups");
+  const row = (name: string) => d.locator(`#gm-row-${stash.group(name).id} input`);
+  await row("Music").nth(0).fill("Concerts");
+  await row("Pets/Dogs").nth(0).fill("Puppies");
+  await row("Travel/Asia").nth(1).fill("Far away");
+  await finish(page, d, "Save");
+  await stash.load();
+  expect(stash.parent("Concerts/Live")).toBe("Concerts");
+  expect(stash.find("Music/Live")).toBeUndefined();
+  expect(stash.groupsOf("Puppy Training")).toEqual(["Pets/Puppies"]);
+  expect(stash.group("Travel/Asia").description).toBe("Far away");
+  expect(stash.lib.filters.map((f) => f.name)).toContain("Concerts – all");
+});
+
+test("Move", async ({ page, stash }) => {
+  await open(page, stash);
+  const d = await menu(page, "Group Actions", "Move");
+  await pick(d, 0, "Travel");
+  await expect(d.getByText("A main group with sub-groups can't be moved")).toBeVisible();
+  await pick(d, 0, "Gaming");
+  await pick(d, 1, "Home");
+  await finish(page, d, "Move");
+  await stash.load();
+  expect(stash.parent("Home/Gaming")).toBe("Home");
+  expect(stash.groupsOf("Puzzle Level")).toEqual(["Home/Gaming"]);
+  await expectAt(page, stash, "Home", "Home/Gaming");
+});
+
+test("Merge: two main groups, with corrected scenes in the confirm step", async ({ page, stash }) => {
+  await open(page, stash);
+  const d = await menu(page, "Group Actions", "Merge");
+  await pick(d, 0, "Sports");
+  await pick(d, 1, "Travel");
+  await button(d, "Merge").click();
+  await expect(d.getByText("You're now merging Sports into Travel")).toBeVisible();
+  const names = (title: string) => d.locator("table", { has: page.getByRole("columnheader", { name: title, exact: true }) }).locator("tbody td");
+  await expect(names("New sub-groups")).toHaveText(["Cycling", "Football", "Gym", "Live", "Running", "Swimming"]);
+  await expect(names("Merged sub-groups")).toHaveText(["General", "Hiking"]);
+  await expect(d.locator(".gm-dups tbody td:first-child")).toHaveText(["Beach Weekend.mp4", "Coast Road.mp4", "Gym Warmup.mp4", "Snow Hike.mp4", "Trail Race.mp4"]);
+  expect(stash.log()).toEqual([]);
+
+  const subs = (clip: string) => d.locator(".gm-dups tr", { hasText: clip });
+  await subs("Trail Race").getByRole("button", { name: "Remove Running" }).click();
+  await subs("Gym Warmup").locator("input").fill("foot");
+  await subs("Gym Warmup").locator("input").press("Enter");
+  await page.keyboard.press("Escape"); // closes the list, not the window
+  await finish(page, d, "Merge");
+
+  await stash.load();
+  expect(stash.find("Sports")).toBeUndefined();
+  expect(stash.parent("Travel/Cycling")).toBe("Travel");
+  expect(stash.groupsOf("Ridge Trail")).toEqual(["Travel/Hiking"]);
+  expect(stash.groupsOf("Trail Race")).toEqual(["Travel/Mountains"]);
+  expect(stash.groupsOf("Gym Warmup")).toEqual(["Travel/Football", "Travel/Gym", "Travel/Running"]);
+  expect(stash.groupsOf("Stadium Concert")).toEqual(["Music/Live", "Travel/Live"]);
+  expect(stash.log().map((l) => l.action)).toEqual(["mergeGroups"]);
+  await expectAt(page, stash, "Travel");
+});

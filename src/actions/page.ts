@@ -1,0 +1,53 @@
+// The plugin's own page: /group-manager (main groups), /group-manager/<main> (its scenes) and
+// /group-manager/<main>/<sub>,<sub> (the picked sub-groups). A path, not ?sub=: Stash's scene list owns the query string.
+export const PAGE = "/group-manager";
+
+export interface PageGroup {
+  id: string;
+  name: string;
+  containing_groups: { group: { id: string } }[];
+}
+
+export interface PageAddress {
+  id: string;
+  subs: string[];
+}
+
+/** The group and picked sub-groups in the address, or null on the main groups view. */
+export function parsePage(pathname: string): PageAddress | null {
+  const m = pathname.match(/^\/group-manager\/([^/]+)(?:\/([^/]*))?\/?$/);
+  if (!m) return null;
+  const subs = (m[2] ? decodeURIComponent(m[2]).split(",") : []).filter(Boolean);
+  return { id: decodeURIComponent(m[1]), subs: [...new Set(subs)] };
+}
+
+export const pageUrl = (id?: string, subs: string[] = []) =>
+  !id ? PAGE : subs.length ? `${PAGE}/${encodeURIComponent(id)}/${subs.map(encodeURIComponent).join(",")}` : `${PAGE}/${encodeURIComponent(id)}`;
+
+/** The main group the page shows and the picked sub-groups (only its own), null if the id isn't a group.
+ *  A sub-group's id stands for its main group with that sub-group picked. */
+export function resolvePage(groups: PageGroup[], at: PageAddress): { main: string; subs: string[] } | null {
+  const by = new Map(groups.map((g) => [g.id, g]));
+  let g = by.get(at.id);
+  if (!g) return null;
+  const seen = new Set<string>();
+  while (g.containing_groups.length && !seen.has(g.id)) {
+    seen.add(g.id);
+    const up = by.get(g.containing_groups[0].group.id);
+    if (!up) break;
+    g = up;
+  }
+  const main = g.id;
+  const own = (id: string) => by.get(id)?.containing_groups.some((c) => c.group.id === main) ?? false;
+  const subs = [...(main === at.id ? [] : [at.id]), ...at.subs].filter(own);
+  return { main, subs: [...new Set(subs)] };
+}
+
+/** A chip click: on its own it picks just that sub-group (again: all of them), with shift it adds or removes it. */
+export function pickSub(picked: string[], id: string | null, shift: boolean): string[] {
+  if (id === null) return [];
+  if (!shift) return picked.length === 1 && picked[0] === id ? [] : [id];
+  return picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id];
+}
+
+export const shortName = (main: string, name: string) => (name.startsWith(main + "/") ? name.slice(main.length + 1) : name);

@@ -1,0 +1,5 @@
+node_modules/
+plugin/log/
+tools/local/
+test-results/
+playwright-report/

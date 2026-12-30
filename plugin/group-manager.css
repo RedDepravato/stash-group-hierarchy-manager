@@ -1,0 +1,211 @@
+/* Group Hierarchy Manager: layout only, colours come from the theme (Bootstrap classes) */
+.gm-scene-button { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.25rem 0 0.75rem; }
+.gm-entry { white-space: nowrap; }
+.gm-menu .dropdown-item.disabled { opacity: 0.45; }
+.gm-menu .dropdown-item:hover:not(.disabled), .gm-menu .dropdown-item:focus:not(.disabled) { background: var(--primary); color: #fff; }
+
+.gm-modal .modal-content { position: relative; }
+.gm-saving { position: absolute; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; background: rgba(0, 0, 0, 0.55); border-radius: inherit; }
+.gm-saving-steps { width: 50%; text-align: center; }
+
+.gm-table td, .gm-table th { vertical-align: middle; }
+.gm-mass .gm-sub-row td:first-child { padding-left: 2rem; }
+.gm-mass .gm-main-row td { font-weight: bold; }
+.gm-swatch { width: 4rem; height: 2.25rem; padding: 0; overflow: hidden; }
+.gm-swatch img { width: 100%; height: 100%; object-fit: cover; }
+.gm-file { word-break: break-all; opacity: 0.75; }
+.gm-scene-row { margin-bottom: 0.25rem; }
+.gm-scene-row .form-check-label { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; }
+.gm-thumb { width: 5rem; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 0.2rem; background: #000; flex-shrink: 0; }
+
+.gm-picture-wrap { display: flex; gap: 1rem; align-items: flex-start; }
+.gm-picture { flex: 1; }
+.gm-icons { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.gm-icons .btn { width: 2.25rem; }
+.gm-icons .gm-emoji { padding-left: 0; padding-right: 0; }
+.popover.gm-emojis { width: 22rem; max-width: 95vw; }
+.gm-emoji-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.25rem, 1fr)); max-height: 15rem; overflow-y: auto; margin-top: 0.5rem; }
+.gm-emoji-list button { padding: 0; border: 0; border-radius: 0.25rem; background: none; color: inherit; font-size: 1.4rem; line-height: 2.25rem; }
+.gm-emoji-list button:hover, .gm-emoji-list button.gm-on { background: var(--primary); }
+.gm-colour { width: 4rem; padding: 0.1rem; }
+.gm-cover-preview { width: 192px; aspect-ratio: 16 / 9; border-radius: 0.25rem; }
+
+.gm-ab-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.gm-merge .modal-body { padding: 1.5rem; }
+/* space above and below as blocks, not padding: the sticky headers go to the very edge */
+.gm-modal .modal-body:has(.gm-mt) { padding-top: 0; padding-bottom: 0; }
+.gm-modal .modal-body:has(.gm-mt)::before, .gm-modal .modal-body:has(.gm-mt)::after { content: ""; display: block; height: 1.25rem; }
+.gm-mt { border: 1px solid rgba(0, 0, 0, 0.35); border-radius: 0.35rem; background: rgba(0, 0, 0, 0.12); }
+.gm-mt-row { display: grid; grid-template-columns: minmax(0, 1fr) 3rem minmax(0, 1fr); align-items: center; padding: 0.35rem 1rem; overflow-wrap: anywhere; }
+.gm-mt-alt { background: rgba(255, 255, 255, 0.05); }
+/* names meet at the arrow and the + hangs in the indent, so every name in the right column starts at the same place */
+.gm-mt-row:not(.gm-mt-head) > :first-child { text-align: right; padding-right: 1rem; }
+.gm-mt-row:not(.gm-mt-head) > :last-child { position: relative; padding-left: 1rem; }
+.gm-mt-new::before { content: "+"; position: absolute; left: 0; }
+.gm-mt-head { padding-top: 0.75rem; padding-bottom: 1rem; }
+.gm-mt-arrow { text-align: center; opacity: 0.7; }
+.gm-merge .gm-mt-head { align-items: start; } /* the swap button beside the dropdowns, not their labels */
+.gm-merge .gm-mt-head .gm-mt-arrow { align-self: end; opacity: 1; }
+.gm-swap.btn { padding-left: 0.35rem; padding-right: 0.35rem; }
+/* both headers stay in view: Scenes waits at the bottom edge until its rows come up, then sits under Sub-groups */
+.gm-mt-section { position: sticky; top: 0; bottom: 0; z-index: 1; display: block; width: 100%; padding: 0; border: 0; font-weight: bold; text-align: left; color: inherit; background: #1a2128; cursor: pointer; }
+.gm-mt-second { top: 6.4rem; box-shadow: inset 0 1px rgba(255, 255, 255, 0.12); }
+.gm-mt-title { display: flex; align-items: center; justify-content: center; gap: 0.5rem; height: 2.4rem; padding: 0 1rem; }
+.gm-mt-count { height: 2rem; white-space: nowrap; padding-top: 0; padding-bottom: 0; background: rgba(255, 255, 255, 0.06); }
+.gm-mt-empty { padding: 0.75rem 1rem; text-align: center; border-top: 1px solid rgba(0, 0, 0, 0.35); }
+.gm-dups td, .gm-dups th { width: 50%; overflow-wrap: anywhere; }
+.gm-pills { display: flex; flex-wrap: wrap; gap: 0.25rem; padding: 0.3rem; border-radius: 0.25rem; cursor: text; }
+.gm-pills input { flex: 1; min-width: 3rem; padding: 0; border: 0; outline: 0; background: none; color: inherit; }
+.gm-pills:focus-within { box-shadow: 0 0 0 1px var(--primary); }
+.gm-pill { display: inline-flex; align-items: center; cursor: default; }
+.gm-pill button { margin-left: 0.2rem; padding: 0 0.2rem; border: 0; background: none; color: inherit; line-height: 1.2; opacity: 0.7; cursor: pointer; }
+.gm-pill button:hover { opacity: 1; }
+.dropdown-menu.gm-pill-menu { z-index: 1060; max-height: 15rem; overflow-y: auto; }
+.gm-mt-caret { border: 0.3em solid transparent; border-top-color: currentColor; border-bottom: 0; }
+.gm-mt-section[aria-expanded="false"] .gm-mt-caret { transform: rotate(-90deg); }
+
+.gm-tree-main { margin-bottom: 0.5rem; }
+.gm-tree-sub { padding-left: 1.25rem; }
+.gm-x { padding: 0 0.35rem; line-height: 1; }
+.gm-struck { text-decoration: line-through; }
+
+.gm-picker { display: flex; gap: 0.5rem; align-items: flex-start; user-select: none; }
+.gm-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.gm-tile { padding: 0.35rem; border-radius: 0.35rem; background: rgba(128, 128, 128, 0.18); }
+.gm-tile-new { cursor: pointer; text-align: center; padding: 0.6rem; border: 1px dashed rgba(128, 128, 128, 0.5); background: none; }
+.gm-tile-head { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; font-weight: bold; border-radius: 0.25rem; padding: 0.15rem; }
+.gm-tile-head img { flex: none; width: 3.5rem; aspect-ratio: 16 / 9; object-fit: contain; background: #000; border-radius: 0.2rem; }
+.gm-tile-head span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gm-tile-subs { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.35rem; }
+.gm-chip { cursor: pointer; padding: 0.05rem 0.45rem; border-radius: 1rem; font-size: 0.85rem; border: 1px solid rgba(128, 128, 128, 0.5); }
+.gm-tile-top { display: flex; align-items: flex-start; gap: 0.35rem; }
+.gm-tile-top .gm-tile-head { flex: 1; min-width: 0; }
+.gm-tile-add.btn { flex: none; padding: 0 0.5rem; line-height: 1.5; font-weight: bold; background: #394b59; border: 1px solid rgba(255, 255, 255, 0.25); }
+.gm-tile-add.btn:hover { background: var(--primary); border-color: var(--primary); }
+.gm-chip-input { width: 9rem; }
+.gm-on { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+.gm-scene { display: flex; gap: 1rem; }
+.gm-scene-main { flex: 1; min-width: 0; }
+.gm-scene-head { margin: 0 0 0.6rem; }
+.gm-scene-side { width: 24rem; flex-shrink: 0; border-right: 1px solid rgba(128, 128, 128, 0.35); padding-right: 1rem; position: sticky; top: 0; align-self: flex-start; max-height: calc(100vh - 14rem); overflow-y: auto; }
+.gm-video { width: 100%; max-height: 30vh; background: #000; margin-bottom: 1rem; display: block; }
+div.gm-video { aspect-ratio: 16 / 9; }
+
+@media (max-width: 767px) {
+  .gm-scene { flex-direction: column; }
+  .gm-scene-side { width: auto; border-right: 0; padding-right: 0; position: static; max-height: none; }
+  .gm-ab-pick { grid-template-columns: 1fr; }
+  .gm-picture-wrap { flex-direction: column-reverse; }
+  .gm-mt-row { grid-template-columns: minmax(0, 1fr) 1.75rem minmax(0, 1fr); padding-left: 0.6rem; padding-right: 0.6rem; }
+  .gm-mt-count { font-size: 0.75rem; }
+  .gm-merge .gm-gs-dot { display: none; }
+  .gm-merge .gm-gs-toggle { padding-left: 0.4rem; padding-right: 0.4rem; gap: 0.25rem; }
+  .gm-merge .gm-gs-clear { right: 1.15rem; width: 1.1rem; }
+  .gm-merge .gm-gs-has-x .gm-gs-label { padding-right: 1.1rem; }
+}
+
+.gm-chip-making { display: inline-flex; align-items: center; opacity: 0.8; }
+.gm-chip-making .spinner-border-sm { width: 0.75rem; height: 0.75rem; border-width: 0.12em; }
+.gm-queue-status { display: flex; align-items: center; flex: 1 1 14rem; min-width: 0; white-space: pre; }
+.gm-queue-status .spinner-border { flex: none; }
+.gm-queue-file { overflow: hidden; text-overflow: ellipsis; }
+
+.gm-example { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1rem; }
+.gm-ex-row { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.4rem; }
+.gm-ex-sub { padding-left: 2.5rem; } /* main cover 8rem - sub cover 5.5rem: their right edges line up */
+.gm-ex-cover { flex: none; width: 8rem; aspect-ratio: 16 / 9; border-radius: 0.25rem; background: rgba(128, 128, 128, 0.2); object-fit: cover; }
+.gm-ex-small { width: 5.5rem; }
+
+.gm-setting { margin-bottom: 1.25rem; }
+.gm-setting-text { margin: 0.15rem 0 0 1.25rem; opacity: 0.8; }
+.gm-modal .btn.gm-see-example { padding: 0; border: 0; vertical-align: baseline; }
+.gm-setting-show { margin: 0.5rem 0 0 1.25rem; }
+.gm-setting-show.gm-off { opacity: 0.35; }
+.gm-stash-redraw { display: flex; align-items: center; gap: 1rem; margin: 0.25rem 1.25rem 0.75rem 2.5rem; }
+.gm-stash-redraw .progress { flex: 1; max-width: 20rem; }
+.gm-gate-spinner { margin-left: 0.5rem; }
+
+.gm-page { padding: 0.5rem 1rem; }
+.gm-page-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; }
+.gm-page-bar h2 { font-size: 1.5rem; margin: 0 auto 0 0; }
+.gm-page-bar h2 a { color: inherit; opacity: 0.7; }
+.gm-page-bar:not(:has(h2)) { justify-content: flex-end; }
+.gm-page-bar .gm-entry:disabled { opacity: 0.5; }
+.gm-mains { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 0.75rem; align-items: start; }
+.gm-main.card.group-card { width: auto; margin: 0; padding: 0 0 0.75rem; overflow: visible; }
+.gm-main.card.group-card:hover, .gm-main.card.group-card:focus-within { z-index: 10; }
+.gm-main-link, .gm-main-link:hover { color: inherit; text-decoration: none; display: block; }
+.gm-main-link:hover b { color: var(--primary); }
+.gm-main img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: #000; border-radius: 0.25rem 0.25rem 0 0; }
+.gm-main-text { display: flex; align-items: flex-start; gap: 0.5rem; padding: 0.5rem 0.75rem 0; }
+.gm-main-text > .gm-main-link { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.gm-main-text span { font-size: 0.85rem; opacity: 0.75; }
+.gm-main-more { position: relative; }
+.gm-main-caret { padding: 0.1rem 0.5rem; }
+.gm-finder.gm-main-subs { display: none; position: absolute; right: 0; top: 100%; z-index: 20; width: 16rem; margin: 0; padding: 0.5rem; gap: 0.25rem;
+  background: #394b59; border-radius: 0.25rem; box-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.5); }
+.gm-main-more:hover .gm-main-subs, .gm-main-more:focus-within .gm-main-subs { display: flex; }
+.gm-main-subs a.gm-chip { font-size: 0.8rem; padding: 0.05rem 0.5rem; }
+.gm-main-subs a.gm-chip-more { border-style: dashed; opacity: 0.8; }
+.gm-finder { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0 0 0.75rem; }
+.gm-finder a.gm-chip { color: inherit; text-decoration: none; font-size: 0.95rem; padding: 0.15rem 0.7rem; }
+.gm-finder a.gm-chip:hover, .gm-finder a.gm-chip-on { background: var(--primary); color: #fff; border-color: var(--primary); }
+/* Stash's scene list sidebar is fixed on the left: the page's bar and chips move over with the list */
+@media (min-width: 768px) {
+  .gm-page > .gm-page-bar { transition: margin-left 0.1s; }
+  .gm-page:has(.sidebar-pane:not(.hide-sidebar)) > .gm-page-bar { margin-left: 250px; }
+}
+
+/* The page's scene list: the count to the right of the toolbar, then the chip band, edge to edge */
+.gm-page .sidebar-pane-content { display: flex; flex-wrap: wrap; align-items: center; }
+.gm-page .sidebar-pane-content > * { flex: 0 0 100%; min-width: 0; }
+.gm-page .sidebar-pane-content > .sidebar-toggle-button-container { flex: 0 0 auto; }
+.gm-page .sidebar-pane-content > .filtered-list-toolbar { flex: 0 1 auto; margin-left: 0.5rem; margin-right: 0; }
+.gm-page .sidebar-pane-content > .pagination-index-container { flex: 1 1 0; margin-left: 0.75rem; }
+.gm-page .pagination-index-container .paginationIndex { justify-content: flex-start; gap: 0.4rem; }
+.gm-page .pagination-index-container .paginationIndex br { display: none; }
+.gm-band-host { margin: 0.25rem 0 0.75rem; }
+/* full bleed: the background runs to the window's edges (under the sidebar when it's open) without widening the page */
+.gm-finder.gm-band { margin: 0; padding: 0.65rem 0; background: #1a232a; box-shadow: 0 0 0 100vmax #1a232a; clip-path: inset(0 -100vmax); }
+
+/* GroupSelect: one family per main group, its colour down the left, sub-groups indented */
+.gm-gs { width: 100%; }
+.gm-gs-toggle { width: 100%; display: flex; align-items: center; gap: 0.5rem; text-align: left; }
+.gm-gs-toggle.dropdown-toggle::after { content: "" !important; display: inline-block !important; flex: none; border-top: 0.3em solid; border-right: 0.3em solid transparent; border-left: 0.3em solid transparent; border-bottom: 0; }
+/* a long name is cut off, never its scene count */
+.gm-gs-label { flex: 1; min-width: 0; display: flex; white-space: nowrap; }
+.gm-gs-label > :first-child { overflow: hidden; text-overflow: ellipsis; }
+.gm-gs-label > .gm-gs-mark { flex: none; }
+.gm-gs-dot { width: 0.75rem; height: 0.75rem; border-radius: 50%; flex: none; }
+.gm-gs-menu { width: 24rem; max-width: 90vw; padding: 0.4rem; background: #283640; }
+/* Stash caps every dropdown menu at 300px with its own scrollbar: only the list scrolls here */
+.dropdown-menu.gm-gs-menu { max-height: none !important; overflow: visible !important; }
+.gm-gs-search { margin-bottom: 0.4rem; }
+.gm-gs-list { max-height: 50vh; overflow-y: auto; }
+.gm-gs-family { border-left: 4px solid rgba(128, 128, 128, 0.5); margin-bottom: 0.35rem; background: rgba(255, 255, 255, 0.03); border-radius: 0 0.2rem 0.2rem 0; }
+.gm-gs-item { display: block; width: 100%; text-align: left; border: 0; background: none; color: inherit; padding: 0.2rem 0.6rem; }
+.gm-gs-main { font-weight: bold; }
+.gm-gs-sub { padding-left: 1.75rem; opacity: 0.9; }
+/* the main group's name stays at the top until its last sub-group is gone. Opaque, also when disabled */
+.gm-gs-head { position: sticky; top: 0; z-index: 1; background: #2e3c46; }
+.gm-gs-on { background: #44545f; }
+.gm-gs-item.gm-gs-cur { background: var(--primary); color: #fff; }
+.gm-gs-item:disabled { opacity: 1; color: rgba(245, 248, 250, 0.45); cursor: default; }
+.gm-gs-mark { font-weight: normal; opacity: 0.6; }
+.gm-gs { position: relative; }
+.gm-gs-clear { position: absolute; right: 1.75rem; top: 0; bottom: 0; width: 1.5rem; padding: 0; border: 0; background: none; color: inherit; font-size: 1.2rem; line-height: 1; opacity: 0.6; cursor: pointer; }
+.gm-gs-clear:hover { opacity: 1; }
+.gm-gs-has-x .gm-gs-label { padding-right: 1.4rem; }
+.gm-page .sidebar-toggle-button-container { position: static; height: auto; }
+.gm-page .sidebar-toggle-button-container .sidebar-toggle-button { position: static; }
+.gm-example-caption { margin: 0 0 0.4rem; }
+.gm-example-box { background: rgba(0, 0, 0, 0.3); border-radius: 0.35rem; padding: 0.75rem 1rem; }
+.modal.gm-confirm-modal { z-index: 1070; }
+.modal-backdrop.gm-confirm-backdrop { z-index: 1065; }
+
+/* Stash's theme leaves buttons with the arrow cursor: the plugin's show the hand */
+.gm-modal .btn, .gm-page .btn, .gm-page .dropdown-item, .gm-scene-button .btn, .gm-menu .dropdown-item, .gm-gs-item, .gm-chip, .gm-main-link, .gm-nav a, .gm-modal .close { cursor: pointer; }
+.gm-modal .btn:disabled, .gm-page .btn:disabled, .gm-menu .dropdown-item.disabled, .gm-gs-item:disabled { cursor: default; }
+.gm-svg-code { font-family: monospace; font-size: 0.8rem; }
+.gm-card-subs { font-size: 0.85rem; opacity: 0.8; margin-bottom: 0.15rem; }

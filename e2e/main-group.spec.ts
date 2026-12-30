@@ -1,0 +1,80 @@
+// Group Actions inside a main group: the group itself and its sub-groups.
+import { button, expect, field, finish, menu, open, pick, test } from "./helpers";
+
+test("Edit", async ({ page, stash }) => {
+  await open(page, stash, "Pets");
+  const d = await menu(page, "Group Actions", "Edit");
+  await field(d, "Name").fill("Animals");
+  await field(d, "Description").fill("All of them");
+  await finish(page, d, "Save");
+  await stash.load();
+  expect(stash.group("Animals").description).toBe("All of them");
+  expect(stash.groupsOf("Sleeping Kitten")).toEqual(["Animals/Cats"]);
+  await expect(page.locator(".gm-page-bar h2")).toHaveText("All groups › Animals");
+});
+
+test("New sub-group", async ({ page, stash }) => {
+  await open(page, stash, "Pets");
+  const d = await menu(page, "Group Actions", "New sub-group");
+  await field(d, "Name").fill("Birds");
+  await finish(page, d, "Create");
+  await stash.load();
+  expect(stash.parent("Pets/Birds")).toBe("Pets");
+  await expect(page.locator(".gm-band .gm-chip-on")).toHaveText("Birds");
+});
+
+test("Mass-edit groups: only this group and its sub-groups", async ({ page, stash }) => {
+  await open(page, stash, "Music");
+  const d = await menu(page, "Group Actions", "Mass-edit groups");
+  await expect(d.locator("tbody tr")).toHaveCount(6);
+  await d.locator(`#gm-row-${stash.group("Music/Practice").id} input`).first().fill("Rehearsal");
+  await finish(page, d, "Save");
+  await stash.load();
+  expect(stash.groupsOf("Scale Practice")).toEqual(["Music/Rehearsal"]);
+});
+
+test("Move: a sub-group to a main group that has one with that name", async ({ page, stash }) => {
+  await open(page, stash, "Travel");
+  const d = await menu(page, "Group Actions", "Move");
+  await pick(d, 0, "Travel/Hiking");
+  await pick(d, 1, "Sports");
+  await button(d, "Move").click();
+  await expect(d.getByText('"Sports/Hiking" already exists.')).toBeVisible();
+  await finish(page, d, "Rename");
+  await stash.load();
+  expect(stash.groupsOf("Canyon Hike")).toEqual(["Sports/Hiking 2"]);
+  expect(stash.groupsOf("Ridge Trail")).toEqual(["Sports/Hiking"]);
+});
+
+test("Merge: a sub-group into another, without a confirm step", async ({ page, stash }) => {
+  await open(page, stash, "Travel");
+  const d = await menu(page, "Group Actions", "Merge");
+  await pick(d, 0, "Travel/Street Walks");
+  await pick(d, 1, "Travel/City Trips");
+  await finish(page, d, "Merge");
+  await stash.load();
+  expect(stash.find("Travel/Street Walks")).toBeUndefined();
+  expect(stash.groupsOf("Street Walk")).toEqual(["Travel/City Trips"]);
+  expect(stash.groupsOf("Old Town")).toEqual(["Travel/City Trips"]);
+});
+
+test("Review scenes in group", async ({ page, stash }) => {
+  await open(page, stash, "Travel");
+  const d = await menu(page, "Group Actions", "Review scenes in group");
+  await expect(d.locator(".gm-queue-status")).toHaveText("1 of 1");
+  await expect(d.locator(".modal-title")).toHaveText("Travel: World Map.mp4");
+  await field(d, "Title").fill("The whole world");
+  await finish(page, d, "Save last scene");
+  await stash.load();
+  expect(stash.scene("World Map").title).toBe("The whole world");
+});
+
+test("Review scenes in group and its sub-groups", async ({ page, stash }) => {
+  await open(page, stash, "Music");
+  const d = await menu(page, "Group Actions", "Review scenes in group and its sub-groups");
+  await expect(d.locator(".gm-queue-status")).toHaveText("1 of 8");
+  await button(d, "Skip").click();
+  await expect(d.locator(".gm-queue-status")).toHaveText("2 of 8 (1 skipped)");
+  await finish(page, d, "Stop");
+  expect(stash.log()).toEqual([]);
+});
