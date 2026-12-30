@@ -22,17 +22,17 @@ test("Chips pick sub-groups, and the address keeps them", async ({ page, stash }
   const [pets, cats, dogs] = ["Pets", "Pets/Cats", "Pets/Dogs"].map((n) => stash.group(n).id);
   await expect(cards).toHaveCount(3);
   await expect(cards.filter({ hasText: "Sleeping Kitten" }).locator(".gm-card-subs")).toHaveText("Cats");
-  await chip("Dogs").click();
+  await chip("Dogs (2)").click();
   await expect(cards).toHaveCount(2);
   await expect(page).toHaveURL(new RegExp(`/group-manager/${pets}/${dogs}(\\?|$)`));
-  await chip("Cats").click({ modifiers: ["Shift"] });
+  await chip("Cats (1)").click({ modifiers: ["Shift"] });
   await expect(cards).toHaveCount(3);
   await expect(page).toHaveURL(new RegExp(`/group-manager/${pets}/${dogs},${cats}(\\?|$)`));
   // two sub-groups: Actions is about the main group
   await page.locator(".gm-entry", { hasText: /Actions$/ }).click();
   await expect(page.locator(".gm-menu.show").getByText("Edit group", { exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.locator(".gm-band .gm-chip-on")).toHaveText(["Cats", "Dogs"]);
+  await expect(page.locator(".gm-band .gm-chip-on")).toHaveText(["Cats (1)", "Dogs (2)"]);
   // a sub-group's own address opens its main group with it picked
   await page.goto(`/group-manager/${cats}`);
   await expect(page).toHaveURL(new RegExp(`/group-manager/${pets}/${cats}(\\?|$)`));
@@ -53,7 +53,7 @@ test("Card size: the main groups and the scenes each remember theirs", async ({ 
   await expect(slider).toHaveValue("1");
   await slider.fill("0");
   await expect(page).toHaveURL(/[?&]z=0/);
-  await page.locator(".gm-band .gm-chip").getByText("Dogs", { exact: true }).click();
+  await page.locator(".gm-band .gm-chip").getByText("Dogs (2)", { exact: true }).click();
   await expect(page).toHaveURL(/[?&]z=0/);
   await expect(slider).toHaveValue("0");
   await open(page, stash, "Travel");
@@ -75,6 +75,15 @@ test("Scenes in main group only: just the main group's own scenes, on the page a
   await expect(page.getByText("No scenes without a sub-group")).toBeVisible();
   await stash.load();
   expect(stash.groupsOf("World Map")).toEqual(["Travel/Museums"]);
+});
+
+test("Search finds main groups and sub-groups", async ({ page, stash }) => {
+  await open(page, stash);
+  await page.getByLabel("Search groups").fill("lak");
+  await expect(page.locator(".gm-main b")).toHaveText(["Nature", "Travel"]);
+  await expect(page.locator(".gm-found")).toHaveText(["Lakes", "Lakes"]);
+  await page.locator(".gm-main", { hasText: "Nature" }).locator(".gm-found a").click();
+  await expectAt(page, stash, "Nature", "Nature/Lakes");
 });
 
 const item = async (page: Page, text: string) => {

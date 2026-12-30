@@ -8,6 +8,7 @@ import { PluginApi } from "../shim/api";
 import { LOOSE, PAGE, pageUrl, parsePage, pickSub, resolvePage, shortName, type PageGroup } from "../actions/page";
 import { ActionsMenu, GroupActionsMenu, Mount, POPPER } from "./menus";
 import { SetupModal } from "./modals/setup";
+import { compare } from "../model/names";
 import { noScenes } from "../model/messages";
 import { NORMAL, savedSize, saveSize } from "./sizes";
 import { looseFilter, useSettings } from "./stash";
@@ -36,7 +37,7 @@ function useSceneCount(filter: Record<string, unknown> | null): number | null {
   return data?.findScenes.count ?? null;
 }
 
-const by = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
+const by = (a: { name: string }, b: { name: string }) => compare(a.name, b.name);
 const isMain = (g: G) => !g.containing_groups.length;
 const subsOf = (all: G[], id: string) => all.filter((g) => g.containing_groups[0]?.group.id === id).sort(by);
 
@@ -47,6 +48,7 @@ export const GroupManagerPage: React.FC = () => {
   const at = parsePage(pathname);
   const all = useGroups();
   const [size, setSize] = useState(() => savedSize("groups"));
+  const [q, setQ] = useState("");
   const view = all && at ? resolvePage(all, at) : null;
   // a sub-group's own address becomes its main group's, with it picked
   useEffect(() => {
@@ -69,6 +71,7 @@ export const GroupManagerPage: React.FC = () => {
             {loose && <> › {MAIN_ONLY}</>}
           </h2>
         )}
+        {!at && <input type="search" className="form-control text-input gm-search" placeholder="Search" aria-label="Search groups" value={q} onChange={(e) => setQ(e.target.value)} />}
         {!at && <SizeSlider size={size} onChange={setSize} />}
         {main ? (
           <ActionsMenu main={main} sub={names.length === 1 ? names[0] : null} subs={subsOf(all, main.id).map((g) => g.id)} several={picked.length > 1 ? picked : []} loose={loose} />
@@ -77,7 +80,7 @@ export const GroupManagerPage: React.FC = () => {
         )}
       </div>
       {at && !main && <p>No group with id {at.id}.</p>}
-      {main ? <GroupView all={all} main={main} picked={loose ? [LOOSE] : picked} /> : !at && <MainTiles all={all} mains={mains} size={size} />}
+      {main ? <GroupView all={all} main={main} picked={loose ? [LOOSE] : picked} /> : !at && <MainTiles all={all} mains={mains} size={size} q={q.trim().toLocaleLowerCase()} />}
     </div>
   );
 };
@@ -114,11 +117,14 @@ const WIDTHS = ["11.5rem", "16rem", "21rem", "26.5rem"];
 
 const TOP_SUBS = 10;
 
-const MainTiles: React.FC<{ all: G[]; mains: G[]; size: number }> = ({ all, mains, size }) => {
+const MainTiles: React.FC<{ all: G[]; mains: G[]; size: number; q: string }> = ({ all, mains, size, q }) => {
   const { Link } = PluginApi.libraries.ReactRouterDOM;
+  const found = (m: G) => (q ? subsOf(all, m.id).filter((s) => shortName(m.name, s.name).toLocaleLowerCase().includes(q)) : []);
+  const list = mains.filter((m) => !q || m.name.toLocaleLowerCase().includes(q) || found(m).length);
+  if (!list.length && q) return <p className="gm-no-scenes">No groups</p>;
   return (
     <div className="gm-mains" style={{ "--gm-size": WIDTHS[size] } as React.CSSProperties}>
-      {mains.map((m) => {
+      {list.map((m) => {
         const n = subsOf(all, m.id).length;
         const subs = topSubs(subsOf(all, m.id));
         const more = n - subs.length;
@@ -155,6 +161,15 @@ const MainTiles: React.FC<{ all: G[]; mains: G[]; size: number }> = ({ all, main
                 </div>
               )}
             </div>
+            {q && found(m).length > 0 && (
+              <div className="gm-finder gm-found">
+                {found(m).map((s) => (
+                  <Link key={s.id} to={pageUrl(s.id)} className="gm-chip">
+                    {shortName(m.name, s.name)}
+                  </Link>
+                ))}
+              </div>
+            )}
           </div>
         );
       })}
@@ -180,8 +195,8 @@ const GroupView: React.FC<{ all: G[]; main: G; picked: string[] }> = ({ all, mai
     e.preventDefault();
     history.push(pageUrl(main.id, pickSub(picked, id, e.shiftKey)));
   };
-  const chip = (id: string | null, text: string, on: boolean) => (
-    <a key={id ?? "all"} href={pageUrl(main.id, id ? [id] : [])} onClick={go(id)} onMouseDown={(e) => e.shiftKey && e.preventDefault()} className={on ? "gm-chip gm-chip-on" : "gm-chip"}>
+  const chip = (id: string | null, text: string, on: boolean, title?: string) => (
+    <a key={id ?? "all"} title={title} href={pageUrl(main.id, id ? [id] : [])} onClick={go(id)} onMouseDown={(e) => e.shiftKey && e.preventDefault()} className={on ? "gm-chip gm-chip-on" : "gm-chip"}>
       {text}
     </a>
   );
@@ -193,7 +208,7 @@ const GroupView: React.FC<{ all: G[]; main: G; picked: string[] }> = ({ all, mai
             {chip(null, "All scenes", !picked.length)}
             {chip(LOOSE, MAIN_ONLY, loose)}
             <div className="gm-band-break" />
-            {subs.map((s) => chip(s.id, shortName(main.name, s.name), picked.includes(s.id)))}
+            {subs.map((s) => chip(s.id, `${shortName(main.name, s.name)} (${s.scene_count})`, picked.includes(s.id), "Shift-click to pick several"))}
           </div>
         </Mount>
       )}

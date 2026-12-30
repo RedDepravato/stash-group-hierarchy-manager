@@ -3,7 +3,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "re
 import { Button, Form } from "react-bootstrap";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { Group, Library, Picture } from "../../model/types";
-import { findSibling, mains, nameClashes, sceneLabel, shortName, subsOf } from "../../model/names";
+import { compare, findSibling, mains, nameClashes, sceneLabel, shortName, subsOf } from "../../model/names";
 import { ClashError, mergeError } from "../../model/rules";
 import { mergePlan, type MergePlan } from "../../model/merge";
 import { createGroup, deleteGroups, editGroups, groupsInScope, mergeGroups, moveGroup, TO_MAIN, type GroupEdit, type OnClash, type ScenesTo } from "../../actions/groups";
@@ -567,7 +567,7 @@ export const MergeGroupsModal: React.FC<Done & { groupId?: string; from?: string
     const n = shortName(lib, me).toLocaleLowerCase();
     return Object.values(lib.groups)
       .filter((o) => o.id !== me.id && o.parentId && shortName(lib, o).toLocaleLowerCase() === n)
-      .sort((x, y) => x.name.localeCompare(y.name))
+      .sort((x, y) => compare(x.name, y.name))
       .map((o) => o.id);
   };
   /** picked by itself: not a change of the user's */

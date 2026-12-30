@@ -3,10 +3,10 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Button, Form, Spinner } from "react-bootstrap";
 import type { Library, Scene } from "../../model/types";
 import { leaving, narrowPicks, sortScenes, type Pick } from "../../model/marks";
-import { findSibling, nearby, sceneLabel } from "../../model/names";
+import { compare, findSibling, nearby, sceneLabel } from "../../model/names";
 import { deleteScene, editScenes, moveScenes, scenesIn, setSceneGroups, ungroupedScenes, type SceneEdit } from "../../actions/scenes";
 import { CloseButton, ConfirmModal, GmModal, useLibrary, useSaver } from "../components/GmModal";
-import { GmTable, GroupPicker, GroupSelect, GroupTree, SubPick, type Among } from "../components/shared";
+import { GmTable, GroupPicker, GroupSelect, GroupTree, SubPick, useGrowing, type Among } from "../components/shared";
 import { ChosenScenes, FindScenes } from "../components/FindScenes";
 import { MoveConfirm } from "../components/MoveConfirm";
 import { PluginApi } from "../../shim/api";
@@ -17,11 +17,15 @@ import { errorText, makeCtx, refreshStash } from "../stash";
 import { Jobs, type SceneEdit as SceneEditInput } from "../jobs";
 import { NewGroupModal, onEnter, type Done } from "./groups";
 
-const StudioSelect: React.FC<{ lib: Library; value: string | null; onChange: (id: string | null) => void; size?: "sm" }> = ({ lib, value, onChange, size }) => (
-  <Form.Control as="select" size={size} className="input-control" value={value ?? ""} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => onChange(e.target.value || null)}>
+/** The scenes have different studios. */
+const MIXED = "mixed";
+
+const StudioSelect: React.FC<{ lib: Library; value: string | null; onChange: (id: string | null) => void; size?: "sm"; mixed?: boolean }> = ({ lib, value, onChange, size, mixed }) => (
+  <Form.Control as="select" size={size} className="input-control" aria-label="Studio" value={mixed ? MIXED : (value ?? "")} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => onChange(e.target.value || null)}>
+    {mixed && <option value={MIXED} disabled hidden />}
     <option value="">{"<empty studio>"}</option>
     {Object.values(lib.studios)
-      .sort((a, b) => a.name.localeCompare(b.name))
+      .sort((a, b) => compare(a.name, b.name))
       .map((s) => (
         <option key={s.id} value={s.id}>
           {s.name}
@@ -43,37 +47,53 @@ interface Ticked {
 interface SceneRow {
   title: string;
   studioId: string | null;
-  /** in the order of the scene's own groups: one dropdown each */
-  groupIds: string[];
+  /** first the scene's own groups, in their order (null: it leaves that one), then the added ones */
+  groupIds: (string | null)[];
 }
+
+const groupsOf = (row: SceneRow) => [...new Set(row.groupIds.filter((id): id is string => id !== null))];
 
 const rowOf = (s: Scene): SceneRow => ({ title: s.title, studioId: s.studioId, groupIds: s.groupIds });
 
 /** Memo: a main group can have hundreds of rows, and typing changes one. */
-const SceneEditRow = React.memo<{ lib: Library; scene: Scene; row: SceneRow; set: (id: string, row: SceneRow) => void; onKey: (e: React.KeyboardEvent) => void }>(({ lib, scene: s, row, set, onKey }) => (
-  <tr>
-    <td className="gm-file">{s.file}</td>
-    <td>
-      <Form.Control size="sm" className="text-input" value={row.title} onKeyDown={onKey} onChange={(e: React.ChangeEvent<HTMLInputElement>) => set(s.id, { ...row, title: e.target.value })} />
-    </td>
-    <td>
-      <StudioSelect size="sm" lib={lib} value={row.studioId} onChange={(studioId) => set(s.id, { ...row, studioId })} />
-    </td>
-    <td className="gm-row-groups">
-      {s.groupIds.map((was, i) => (
-        <GroupSelect
-          key={was}
-          lib={lib}
-          value={row.groupIds[i]}
-          base={was}
-          onChange={(id) => set(s.id, { ...row, groupIds: row.groupIds.map((g, n) => (n === i ? (id ?? was) : g)) })}
-          exclude={[...s.groupIds, ...row.groupIds].filter((g) => g !== was && g !== row.groupIds[i])}
-          first={nearby(lib, was)}
-        />
-      ))}
-    </td>
-  </tr>
-));
+const SceneEditRow = React.memo<{ lib: Library; scene: Scene; row: SceneRow; set: (id: string, row: SceneRow) => void; onKey: (e: React.KeyboardEvent) => void }>(({ lib, scene: s, row, set, onKey }) => {
+  const [adding, setAdding] = useState(false);
+  const groups = (groupIds: SceneRow["groupIds"]) => set(s.id, { ...row, groupIds });
+  const put = (i: number, id: string | null) => groups(row.groupIds.map((g, n) => (n === i ? id : g)));
+  /** the scene's other groups, before and after the change */
+  const others = (...mine: (string | null | undefined)[]) => [...s.groupIds, ...groupsOf(row)].filter((g) => !mine.includes(g));
+  return (
+    <tr>
+      <td className="gm-file">
+        <div>
+          <img className="gm-thumb" src={`/scene/${s.id}/screenshot`} alt="" loading="lazy" />
+          {s.file}
+        </div>
+      </td>
+      <td>
+        <Form.Control size="sm" className="text-input" aria-label="Title" value={row.title} onKeyDown={onKey} onChange={(e: React.ChangeEvent<HTMLInputElement>) => set(s.id, { ...row, title: e.target.value })} />
+      </td>
+      <td>
+        <StudioSelect size="sm" lib={lib} value={row.studioId} onChange={(studioId) => set(s.id, { ...row, studioId })} />
+      </td>
+      <td className="gm-row-groups">
+        <div>
+          <div>
+            {row.groupIds.map((id, i) => {
+              const was: string | undefined = s.groupIds[i];
+              const own = was ? { base: was, none: "Remove from this group", noneLabel: `Removed from ${lib.groups[was]?.name}`, onClear: () => put(i, was) } : { onClear: () => groups(row.groupIds.filter((_, n) => n !== i)) };
+              return <GroupSelect key={was ?? `new-${i}`} lib={lib} value={id} onChange={(x) => put(i, x)} exclude={others(was, id)} first={was ? nearby(lib, was) : []} {...own} />;
+            })}
+            {adding && <GroupSelect lib={lib} value={null} startOpen onClosed={() => setAdding(false)} onChange={(x) => x && groups([...row.groupIds, x])} exclude={others()} />}
+          </div>
+          <Button size="sm" variant="secondary" className="gm-tile-add" title="Add a group" onClick={() => setAdding(true)}>
+            +
+          </Button>
+        </div>
+      </td>
+    </tr>
+  );
+});
 
 export const MassEditScenesModal: React.FC<Done & Ticked & Among & { groupId: string }> = ({ onHide, onSaved, groupId: first, among, ticked, loose, onUsed }) => {
   const { lib, error } = useLibrary();
@@ -82,10 +102,10 @@ export const MassEditScenesModal: React.FC<Done & Ticked & Among & { groupId: st
   const [rows, setRows] = useState<Record<string, SceneRow>>({});
   const scenes = useMemo(() => (lib ? sortScenes(lib, scenesIn(lib, groupId, loose)).filter((id) => !ticked?.length || ticked.includes(id)).map((id) => lib.scenes[id]) : []), [lib, groupId]);
   useEffect(() => setRows(Object.fromEntries(scenes.map((s) => [s.id, rowOf(s)]))), [scenes]);
-  const regrouped = (s: Scene) => rows[s.id].groupIds.join() !== s.groupIds.join();
+  const regrouped = (s: Scene) => groupsOf(rows[s.id]).join() !== s.groupIds.join();
   const edits: SceneEdit[] = scenes
     .filter((s) => rows[s.id] && (rows[s.id].title !== s.title || rows[s.id].studioId !== s.studioId || regrouped(s)))
-    .map((s) => ({ id: s.id, title: rows[s.id].title, studioId: rows[s.id].studioId, groupIds: regrouped(s) ? rows[s.id].groupIds : undefined }));
+    .map((s) => ({ id: s.id, title: rows[s.id].title, studioId: rows[s.id].studioId, groupIds: regrouped(s) ? groupsOf(rows[s.id]) : undefined }));
   const set = useCallback((id: string, row: SceneRow) => setRows((all) => ({ ...all, [id]: row })), []);
   const save = () =>
     saver.run(
@@ -100,6 +120,9 @@ export const MassEditScenesModal: React.FC<Done & Ticked & Among & { groupId: st
       },
       (r) => scenesSaved(r.log.scenes.length),
     );
+  const { n, more } = useGrowing(scenes.length, groupId);
+  const studios = new Set(scenes.map((s) => rows[s.id]?.studioId ?? null));
+  const allStudios = (studioId: string | null) => setRows((all) => Object.fromEntries(Object.entries(all).map(([id, r]) => [id, { ...r, studioId }])));
   const enter = useRef<(e: React.KeyboardEvent) => void>(() => undefined);
   enter.current = onEnter(save, edits.length > 0);
   const onKey = useCallback((e: React.KeyboardEvent) => enter.current(e), []);
@@ -131,12 +154,22 @@ export const MassEditScenesModal: React.FC<Done & Ticked & Among & { groupId: st
               <th>Studio</th>
               <th>Group</th>
             </tr>
+            {scenes.length > 1 && (
+              <tr className="gm-for-all">
+                <th colSpan={2}>All {scenes.length} scenes</th>
+                <th>
+                  <StudioSelect size="sm" lib={lib} value={studios.size === 1 ? [...studios][0] : null} mixed={studios.size > 1} onChange={allStudios} />
+                </th>
+                <th />
+              </tr>
+            )}
           </thead>
           <tbody>
-            {scenes.map((s) => rows[s.id] && <SceneEditRow key={s.id} lib={lib} scene={s} row={rows[s.id]} set={set} onKey={onKey} />)}
+            {scenes.slice(0, n).map((s) => rows[s.id] && <SceneEditRow key={s.id} lib={lib} scene={s} row={rows[s.id]} set={set} onKey={onKey} />)}
           </tbody>
         </GmTable>
       )}
+      {more}
     </GmModal>
   );
 };

@@ -1,6 +1,6 @@
 // What a merge does: where every group's scenes go, and the scenes that end up in several sub-groups.
 import type { Group, Library } from "./types";
-import { findSibling, shortName, subsOf } from "./names";
+import { compare, findSibling, shortName, subsOf } from "./names";
 import { need, RuleError } from "./rules";
 
 export interface MergePlan {
@@ -34,7 +34,7 @@ export function mergePlan(lib: Library, fromId: string, intoId: string): MergePl
   }
   const subs = target.parentId
     ? []
-    : [...subsOf(lib, intoId).filter((s) => s.id !== fromId), ...moved].map((s) => ({ id: s.id, name: shortName(lib, s) })).sort((x, y) => x.name.localeCompare(y.name));
+    : [...subsOf(lib, intoId).filter((s) => s.id !== fromId), ...moved].map((s) => ({ id: s.id, name: shortName(lib, s) })).sort((x, y) => compare(x.name, y.name));
   const duplicates = [];
   for (const sc of Object.values(lib.scenes)) {
     const after = groupsAfter(sc.groupIds, into);

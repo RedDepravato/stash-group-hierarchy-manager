@@ -22,6 +22,9 @@ export function checkTypedName(name: string): string | null {
   return null;
 }
 
+/** Names in the order people expect: "Sub 2" before "Sub 10". */
+export const compare = (a: string, b: string): number => a.localeCompare(b, undefined, { numeric: true });
+
 const same = (a: string, b: string) => a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
 
 /** The group under parentId (null = main groups) with this short name, other than exceptId. */
@@ -69,7 +72,7 @@ export function nearby(lib: Library, id: string): string[] {
 }
 
 export function sortByName(list: Group[], lib: Library): Group[] {
-  return [...list].sort((a, b) => shortName(lib, a).localeCompare(shortName(lib, b)));
+  return [...list].sort((a, b) => compare(shortName(lib, a), shortName(lib, b)));
 }
 
 export function sceneLabel(s: { title: string; file: string }): string {

@@ -20,7 +20,7 @@ test("New sub-group", async ({ page, stash }) => {
   await finish(page, d, "Create");
   await stash.load();
   expect(stash.parent("Pets/Birds")).toBe("Pets");
-  await expect(page.locator(".gm-band .gm-chip-on")).toHaveText("Birds");
+  await expect(page.locator(".gm-band .gm-chip-on")).toHaveText("Birds (0)");
 });
 
 test("Mass-edit groups: only this group and its sub-groups", async ({ page, stash }) => {

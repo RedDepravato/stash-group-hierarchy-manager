@@ -1,7 +1,7 @@
 // The last step of Move scenes and Bring scenes here: the picked scenes, with every group they're in now and the ones they leave.
 import React, { useEffect, useState } from "react";
 import type { Library } from "../../model/types";
-import { sceneLabel } from "../../model/names";
+import { compare, sceneLabel } from "../../model/names";
 import { errorText, sceneInfo, type SceneInfo } from "../stash";
 import { GmTable } from "./shared";
 
@@ -20,7 +20,7 @@ export const MoveConfirm: React.FC<{ lib: Library; to: string; ids: string[]; le
     lib.scenes[id].groupIds
       .map((g) => lib.groups[g])
       .filter(Boolean)
-      .sort((a, b) => (a.name < b.name ? -1 : 1));
+      .sort((a, b) => compare(a.name, b.name));
   return (
     <>
       <GmTable className="gm-here-confirm">

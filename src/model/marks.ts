@@ -1,6 +1,6 @@
 // Scenes marked for moving: batches of scenes marked together, and what a move of picked scenes does.
 import type { Library } from "./types";
-import { sceneLabel } from "./names";
+import { compare, sceneLabel } from "./names";
 
 export interface Batch {
   id: string;
@@ -66,4 +66,4 @@ export function leaving(lib: Library, toId: string | null, picks: Pick[]): Recor
   return Object.fromEntries(hereEdits(lib, toId ?? "", picks).map((e) => [e.id, lib.scenes[e.id].groupIds.filter((g) => !e.groupIds.includes(g))]));
 }
 
-export const sortScenes = (lib: Library, ids: string[]): string[] => [...ids].sort((a, b) => sceneLabel(lib.scenes[a]).localeCompare(sceneLabel(lib.scenes[b])));
+export const sortScenes = (lib: Library, ids: string[]): string[] => [...ids].sort((a, b) => compare(sceneLabel(lib.scenes[a]), sceneLabel(lib.scenes[b])));

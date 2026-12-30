@@ -23,6 +23,18 @@ test("Manage group(s): move the scene to another group, with title and studio", 
   expect(stash.studioOf("Beach Day")).toBe("Test Studio C");
 });
 
+test("Manage group(s): search, and pick with the keyboard", async ({ page, stash }) => {
+  const d = await manage(page, stash, "Beach Day");
+  await d.getByPlaceholder("Search").fill("swimm");
+  await expect(d.locator(".gm-tile .gm-chip")).toHaveText(["Swimming"]);
+  await chip(d, "Sports", "Swimming").focus();
+  await page.keyboard.press("Enter");
+  await expect(chip(d, "Sports", "Swimming")).toHaveAttribute("aria-pressed", "true");
+  await finish(page, d, "Save");
+  await stash.load();
+  expect(stash.groupsOf("Beach Day")).toEqual(["Sports/Swimming", "Travel/Beach"]);
+});
+
 test("Manage group(s): + makes a sub-group, + New group a main group", async ({ page, stash }) => {
   const d = await manage(page, stash, "Lake Swim");
   await tile(d, "Nature").getByRole("button", { name: "+" }).click();

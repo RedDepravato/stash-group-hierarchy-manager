@@ -60,6 +60,27 @@ test("Mass-edit scenes: another group for a scene", async ({ page, stash }) => {
   expect(stash.groupsOf("Dog Beach")).toEqual(["Pets/Dogs", "Travel/Islands"]);
 });
 
+test("Mass-edit scenes: one studio for all, and groups added and removed", async ({ page, stash }) => {
+  await open(page, stash, "Travel/Beach");
+  const d = await menu(page, "Actions", "Mass-edit scenes");
+  await d.locator("thead select").selectOption({ label: "Test Studio B" });
+  const day = d.locator("tbody tr", { hasText: "Beach Day" });
+  await day.getByRole("button", { name: "+" }).click();
+  await d.locator(".gm-gs-menu.show .gm-gs-search").fill("Family/Holidays");
+  await d.locator(".gm-gs-menu.show .gm-gs-search").press("Enter");
+  await expect(day.locator(".gm-gs-toggle")).toHaveCount(2);
+  const weekend = d.locator("tbody tr", { hasText: "Beach Weekend" });
+  await weekend.locator(".gm-gs-toggle", { hasText: "Travel/Beach" }).click();
+  await d.locator(".gm-gs-menu.show").getByRole("button", { name: "Remove from this group" }).click();
+  await expect(weekend.getByText("Removed from Travel/Beach")).toBeVisible();
+  await finish(page, d, "Save");
+  await stash.load();
+  for (const c of ["Beach Day", "Beach Weekend", "Dog Beach"]) expect(stash.studioOf(c)).toBe("Test Studio B");
+  expect(stash.groupsOf("Beach Day")).toEqual(["Family/Holidays", "Travel/Beach"]);
+  expect(stash.groupsOf("Beach Weekend")).toEqual(["Travel/Weekends"]);
+  expect(stash.groupsOf("Dog Beach")).toEqual(["Pets/Dogs", "Travel/Beach"]);
+});
+
 test("Move scenes: all of them, and the emptied sub-group is deleted", async ({ page, stash }) => {
   await open(page, stash, "Travel/Snow");
   const d = await menu(page, "Actions", "Move scenes");

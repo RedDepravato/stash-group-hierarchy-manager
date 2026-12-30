@@ -128,8 +128,15 @@ export const GroupSelect: React.FC<
     disabled?: boolean;
     /** the group it starts on: no × while that one is picked */
     base?: string;
+    /** shown when `none` was picked. × then goes back too */
+    noneLabel?: string;
+    /** what × does, if not picking nothing */
+    onClear?: () => void;
+    /** opens at once, and what happens when it closes */
+    startOpen?: boolean;
+    onClosed?: () => void;
   }
-> = ({ lib, value, onChange, none, extra, mark, counts, disabled, base, ...options }) => {
+> = ({ lib, value, onChange, none, extra, mark, counts, disabled, base, noneLabel, onClear, startOpen, onClosed, ...options }) => {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   /** where the arrow keys or the mouse went, null: the search's best match, or the picked group */
@@ -169,7 +176,11 @@ export const GroupSelect: React.FC<
     setMoved(null);
     follow.current = o;
     mouse.current = "";
+    if (!o) onClosed?.();
   };
+  useEffect(() => {
+    if (startOpen) show(true);
+  }, []);
   const pick = (key: string) => {
     onChange(key === NONE ? null : key === EXTRA ? extra!.value : (picks.find((p) => p.key === key)?.group.id ?? null));
     show(false);
@@ -212,8 +223,8 @@ export const GroupSelect: React.FC<
   const colour = (g: Group) => pictureOf(lib, g).colour;
   const totals = useMemo(() => (counts ? sceneTotals(lib) : null), [lib, counts]);
   const count = (id: string) => totals && <span className="gm-gs-mark">&nbsp;({totals[id] ?? 0})</span>;
-  const clearable = value !== null && value !== base && !disabled;
-  const label = value === null ? none ?? "" : extra && value === extra.value ? extra.label : lib.groups[value]?.name ?? "";
+  const clearable = (value !== null || noneLabel !== undefined) && value !== base && !disabled;
+  const label = value === null ? noneLabel ?? none ?? "" : extra && value === extra.value ? extra.label : lib.groups[value]?.name ?? "";
   const entry = (key: string, cls: string, text: React.ReactNode, on: boolean) => (
     <button
       type="button"
@@ -251,7 +262,7 @@ export const GroupSelect: React.FC<
         </span>
       </Dropdown.Toggle>
       {clearable && (
-        <button type="button" className="gm-gs-clear" title="Clear" onClick={() => { onChange(null); show(false); }}>
+        <button type="button" className="gm-gs-clear" title="Clear" onClick={() => { (onClear ?? (() => onChange(null)))(); show(false); }}>
           ×
         </button>
       )}
@@ -418,23 +429,27 @@ export function useColumnCount(el: React.RefObject<HTMLDivElement>): number {
   return n;
 }
 
+/** A click leaves the focus where it is, so Enter still saves. Tab and Enter pick. */
+const keepFocus = (e: React.MouseEvent) => e.preventDefault();
+
 /** One main group's tile: its head (a click picks it), a + button top right for a new sub-group, and its sub-groups. */
 const Tile: React.FC<{
   lib: Library;
   m: Group;
+  subs: Group[];
   on: (id: string) => string;
   pick: (id: string) => void;
   onCreate?: (mainId: string, name: string) => Promise<string | null>;
   onPickNew: (id: string) => void;
-}> = ({ lib, m, on, pick, onCreate, onPickNew }) => {
+}> = ({ lib, m, subs, on, pick, onCreate, onPickNew }) => {
   const [adding, setAdding] = useState(false);
   return (
     <div className="gm-tile">
       <div className="gm-tile-top">
-        <div className={`gm-tile-head ${on(m.id)}`} onClick={() => pick(m.id)}>
+        <button type="button" className={`gm-tile-head ${on(m.id)}`} aria-pressed={!!on(m.id)} onMouseDown={keepFocus} onClick={() => pick(m.id)}>
           {m.coverUrl && <img src={m.coverUrl} alt="" />}
           <span>{m.name}</span>
-        </div>
+        </button>
         {onCreate && (
           <Button size="sm" variant="secondary" className="gm-tile-add" title="New sub-group" onClick={() => setAdding(true)}>
             +
@@ -442,10 +457,10 @@ const Tile: React.FC<{
         )}
       </div>
       <div className="gm-tile-subs">
-        {subsOf(lib, m.id).map((s) => (
-          <span key={s.id} className={`gm-chip ${on(s.id)}`} onClick={() => pick(s.id)}>
+        {subs.map((s) => (
+          <button type="button" key={s.id} className={`gm-chip ${on(s.id)}`} aria-pressed={!!on(s.id)} onMouseDown={keepFocus} onClick={() => pick(s.id)}>
             {shortName(lib, s)}
-          </span>
+          </button>
         ))}
         {onCreate && (
           <NewChip
@@ -474,21 +489,37 @@ export const GroupPicker: React.FC<{
   const on = (id: string) => (selected.includes(id) ? "gm-on" : "");
   const box = useRef<HTMLDivElement>(null);
   const n = useColumnCount(box);
-  const list = mains(lib);
-  const weights = list.map((m) => tileWeight(subsOf(lib, m.id).map((s) => shortName(lib, s)), !!onCreate));
+  const [q, setQ] = useState("");
+  const hit = (g: Group) => shortName(lib, g).toLocaleLowerCase().includes(q.trim().toLocaleLowerCase());
+  /** a main group's name brings all its sub-groups */
+  const subs = (m: Group) => (hit(m) ? subsOf(lib, m.id) : subsOf(lib, m.id).filter(hit));
+  const list = mains(lib).filter((m) => hit(m) || subs(m).length);
+  const weights = list.map((m) => tileWeight(subs(m).map((s) => shortName(lib, s)), !!onCreate));
   if (onNewMain) weights.push(1);
   const cols = splitColumns(weights, n);
   const tile = (i: number) => {
     const m = list[i];
     if (!m)
       return (
-        <div key="gm-new-main" className="gm-tile gm-tile-new" onClick={onNewMain}>
+        <button type="button" key="gm-new-main" className="gm-tile gm-tile-new" onMouseDown={keepFocus} onClick={onNewMain}>
           + New group
-        </div>
+        </button>
       );
-    return <Tile key={m.id} lib={lib} m={m} on={on} pick={pick} onCreate={onCreate} onPickNew={(id) => !selected.includes(id) && onChange([...selected, id])} />;
+    return <Tile key={m.id} lib={lib} m={m} subs={subs(m)} on={on} pick={pick} onCreate={onCreate} onPickNew={(id) => !selected.includes(id) && onChange([...selected, id])} />;
   };
   return (
+    <>
+    <Form.Control
+      className="text-input gm-picker-search"
+      placeholder="Search"
+      value={q}
+      onChange={(e: React.ChangeEvent<HTMLInputElement>) => setQ(e.target.value)}
+      onKeyDown={(e: React.KeyboardEvent) => {
+        if (e.key !== "Escape" || !q) return;
+        e.stopPropagation();
+        setQ("");
+      }}
+    />
     <div className="gm-picker" ref={box} onMouseDown={(e) => e.shiftKey && e.preventDefault()}>
       {cols.map((c, k) => (
         <div key={k} className="gm-col">
@@ -496,6 +527,7 @@ export const GroupPicker: React.FC<{
         </div>
       ))}
     </div>
+    </>
   );
 };
 
@@ -730,15 +762,30 @@ export const SceneCheck: React.FC<{ id: string; scene: Scene; checked: boolean; 
   </div>
 );
 
+/** Long lists are drawn 100 at a time: `n` of them, and `more` under the list, which adds the next ones when it comes near. */
+export function useGrowing(total: number, of: string): { n: number; more: React.ReactNode } {
+  const [at, setAt] = useState({ of, n: 100 });
+  const n = at.of === of ? at.n : 100;
+  const end = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!end.current) return;
+    const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && setAt({ of, n: n + 100 }), { root: end.current.closest(".gm-here-list, .modal-body"), rootMargin: "1000px" });
+    io.observe(end.current);
+    return () => io.disconnect();
+  }, [n, of, total]);
+  return { n, more: n < total && <div ref={end} className="gm-more" /> };
+}
+
 /** Scenes to pick from, with All on top. `off`: shown, but can't be picked. */
 export const SceneList: React.FC<{ lib: Library; ids: string[]; picked: string[]; onChange: (ids: string[]) => void; off?: (id: string) => boolean; pills?: (id: string) => ScenePill[] }> = ({ lib, ids, picked, onChange, off, pills }) => {
   const free = off ? ids.filter((id) => !off(id)) : ids;
   const all = free.length > 0 && picked.length === free.length;
+  const { n, more } = useGrowing(ids.length, ids[0] ?? "");
   return (
     <>
       <Form.Check id="gm-all" type="checkbox" label="All" disabled={!free.length} checked={all} onChange={() => onChange(all ? [] : free)} />
       <div className="gm-mt mt-2">
-        {ids.map((id) => (
+        {ids.slice(0, n).map((id) => (
           <SceneCheck
             key={id}
             id={`gm-s-${id}`}
@@ -750,6 +797,7 @@ export const SceneList: React.FC<{ lib: Library; ids: string[]; picked: string[]
           />
         ))}
       </div>
+      {more}
     </>
   );
 };
