@@ -3,4 +3,3 @@ plugin/log/
 tools/local/
 test-results/
 playwright-report/
-/*.png
