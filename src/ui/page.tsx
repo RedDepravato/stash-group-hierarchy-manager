@@ -64,7 +64,7 @@ export const GroupManagerPage: React.FC = () => {
           <h2>
             <Link to={PAGE}>All groups</Link> › {picked.length || loose ? <Link to={pageUrl(main.id)}>{main.name}</Link> : main.name}
             {names.length > 0 && <> › {names.map((g) => shortName(main.name, g.name)).join(", ")}</>}
-            {loose && <> › {NO_SUB}</>}
+            {loose && <> › {MAIN_ONLY}</>}
           </h2>
         )}
         {!at && <SizeSlider size={size} onChange={setSize} />}
@@ -82,7 +82,7 @@ export const GroupManagerPage: React.FC = () => {
 };
 
 /** The pill and heading for the main group's scenes in none of its sub-groups. */
-const NO_SUB = "No sub-group";
+const MAIN_ONLY = "Scenes in main group only";
 
 /** The slider in Stash's scene list: the size is kept for the next group. */
 const keepSize = (e: React.FormEvent) => {
@@ -189,8 +189,8 @@ const GroupView: React.FC<{ all: G[]; main: G; picked: string[] }> = ({ all, mai
       {subs.length > 0 && (
         <Mount selector=".gm-page .pagination-index-container" className="gm-band-host" after>
           <div className="gm-finder gm-band">
-            {chip(null, "All", !picked.length)}
-            {chip(LOOSE, NO_SUB, loose)}
+            {chip(null, "All scenes", !picked.length)}
+            {chip(LOOSE, MAIN_ONLY, loose)}
             {subs.map((s) => chip(s.id, shortName(main.name, s.name), picked.includes(s.id)))}
           </div>
         </Mount>
@@ -264,5 +264,13 @@ export const CardSubs: React.FC<{ scene: { groups?: { group: { id: string } }[] 
   const v = useCardSubs();
   if (!v) return null;
   const names = (scene.groups ?? []).map((g) => v.subs.get(g.group.id)).filter((n): n is string => !!n);
-  return names.length ? <div className="gm-card-subs">{names.join(" • ")}</div> : null;
+  return names.length ? (
+    <div className="gm-card-subs">
+      {names.map((n) => (
+        <span key={n} className="gm-chip">
+          {n}
+        </span>
+      ))}
+    </div>
+  ) : null;
 };

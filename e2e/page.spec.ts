@@ -59,9 +59,9 @@ test("Card size: the main groups and the scenes each remember theirs", async ({ 
   await expect(slider).toHaveValue("0");
 });
 
-test("No sub-group: only the main group's own scenes, on the page and in Move scenes", async ({ page, stash }) => {
+test("Scenes in main group only: just the main group's own scenes, on the page and in Move scenes", async ({ page, stash }) => {
   await open(page, stash, "Travel");
-  await page.locator(".gm-band .gm-chip").getByText("No sub-group", { exact: true }).click();
+  await page.locator(".gm-band .gm-chip").getByText("Scenes in main group only", { exact: true }).click();
   const cards = page.locator(".scene-card");
   await expect(cards).toHaveCount(1);
   await expect(cards).toContainText("World Map");

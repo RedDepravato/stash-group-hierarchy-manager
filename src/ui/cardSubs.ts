@@ -1,4 +1,4 @@
-// A main group's "All" view on the plugin's page: each scene card shows its sub-groups of that main group under
+// A main group's "All scenes" view on the plugin's page: each scene card shows its sub-groups of that main group under
 // the title. GroupView sets which main group, the SceneCard.Details patch reads it.
 import { useEffect, useState } from "react";
 

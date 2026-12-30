@@ -81,7 +81,7 @@ test("Review scenes in group and its sub-groups", async ({ page, stash }) => {
 
 test("Review scenes without a sub-group", async ({ page, stash }) => {
   await open(page, stash, "Travel");
-  await page.locator(".gm-band .gm-chip").getByText("No sub-group", { exact: true }).click();
+  await page.locator(".gm-band .gm-chip").getByText("Scenes in main group only", { exact: true }).click();
   const d = await menu(page, "Actions", "Review scenes without a sub-group");
   await expect(d.locator(".gm-queue-status")).toHaveText("1 of 1");
   await expect(d.locator(".modal-title")).toHaveText("Travel: World Map.mp4");

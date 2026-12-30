@@ -237,7 +237,7 @@ export const MoveScenesModal: React.FC<Done & Ticked & { groupId: string }> = ({
       {lib && (
         <>
           <FromTo lib={lib} to={dest} near={groupId} onKey={onEnter(save, ready)}>
-            {subs.length && !loose ? <GroupSelect lib={lib} value={from} onChange={(id) => setFrom(id ?? groupId)} ids={[groupId, ...subs]} base={groupId} counts /> : <Fixed text={lib.groups[groupId].name + (loose ? " (no sub-group)" : "")} />}
+            {subs.length && !loose ? <GroupSelect lib={lib} value={from} onChange={(id) => setFrom(id ?? groupId)} ids={[groupId, ...subs]} base={groupId} counts /> : <Fixed text={lib.groups[groupId].name + (loose ? " (main group only)" : "")} />}
           </FromTo>
           <FindScenes lib={lib} from={from} loose={loose} picks={picks} onPicks={setTicked} off={there} />
           <ChosenScenes lib={lib} to={dest.label} picks={picks} onPicks={setTicked} />

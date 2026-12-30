@@ -258,4 +258,5 @@ div.gm-video { aspect-ratio: 16 / 9; }
 .gm-modal .btn, .gm-page .btn, .gm-page .dropdown-item, .gm-scene-button .btn, .gm-menu .dropdown-item, .gm-gs-item, .gm-chip, .gm-main-link, .gm-nav a, .gm-modal .close { cursor: pointer; }
 .gm-modal .btn:disabled, .gm-page .btn:disabled, .gm-menu .dropdown-item.disabled, .gm-gs-item:disabled { cursor: default; }
 .gm-svg-code { font-family: monospace; font-size: 0.8rem; }
-.gm-card-subs { font-size: 0.85rem; opacity: 0.8; margin-bottom: 0.15rem; }
+.gm-card-subs { display: flex; flex-wrap: wrap; gap: 0.25rem; margin: 0.15rem 0 0.35rem; }
+.gm-card-subs .gm-chip { cursor: inherit; font-size: 0.8rem; }
