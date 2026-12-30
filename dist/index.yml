@@ -2,7 +2,7 @@
   name: Group Hierarchy Manager
   metadata:
     description: Manage groups and sub-groups, and give ungrouped scenes a group.
-  version: 1.0.0-2ca70e7
-  date: 2026-12-30 21:11:32
+  version: 1.0.0-ea1f922
+  date: 2026-12-30 21:19:28
   path: group-manager.zip
-  sha256: 5f7f40fe5e659450523ba50d22f3be31dffa4fc546caa6b11f2e7797dc7b2e46
+  sha256: 75ae22afc9c4d0f7abfae8e93a27a275569ef655195dc6a75d27125ea54a3b1b

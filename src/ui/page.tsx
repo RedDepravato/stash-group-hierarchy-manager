@@ -290,7 +290,9 @@ export const MenuItem: React.FC = () => {
         <span>Group Hierarchy</span>
       </NavLink>
       <Dropdown onSelect={() => setOpen(true)}>
-        <Dropdown.Toggle id="gm-nav-more" className="minimal gm-nav-more" aria-label="Group Hierarchy menu" />
+        <Dropdown.Toggle id="gm-nav-more" className="minimal gm-nav-more" aria-label="Group Hierarchy menu">
+          <FontAwesomeIcon icon={PluginApi.libraries.FontAwesomeSolid.faCaretDown} />
+        </Dropdown.Toggle>
         <Dropdown.Menu className="gm-menu bg-secondary text-white" popperConfig={POPPER}>
           <Dropdown.Item eventKey="settings" className="text-white">
             Settings

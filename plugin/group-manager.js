@@ -5861,7 +5861,7 @@
       },
       /* @__PURE__ */ react_default.createElement(FontAwesomeIcon, { icon: PluginApi.libraries.FontAwesomeSolid.faLayerGroup, className: "fa-icon nav-menu-icon d-block d-xl-inline mb-2 mb-xl-0" }),
       /* @__PURE__ */ react_default.createElement("span", null, "Group Hierarchy")
-    ), /* @__PURE__ */ react_default.createElement(Dropdown, { onSelect: () => setOpen(true) }, /* @__PURE__ */ react_default.createElement(Dropdown.Toggle, { id: "gm-nav-more", className: "minimal gm-nav-more", "aria-label": "Group Hierarchy menu" }), /* @__PURE__ */ react_default.createElement(Dropdown.Menu, { className: "gm-menu bg-secondary text-white", popperConfig: POPPER }, /* @__PURE__ */ react_default.createElement(Dropdown.Item, { eventKey: "settings", className: "text-white" }, "Settings"))), settings2);
+    ), /* @__PURE__ */ react_default.createElement(Dropdown, { onSelect: () => setOpen(true) }, /* @__PURE__ */ react_default.createElement(Dropdown.Toggle, { id: "gm-nav-more", className: "minimal gm-nav-more", "aria-label": "Group Hierarchy menu" }, /* @__PURE__ */ react_default.createElement(FontAwesomeIcon, { icon: PluginApi.libraries.FontAwesomeSolid.faCaretDown })), /* @__PURE__ */ react_default.createElement(Dropdown.Menu, { className: "gm-menu bg-secondary text-white", popperConfig: POPPER }, /* @__PURE__ */ react_default.createElement(Dropdown.Item, { eventKey: "settings", className: "text-white" }, "Settings"))), settings2);
   };
   var CardSubs = ({ scene: scene2 }) => {
     const v = useCardSubs();
