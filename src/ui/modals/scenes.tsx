@@ -2,10 +2,12 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Form, Spinner } from "react-bootstrap";
 import type { Library } from "../../model/types";
+import type { Pick } from "../../model/marks";
 import { findSibling, nearby, sceneLabel } from "../../model/names";
 import { deleteScene, editScenes, moveScenes, setSceneGroups, ungroupedScenes, type SceneEdit } from "../../actions/scenes";
 import { CloseButton, ConfirmModal, GmModal, useLibrary, useSaver } from "../components/GmModal";
-import { GmTable, GroupPicker, GroupSelect, GroupTree, SceneList } from "../components/shared";
+import { GmTable, GroupPicker, GroupSelect, GroupTree } from "../components/shared";
+import { ChosenScenes, FindScenes } from "../components/FindScenes";
 import { PluginApi } from "../../shim/api";
 import { createGroup } from "../../actions/groups";
 import { errorText, makeCtx, refreshStash } from "../stash";
@@ -100,23 +102,27 @@ const NEW = "new";
 export const MoveScenesModal: React.FC<Done & { groupId: string }> = ({ onHide, onSaved, groupId }) => {
   const { lib, error } = useLibrary();
   const saver = useSaver();
-  const [picked, setPicked] = useState<string[]>([]);
+  const [ticked, setTicked] = useState<Pick[]>([]);
+  const [from, setFrom] = useState(groupId);
   const [to, setTo] = useState<string | null>(null);
   const [main, setMain] = useState<string | null>(null);
   const [name, setName] = useState("");
-  const scenes = useMemo(() => (lib ? inGroup(lib, groupId) : []), [lib, groupId]);
   useEffect(() => {
     if (lib && !main) setMain(lib.groups[groupId]?.parentId ?? groupId);
   }, [lib]);
   const isNew = to === NEW;
   const taken = lib && isNew && main && name.trim() ? findSibling(lib, main, name) : null;
-  const ready = picked.length > 0 && (isNew ? !!main && !!name.trim() && !taken : !!to);
+  /** scenes in the picked group already */
+  const there = (id: string) => !!lib && !!to && lib.scenes[id].groupIds.includes(to);
+  const picks = ticked.filter((p) => !there(p.sceneId));
+  const subs = lib?.groups[groupId]?.subIds ?? [];
+  const ready = picks.length > 0 && (isNew ? !!main && !!name.trim() && !taken : !!to);
   // the target's id from the move itself: after "Delete" on the emptied groups, the result is the delete's
   const target = useRef<string | null>(null);
   const save = () =>
     saver.run(
       async (ctx) => {
-        const r = await moveScenes(ctx, isNew ? { sceneIds: picked, fromId: groupId, newGroup: { name, parentId: main! } } : { sceneIds: picked, fromId: groupId, toId: to! });
+        const r = await moveScenes(ctx, isNew ? { picks, newGroup: { name, parentId: main! } } : { picks, toId: to! });
         target.current = r.value;
         return r;
       },
@@ -127,9 +133,10 @@ export const MoveScenesModal: React.FC<Done & { groupId: string }> = ({ onHide, 
     );
   return (
     <GmModal
-      title="Move scenes"
+      className="gm-pair gm-here"
+      title={lib ? `Move scenes from ${lib.groups[groupId]?.name}` : "Move scenes"}
       onHide={onHide}
-      dirty={picked.length > 0 || !!to}
+      dirty={ticked.length > 0 || !!to}
       saver={saver}
       loading={!lib}
       loadError={error}
@@ -150,7 +157,7 @@ export const MoveScenesModal: React.FC<Done & { groupId: string }> = ({ onHide, 
               lib={lib}
               value={to}
               onChange={setTo}
-              exclude={[groupId]}
+              exclude={[groupId].filter((id) => lib.groups[id].parentId)}
               extra={{ value: NEW, label: "New sub-group" }}
               first={nearby(lib, groupId)}
               counts
@@ -176,7 +183,18 @@ export const MoveScenesModal: React.FC<Done & { groupId: string }> = ({ onHide, 
               </Form.Group>
             </div>
           )}
-          <SceneList lib={lib} ids={scenes.map((s) => s.id)} picked={picked} onChange={setPicked} />
+          <FindScenes
+            lib={lib}
+            label="From"
+            from={from}
+            onFrom={subs.length ? (id) => setFrom(id ?? groupId) : undefined}
+            groups={{ ids: [groupId, ...subs] }}
+            base={groupId}
+            picks={picks}
+            onPicks={setTicked}
+            off={there}
+          />
+          <ChosenScenes lib={lib} to={isNew ? (main && name.trim() ? `${lib.groups[main].name}/${name.trim()}` : "") : to ? lib.groups[to].name : ""} picks={picks} onPicks={setTicked} />
         </>
       )}
     </GmModal>

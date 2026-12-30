@@ -345,6 +345,19 @@ describe("Manage sub-group (a sub-group's page)", () => {
     expect(fake.lastLog().action).toBe("deleteGroups");
   });
 
+  it("Move scenes in a main group: each leaves what it was picked from, a main group with its sub-groups", async () => {
+    await moveScenes(ctx, { picks: [{ sceneId: "112", from: "10" }, { sceneId: "101", from: "11" }], toId: "50" });
+    expect(fake.sceneGroups("112")).toEqual(["Archive", "Cooking"]);
+    expect(fake.sceneGroups("101")).not.toContain("Sports/Live");
+    expect(fake.sceneGroups("101")).toContain("Archive");
+    expect(fake.lastLog().action).toBe("moveScenes");
+  });
+
+  it("Move scenes in a main group: into one of its own sub-groups", async () => {
+    await moveScenes(ctx, { picks: [{ sceneId: "112", from: "10" }], toId: "11" });
+    expect(fake.sceneGroups("112")).toEqual(["Cooking", "Sports/Live"]);
+  });
+
   it("Move scenes to a new sub-group: created and moved in one save, one log line", async () => {
     const r = await moveScenes(ctx, { sceneIds: ["111"], fromId: "12", newGroup: { name: "Sprint", parentId: "10" } });
     expect(r.value).toBe(fake.byName("Sports/Sprint").id);

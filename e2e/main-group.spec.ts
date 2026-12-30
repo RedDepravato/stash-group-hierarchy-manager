@@ -1,5 +1,5 @@
 // Group Actions inside a main group: the group itself and its sub-groups.
-import { button, expect, field, finish, menu, open, pick, test } from "./helpers";
+import { button, expect, expectAt, field, finish, menu, open, pick, test } from "./helpers";
 
 test("Edit", async ({ page, stash }) => {
   await open(page, stash, "Pets");
@@ -91,6 +91,25 @@ test("Delete groups: this main group with its sub-groups, scenes end up without 
   expect(stash.groupsOf("Sleeping Kitten")).toEqual([]);
   expect(stash.groupsOf("Dog Beach")).toEqual(["Travel/Beach"]);
   await expect.poll(() => new URL(page.url()).pathname).toBe("/group-manager");
+});
+
+test("Move scenes: from the whole group and from one sub-group", async ({ page, stash }) => {
+  await open(page, stash, "Sports");
+  const d = await menu(page, "Group Actions", "Move scenes");
+  await pick(d, 0, "Music/Live");
+  await expect(d.getByRole("checkbox", { name: "Stadium Concert" })).toBeDisabled();
+  await d.getByRole("checkbox", { name: "Lake Swim" }).check();
+  await pick(d, 1, "Sports/Running");
+  await d.getByRole("checkbox", { name: "Gym Warmup" }).check();
+  await expect(d.locator(".gm-here-pills .gm-pill")).toHaveText([/Gym Warmup/, /Lake Swim/]);
+  await button(d, "Move").click();
+  await expect(d.getByLabel("Sports/Swimming")).toBeChecked();
+  await finish(page, d, "Keep");
+  await stash.load();
+  expect(stash.groupsOf("Lake Swim")).toEqual(["Music/Live"]);
+  expect(stash.groupsOf("Gym Warmup")).toEqual(["Music/Live", "Sports/Gym"]);
+  expect(stash.groupsOf("Stadium Concert")).toEqual(["Music/Live", "Sports/Live"]);
+  await expectAt(page, stash, "Sports");
 });
 
 test("Mark for moving", async ({ page, stash }) => {

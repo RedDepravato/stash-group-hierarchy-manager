@@ -7,7 +7,8 @@ import { sceneLabel, shortName } from "../../model/names";
 import { groupsInScope } from "../../actions/groups";
 import { groupScenes, markScenes, moveScenesHere } from "../../actions/scenes";
 import { CloseButton, GmModal, useLibrary, useSaver } from "../components/GmModal";
-import { GmTable, GroupSelect, SceneCheck, SceneList, SectionHeader } from "../components/shared";
+import { ChosenScenes, FindScenes, pickedOf, withPicks } from "../components/FindScenes";
+import { GmTable, SceneCheck, SectionHeader } from "../components/shared";
 import { client, errorText, sceneInfo, type SceneInfo } from "../stash";
 import type { Done } from "./groups";
 
@@ -123,9 +124,7 @@ export const MoveHereModal: React.FC<Done & { groupId: string }> = ({ groupId, o
   /** scenes in this group already */
   const here = (id: string) => !!lib && lib.scenes[id].groupIds.includes(groupId);
   /** sets the picks from one place to exactly `ids` of `among` */
-  const setFrom = (from: string | null, among: string[], ids: string[]) =>
-    setPicks((ps) => [...ps.filter((p) => p.from !== from || !among.includes(p.sceneId)), ...ids.map((sceneId) => ({ sceneId, from }))]);
-  const pickedOf = (from: string | null, among: string[]) => among.filter((id) => has(picks, id, from));
+  const setFrom = (from: string | null, among: string[], ids: string[]) => setPicks((ps) => withPicks(ps, from, among, ids));
   const free = (b: Batch) => b.sceneIds.filter((id) => !here(id));
 
   const unmark = async (b: Batch, ids: string[]) => {
@@ -151,7 +150,6 @@ export const MoveHereModal: React.FC<Done & { groupId: string }> = ({ groupId, o
   const chosen = lib ? sortScenes(lib, [...new Set(picks.map((p) => p.sceneId))]) : [];
   const allFree = (marks ?? []).flatMap((b) => free(b).map((sceneId) => ({ sceneId, from: b.from })));
   const allPicked = allFree.length > 0 && allFree.every((p) => has(picks, p.sceneId, p.from));
-  const found = useMemo(() => (lib && find ? sortScenes(lib, groupScenes(lib, find, true)) : []), [lib, find]);
   return (
     <GmModal
       className="gm-pair gm-here"
@@ -200,7 +198,7 @@ export const MoveHereModal: React.FC<Done & { groupId: string }> = ({ groupId, o
                 />
                 <div className="gm-mt gm-here-list">
                   {marks.map((b) => {
-                    const on = pickedOf(b.from, free(b)), open = !closed.includes(b.id);
+                    const on = pickedOf(picks, b.from, free(b)), open = !closed.includes(b.id);
                     const name = `${batchName(lib, b)}, ${count(b.sceneIds.length)}`;
                     return (
                       <React.Fragment key={b.id}>
@@ -233,35 +231,9 @@ export const MoveHereModal: React.FC<Done & { groupId: string }> = ({ groupId, o
               <p>No scenes are marked for moving</p>
             ))}
           {tab === "find" && (
-            <>
-              <Form.Group>
-                <Form.Label>Group</Form.Label>
-                <GroupSelect lib={lib} value={find} onChange={setFind} exclude={[groupId].filter((id) => lib.groups[id].parentId)} counts />
-              </Form.Group>
-              {find && (
-                <div className="gm-here-list">
-                  <SceneList lib={lib} ids={found} off={here} picked={pickedOf(find, found)} onChange={(ids) => setFrom(find, found, ids)} />
-                </div>
-              )}
-            </>
+            <FindScenes lib={lib} label="Group" from={find} onFrom={setFind} groups={{ exclude: [groupId].filter((id) => lib.groups[id].parentId) }} picks={picks} onPicks={setPicks} off={here} />
           )}
-          {chosen.length > 0 && (
-            <div className="gm-here-chosen">
-              <h6>
-                To move into {target} ({chosen.length})
-              </h6>
-              <div className="gm-here-pills">
-                {chosen.map((id) => (
-                  <span key={id} className="gm-chip gm-pill">
-                    {sceneLabel(lib.scenes[id])}
-                    <button type="button" aria-label={`Remove ${sceneLabel(lib.scenes[id])}`} onClick={() => setPicks(picks.filter((p) => p.sceneId !== id))}>
-                      ×
-                    </button>
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
+          <ChosenScenes lib={lib} to={target} picks={picks} onPicks={setPicks} />
         </>
       )}
       {lib && confirm && <HereConfirm lib={lib} toId={groupId} ids={chosen} />}

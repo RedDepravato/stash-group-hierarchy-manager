@@ -33,26 +33,24 @@ export async function editScenes(ctx: Ctx, edits: SceneEdit[]): Promise<SaveResu
   });
 }
 
-/** Move scenes from one group to another (an existing one, or a new sub-group made in the same save). Their other groups stay.
- *  Returns the target's id. */
+/** Move scenes to another group (an existing one, or a new sub-group made in the same save). Each leaves what it was picked from
+ *  (`picks`, or all of them `fromId`: a main group means its sub-groups too), the other groups stay. Returns the target's id. */
 export async function moveScenes(
   ctx: Ctx,
-  input: { sceneIds: string[]; fromId: string; toId?: string; newGroup?: { name: string; parentId: string } },
+  input: ({ picks: Pick[] } | { sceneIds: string[]; fromId: string }) & { toId?: string; newGroup?: { name: string; parentId: string } },
 ): Promise<SaveResult & { value: string }> {
   return runAction(ctx, "moveScenes", input, async (lib, c) => {
-    need(lib, input.fromId);
-    for (const id of input.sceneIds) scene(lib, id);
+    const picks = "picks" in input ? input.picks : input.sceneIds.map((sceneId) => ({ sceneId, from: input.fromId }));
+    for (const p of picks) {
+      scene(lib, p.sceneId);
+      if (p.from) need(lib, p.from);
+    }
     let to: string;
     if (input.newGroup) to = await addGroup(lib, c, input.newGroup);
     else if (input.toId) to = need(lib, input.toId).id;
     else throw new RuleError("Pick a group");
-    if (input.fromId === to) throw new RuleError("Pick another group");
-    const writes = input.sceneIds.map((id) => {
-      const s = lib.scenes[id];
-      const ids = s.groupIds.filter((g) => g !== input.fromId);
-      if (!ids.includes(to)) ids.push(to);
-      return { id, groupIds: ids };
-    });
+    if (picks.some((p) => p.from === to && lib.groups[to].parentId)) throw new RuleError("Pick another group");
+    const writes = hereEdits(lib, to, picks);
     if (writes.length) await c.client.updateScenes(writes);
     return to;
   });

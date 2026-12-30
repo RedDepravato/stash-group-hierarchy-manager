@@ -139,6 +139,10 @@ export const GroupActionsMenu: React.FC<{ mainId?: string; mainName?: string; su
   const [marked, recountMarked] = useMarked();
   const close = () => setOpen(null);
   const n = (c: number | null) => (c !== null ? ` (${c})` : "");
+  /** this main group was deleted: the page with all groups */
+  const stay = (l: Library) => {
+    if (mainId && !l.groups[mainId]) goTo(PAGE);
+  };
   const saved = (l: Library, info?: { created?: string }) => {
     if (!info?.created || !l.groups[info.created]) return;
     goTo(mainId ? pageUrl(mainId, [info.created]) : pageUrl(info.created));
@@ -161,17 +165,17 @@ export const GroupActionsMenu: React.FC<{ mainId?: string; mainName?: string; su
         <Item k="mass">Mass-edit groups</Item>
         <Item k="move">Move</Item>
         <Item k="merge">Merge</Item>
+        <Item k="delete">Delete groups</Item>
         {mainId && (
           <>
+            <Dropdown.Divider />
+            <Item k="movescenes" disabled={all === 0}>
+              Move scenes
+            </Item>
             <Item k="mark" disabled={all === 0}>
               Mark for moving
             </Item>
             <Item k="here">Move scenes here{marked !== null ? ` (${marked} marked)` : ""}</Item>
-          </>
-        )}
-        <Item k="delete">Delete groups</Item>
-        {mainId && (
-          <>
             <Dropdown.Divider />
             <Item k="review" disabled={own === 0}>
               Review scenes in group{n(own)}
@@ -186,6 +190,7 @@ export const GroupActionsMenu: React.FC<{ mainId?: string; mainName?: string; su
       {mainId && open === "reviewall" && (
         <ReviewQueue title={`Review scenes in ${mainName ?? "group"} and its sub-groups`} scope={mainName} scenes={(l) => groupScenes(l, mainId, true)} onHide={close} />
       )}
+      {mainId && open === "movescenes" && <MoveScenesModal groupId={mainId} onHide={close} onSaved={stay} />}
       {mainId && open === "mark" && <MarkScenesModal groupId={mainId} onHide={close} />}
       {mainId && open === "here" && <MoveHereModal groupId={mainId} onHide={close} />}
       {mainId && open === "edit" && <EditGroupModal groupId={mainId} onHide={close} />}
@@ -193,7 +198,7 @@ export const GroupActionsMenu: React.FC<{ mainId?: string; mainName?: string; su
       {open === "new" && (mainId ? <NewGroupModal parentId={mainId} lockParent onHide={close} onSaved={saved} /> : <NewGroupModal onHide={close} onSaved={saved} />)}
       {open === "move" && <MoveGroupModal from={subs} onHide={close} onSaved={follow} />}
       {open === "merge" && <MergeGroupsModal from={subs} label={mainId ? "Sub-group" : "Group"} onHide={close} onSaved={follow} />}
-      {open === "delete" && <DeleteGroupsModal mainId={mainId} onHide={close} onSaved={(l) => mainId && !l.groups[mainId] && goTo(PAGE)} />}
+      {open === "delete" && <DeleteGroupsModal mainId={mainId} onHide={close} onSaved={stay} />}
     </>
   );
 };
@@ -222,6 +227,8 @@ export const SubGroupActionsMenu: React.FC<{ subId: string | null; subName?: str
         <Item k="edit">Edit</Item>
         <Item k="move">Move</Item>
         <Item k="merge">Merge into</Item>
+        <Item k="delete">Delete</Item>
+        <Dropdown.Divider />
         <Item k="scenes" disabled={scenes === 0}>
           Mass-edit scenes
         </Item>
@@ -232,7 +239,6 @@ export const SubGroupActionsMenu: React.FC<{ subId: string | null; subName?: str
           Mark for moving
         </Item>
         <Item k="here">Move scenes here{marked !== null ? ` (${marked} marked)` : ""}</Item>
-        <Item k="delete">Delete</Item>
         <Dropdown.Divider />
         <Item k="review" disabled={scenes === 0}>
           Review scenes in sub-group{scenes !== null ? ` (${scenes})` : ""}

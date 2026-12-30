@@ -126,8 +126,10 @@ export const GroupSelect: React.FC<
     counts?: boolean;
     /** shows the group, but it can't be changed */
     disabled?: boolean;
+    /** the group it starts on: no × while that one is picked */
+    base?: string;
   }
-> = ({ lib, value, onChange, none, extra, mark, counts, disabled, ...options }) => {
+> = ({ lib, value, onChange, none, extra, mark, counts, disabled, base, ...options }) => {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   /** where the arrow keys or the mouse went, null: the search's best match, or the picked group */
@@ -210,7 +212,7 @@ export const GroupSelect: React.FC<
   const colour = (g: Group) => pictureOf(lib, g).colour;
   const totals = useMemo(() => (counts ? sceneTotals(lib) : null), [lib, counts]);
   const count = (id: string) => totals && <span className="gm-gs-mark">&nbsp;({totals[id] ?? 0})</span>;
-  const clearable = value !== null && !disabled;
+  const clearable = value !== null && value !== base && !disabled;
   const label = value === null ? none ?? "" : extra && value === extra.value ? extra.label : lib.groups[value]?.name ?? "";
   const entry = (key: string, cls: string, text: React.ReactNode, on: boolean) => (
     <button
