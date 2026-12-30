@@ -154,7 +154,14 @@ export const GroupSelect: React.FC<
   const start = q.trim() ? bestPick(lib, picks, q) : valueKey;
   const at = moved ?? start;
   const cur = at !== null && keys.includes(at) ? at : null;
+  /** the menu goes above or below the button, wherever there is more room, and the list has to fit there */
+  const [room, setRoom] = useState<number>();
   const show = (o: boolean) => {
+    if (o && toggle.current) {
+      const r = toggle.current.getBoundingClientRect();
+      // 64px: the search field, the menu's padding and the space around it
+      setRoom(Math.max(100, Math.min(window.innerHeight / 2, Math.max(r.top, window.innerHeight - r.bottom) - 64)));
+    }
     setOpen(o);
     setQ("");
     setMoved(null);
@@ -246,7 +253,7 @@ export const GroupSelect: React.FC<
           ×
         </button>
       )}
-      <Dropdown.Menu className="gm-gs-menu" popperConfig={{ strategy: "fixed" }}>
+      <Dropdown.Menu className="gm-gs-menu" popperConfig={{ strategy: "fixed", modifiers: [{ name: "offset", options: { offset: [0, 6] } }] }}>
         <Form.Control
           size="sm"
           className="text-input gm-gs-search"
@@ -256,7 +263,7 @@ export const GroupSelect: React.FC<
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => search(e.target.value)}
           onKeyDown={onKey}
         />
-        <div className="gm-gs-list" ref={list}>
+        <div className="gm-gs-list" ref={list} style={{ maxHeight: room }}>
           {none !== undefined && !q && entry(NONE, "gm-gs-main", none || "\u00a0", false)}
           {extra && !q && entry(EXTRA, "gm-gs-main", extra.label, value === extra.value)}
           {top.length > 0 && <div className="gm-gs-family">{top.map((g) => item(g, "gm-gs-main", topKey(g.id)))}</div>}

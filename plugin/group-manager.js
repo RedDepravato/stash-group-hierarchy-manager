@@ -1176,7 +1176,12 @@
     const start = q.trim() ? bestPick(lib, picks, q) : valueKey;
     const at = moved ?? start;
     const cur = at !== null && keys.includes(at) ? at : null;
+    const [room, setRoom] = useState();
     const show = (o) => {
+      if (o && toggle.current) {
+        const r = toggle.current.getBoundingClientRect();
+        setRoom(Math.max(100, Math.min(window.innerHeight / 2, Math.max(r.top, window.innerHeight - r.bottom) - 64)));
+      }
       setOpen(o);
       setQ("");
       setMoved(null);
@@ -1250,7 +1255,7 @@
     return /* @__PURE__ */ react_default.createElement(Dropdown, { className: clearable ? "gm-gs gm-gs-has-x" : "gm-gs", show: open, onToggle: show }, /* @__PURE__ */ react_default.createElement(Dropdown.Toggle, { ref: toggle, variant: "secondary", className: "gm-gs-toggle input-control", disabled }, value && lib.groups[value] && /* @__PURE__ */ react_default.createElement("span", { className: "gm-gs-dot", style: { background: colour(lib.groups[value]) } }), /* @__PURE__ */ react_default.createElement("span", { className: "gm-gs-label" }, /* @__PURE__ */ react_default.createElement("span", null, label || "\xA0"), value && lib.groups[value] && count2(value))), clearable && /* @__PURE__ */ react_default.createElement("button", { type: "button", className: "gm-gs-clear", title: "Clear", onClick: () => {
       onChange(null);
       show(false);
-    } }, "\xD7"), /* @__PURE__ */ react_default.createElement(Dropdown.Menu, { className: "gm-gs-menu", popperConfig: { strategy: "fixed" } }, /* @__PURE__ */ react_default.createElement(
+    } }, "\xD7"), /* @__PURE__ */ react_default.createElement(Dropdown.Menu, { className: "gm-gs-menu", popperConfig: { strategy: "fixed", modifiers: [{ name: "offset", options: { offset: [0, 6] } }] } }, /* @__PURE__ */ react_default.createElement(
       Form.Control,
       {
         size: "sm",
@@ -1261,7 +1266,7 @@
         onChange: (e) => search(e.target.value),
         onKeyDown: onKey
       }
-    ), /* @__PURE__ */ react_default.createElement("div", { className: "gm-gs-list", ref: list }, none !== void 0 && !q && entry(NONE, "gm-gs-main", none || "\xA0", false), extra && !q && entry(EXTRA, "gm-gs-main", extra.label, value === extra.value), top.length > 0 && /* @__PURE__ */ react_default.createElement("div", { className: "gm-gs-family" }, top.map((g) => item(g, "gm-gs-main", topKey(g.id)))), families.map(({ main, subs }) => /* @__PURE__ */ react_default.createElement("div", { key: main.id, className: "gm-gs-family", style: { borderLeftColor: colour(main) } }, item(main, "gm-gs-main gm-gs-head"), subs.map((x) => item(x, "gm-gs-sub")))))));
+    ), /* @__PURE__ */ react_default.createElement("div", { className: "gm-gs-list", ref: list, style: { maxHeight: room } }, none !== void 0 && !q && entry(NONE, "gm-gs-main", none || "\xA0", false), extra && !q && entry(EXTRA, "gm-gs-main", extra.label, value === extra.value), top.length > 0 && /* @__PURE__ */ react_default.createElement("div", { className: "gm-gs-family" }, top.map((g) => item(g, "gm-gs-main", topKey(g.id)))), families.map(({ main, subs }) => /* @__PURE__ */ react_default.createElement("div", { key: main.id, className: "gm-gs-family", style: { borderLeftColor: colour(main) } }, item(main, "gm-gs-main gm-gs-head"), subs.map((x) => item(x, "gm-gs-sub")))))));
   };
   var GroupTree = ({ lib, ids, onRemove, onRemoveAll, mark = {} }) => {
     const rows = [];

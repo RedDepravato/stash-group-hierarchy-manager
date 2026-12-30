@@ -24,9 +24,10 @@
 .gm-mass .gm-main-row td { font-weight: bold; }
 /* covers end at the same line, and every name starts right after it */
 .gm-covers th:nth-last-child(3), .gm-covers tr[class] td:nth-last-child(3) { width: 1%; text-align: right; padding-right: 0.75rem; }
-.gm-swatch, .gm-swatch.btn { display: inline-block; vertical-align: middle; width: 5rem; aspect-ratio: 16 / 9; padding: 0; overflow: hidden; border-radius: 0.25rem; }
+.gm-swatch, .gm-swatch.btn { position: relative; display: inline-block; vertical-align: middle; width: 5rem; aspect-ratio: 16 / 9; padding: 0; overflow: hidden; border-radius: 0.25rem; }
 .gm-sub-row .gm-swatch { width: 3.25rem; }
-.gm-swatch img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* absolute: Safari ignores a height in % of a box that only has an aspect-ratio */
+.gm-swatch img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
 .gm-delete tbody tr { cursor: pointer; }
 .gm-delete th:first-child, .gm-delete td:first-child { width: 2rem; }
 .gm-delete input[type="checkbox"] { display: block; }
@@ -219,7 +220,8 @@ div.gm-video { aspect-ratio: 16 / 9; }
 /* Stash caps every dropdown menu at 300px with its own scrollbar: only the list scrolls here */
 .dropdown-menu.gm-gs-menu { max-height: none !important; overflow: visible !important; }
 .gm-gs-search { margin-bottom: 0.4rem; }
-.gm-gs-list { max-height: 50vh; overflow-y: auto; }
+.gm-gs-list { overflow-y: auto; }
+.gm-gs-list::after { content: ""; display: block; height: 1rem; } /* shows where the list ends */
 .gm-gs-family { border-left: 4px solid rgba(128, 128, 128, 0.5); margin-bottom: 0.35rem; background: rgba(255, 255, 255, 0.03); border-radius: 0 0.2rem 0.2rem 0; }
 .gm-gs-item { display: block; width: 100%; text-align: left; border: 0; background: none; color: inherit; padding: 0.2rem 0.6rem; }
 .gm-gs-main { font-weight: bold; }
