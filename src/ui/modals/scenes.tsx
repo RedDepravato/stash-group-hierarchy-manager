@@ -172,18 +172,31 @@ export const MoveScenesModal: React.FC<Done & Ticked & { groupId: string }> = ({
     >
       {lib && (
         <>
-          <Form.Group>
-            <Form.Label>To</Form.Label>
-            <GroupSelect
-              lib={lib}
-              value={to}
-              onChange={setTo}
-              exclude={[groupId].filter((id) => lib.groups[id].parentId)}
-              extra={{ value: NEW, label: "New sub-group" }}
-              first={nearby(lib, groupId)}
-              counts
-            />
-          </Form.Group>
+          <div className="gm-from-to">
+            <div>
+              <Form.Label>From</Form.Label>
+              {subs.length ? (
+                <GroupSelect lib={lib} value={from} onChange={(id) => setFrom(id ?? groupId)} ids={[groupId, ...subs]} base={groupId} counts />
+              ) : (
+                <div className="form-control-plaintext">
+                  <b>{lib.groups[groupId].name}</b>
+                </div>
+              )}
+            </div>
+            <div className="gm-mt-arrow">→</div>
+            <div>
+              <Form.Label>To</Form.Label>
+              <GroupSelect
+                lib={lib}
+                value={to}
+                onChange={setTo}
+                exclude={[groupId].filter((id) => lib.groups[id].parentId)}
+                extra={{ value: NEW, label: "New sub-group" }}
+                first={nearby(lib, groupId)}
+                counts
+              />
+            </div>
+          </div>
           {isNew && (
             <div className="gm-ab-pick">
               <Form.Group>
@@ -204,17 +217,7 @@ export const MoveScenesModal: React.FC<Done & Ticked & { groupId: string }> = ({
               </Form.Group>
             </div>
           )}
-          <FindScenes
-            lib={lib}
-            label="From"
-            from={from}
-            onFrom={subs.length ? (id) => setFrom(id ?? groupId) : undefined}
-            groups={{ ids: [groupId, ...subs] }}
-            base={groupId}
-            picks={picks}
-            onPicks={setTicked}
-            off={there}
-          />
+          <FindScenes lib={lib} from={from} picks={picks} onPicks={setTicked} off={there} />
           <ChosenScenes lib={lib} to={isNew ? (main && name.trim() ? `${lib.groups[main].name}/${name.trim()}` : "") : to ? lib.groups[to].name : ""} picks={picks} onPicks={setTicked} />
         </>
       )}

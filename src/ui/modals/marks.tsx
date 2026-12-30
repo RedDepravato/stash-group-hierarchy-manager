@@ -240,7 +240,7 @@ export const MoveHereModal: React.FC<Done & { groupId: string }> = ({ groupId, o
               <p>No scenes are marked for moving</p>
             ))}
           {tab === "find" && (
-            <FindScenes lib={lib} label="Group" from={find} onFrom={setFind} groups={{ exclude: [groupId].filter((id) => lib.groups[id].parentId) }} picks={picks} onPicks={setPicks} off={here} />
+            <FindScenes lib={lib} from={find} onFrom={setFind} groups={{ exclude: [groupId].filter((id) => lib.groups[id].parentId) }} picks={picks} onPicks={setPicks} off={here} />
           )}
           <ChosenScenes lib={lib} to={target} picks={picks} onPicks={setPicks} />
         </>

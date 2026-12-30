@@ -4556,9 +4556,9 @@
     ...picks.filter((p) => p.from !== from || !among.includes(p.sceneId)),
     ...ids2.map((sceneId) => ({ sceneId, from }))
   ];
-  var FindScenes = ({ lib, label, from, onFrom, groups, base, picks, onPicks, off }) => {
+  var FindScenes = ({ lib, from, onFrom, groups, picks, onPicks, off }) => {
     const found = useMemo(() => from ? sortScenes(lib, groupScenes(lib, from, true)) : [], [lib, from]);
-    return /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, onFrom && /* @__PURE__ */ react_default.createElement(Form.Group, null, /* @__PURE__ */ react_default.createElement(Form.Label, null, label), /* @__PURE__ */ react_default.createElement(GroupSelect, { lib, value: from, onChange: (id) => onFrom(id ?? base ?? null), base, ...groups, counts: true })), from && /* @__PURE__ */ react_default.createElement("div", { className: "gm-here-list" }, /* @__PURE__ */ react_default.createElement(SceneList, { lib, ids: found, off, picked: pickedOf(picks, from, found), onChange: (ids2) => onPicks(withPicks(picks, from, found, ids2)) })));
+    return /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, onFrom && /* @__PURE__ */ react_default.createElement(Form.Group, null, /* @__PURE__ */ react_default.createElement(Form.Label, null, "Group"), /* @__PURE__ */ react_default.createElement(GroupSelect, { lib, value: from, onChange: onFrom, ...groups, counts: true })), from && /* @__PURE__ */ react_default.createElement("div", { className: "gm-here-list" }, /* @__PURE__ */ react_default.createElement(SceneList, { lib, ids: found, off, picked: pickedOf(picks, from, found), onChange: (ids2) => onPicks(withPicks(picks, from, found, ids2)) })));
   };
   var ChosenScenes = ({ lib, to, picks, onPicks }) => {
     const chosen = sortScenes(lib, [...new Set(picks.map((p) => p.sceneId))]);
@@ -4719,7 +4719,7 @@
             onRemove: () => unmark(b, [id])
           }
         )));
-      }))) : /* @__PURE__ */ react_default.createElement("p", null, "No scenes are marked for moving")), tab === "find" && /* @__PURE__ */ react_default.createElement(FindScenes, { lib, label: "Group", from: find, onFrom: setFind, groups: { exclude: [groupId].filter((id) => lib.groups[id].parentId) }, picks, onPicks: setPicks, off: here }), /* @__PURE__ */ react_default.createElement(ChosenScenes, { lib, to: target, picks, onPicks: setPicks })),
+      }))) : /* @__PURE__ */ react_default.createElement("p", null, "No scenes are marked for moving")), tab === "find" && /* @__PURE__ */ react_default.createElement(FindScenes, { lib, from: find, onFrom: setFind, groups: { exclude: [groupId].filter((id) => lib.groups[id].parentId) }, picks, onPicks: setPicks, off: here }), /* @__PURE__ */ react_default.createElement(ChosenScenes, { lib, to: target, picks, onPicks: setPicks })),
       lib && confirm && /* @__PURE__ */ react_default.createElement(HereConfirm, { lib, toId: groupId, ids: chosen })
     );
   };
@@ -4917,7 +4917,7 @@
         loadError: error,
         footer: /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(CloseButton, null), /* @__PURE__ */ react_default.createElement(Button, { onClick: save, disabled: !ready }, "Move"))
       },
-      lib && /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Form.Group, null, /* @__PURE__ */ react_default.createElement(Form.Label, null, "To"), /* @__PURE__ */ react_default.createElement(
+      lib && /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement("div", { className: "gm-from-to" }, /* @__PURE__ */ react_default.createElement("div", null, /* @__PURE__ */ react_default.createElement(Form.Label, null, "From"), subs.length ? /* @__PURE__ */ react_default.createElement(GroupSelect, { lib, value: from, onChange: (id) => setFrom(id ?? groupId), ids: [groupId, ...subs], base: groupId, counts: true }) : /* @__PURE__ */ react_default.createElement("div", { className: "form-control-plaintext" }, /* @__PURE__ */ react_default.createElement("b", null, lib.groups[groupId].name))), /* @__PURE__ */ react_default.createElement("div", { className: "gm-mt-arrow" }, "\u2192"), /* @__PURE__ */ react_default.createElement("div", null, /* @__PURE__ */ react_default.createElement(Form.Label, null, "To"), /* @__PURE__ */ react_default.createElement(
         GroupSelect,
         {
           lib,
@@ -4928,7 +4928,7 @@
           first: nearby(lib, groupId),
           counts: true
         }
-      )), isNew && /* @__PURE__ */ react_default.createElement("div", { className: "gm-ab-pick" }, /* @__PURE__ */ react_default.createElement(Form.Group, null, /* @__PURE__ */ react_default.createElement(Form.Label, null, "Main group"), /* @__PURE__ */ react_default.createElement(GroupSelect, { lib, value: main, onChange: setMain, only: "mains", counts: true })), /* @__PURE__ */ react_default.createElement(Form.Group, null, /* @__PURE__ */ react_default.createElement(Form.Label, null, "Name"), /* @__PURE__ */ react_default.createElement(
+      ))), isNew && /* @__PURE__ */ react_default.createElement("div", { className: "gm-ab-pick" }, /* @__PURE__ */ react_default.createElement(Form.Group, null, /* @__PURE__ */ react_default.createElement(Form.Label, null, "Main group"), /* @__PURE__ */ react_default.createElement(GroupSelect, { lib, value: main, onChange: setMain, only: "mains", counts: true })), /* @__PURE__ */ react_default.createElement(Form.Group, null, /* @__PURE__ */ react_default.createElement(Form.Label, null, "Name"), /* @__PURE__ */ react_default.createElement(
         Form.Control,
         {
           className: "text-input",
@@ -4938,20 +4938,7 @@
           onKeyDown: onEnter(save, ready),
           onChange: (e) => setName(e.target.value)
         }
-      ), taken && /* @__PURE__ */ react_default.createElement(Form.Control.Feedback, { type: "invalid" }, '"', taken.name, '" already exists'))), /* @__PURE__ */ react_default.createElement(
-        FindScenes,
-        {
-          lib,
-          label: "From",
-          from,
-          onFrom: subs.length ? (id) => setFrom(id ?? groupId) : void 0,
-          groups: { ids: [groupId, ...subs] },
-          base: groupId,
-          picks,
-          onPicks: setTicked,
-          off: there
-        }
-      ), /* @__PURE__ */ react_default.createElement(ChosenScenes, { lib, to: isNew ? main && name.trim() ? `${lib.groups[main].name}/${name.trim()}` : "" : to ? lib.groups[to].name : "", picks, onPicks: setTicked }))
+      ), taken && /* @__PURE__ */ react_default.createElement(Form.Control.Feedback, { type: "invalid" }, '"', taken.name, '" already exists'))), /* @__PURE__ */ react_default.createElement(FindScenes, { lib, from, picks, onPicks: setTicked, off: there }), /* @__PURE__ */ react_default.createElement(ChosenScenes, { lib, to: isNew ? main && name.trim() ? `${lib.groups[main].name}/${name.trim()}` : "" : to ? lib.groups[to].name : "", picks, onPicks: setTicked }))
     );
   };
   var SceneVideo = ({ sceneId }) => {

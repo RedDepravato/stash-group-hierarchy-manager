@@ -96,10 +96,10 @@ test("Delete groups: this main group with its sub-groups, scenes end up without 
 test("Move scenes: from the whole group and from one sub-group", async ({ page, stash }) => {
   await open(page, stash, "Sports");
   const d = await menu(page, "Group Actions", "Move scenes");
-  await pick(d, 0, "Music/Live");
+  await pick(d, 1, "Music/Live");
   await expect(d.getByRole("checkbox", { name: "Stadium Concert" })).toBeDisabled();
   await d.getByRole("checkbox", { name: "Lake Swim" }).check();
-  await pick(d, 1, "Sports/Running");
+  await pick(d, 0, "Sports/Running");
   await d.getByRole("checkbox", { name: "Gym Warmup" }).check();
   await expect(d.locator(".gm-here-pills .gm-pill")).toHaveText([/Gym Warmup/, /Lake Swim/]);
   await button(d, "Move").click();

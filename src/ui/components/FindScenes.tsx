@@ -19,27 +19,24 @@ export const withPicks = (picks: Pick[], from: string | null, among: string[], i
 
 export const FindScenes: React.FC<{
   lib: Library;
-  label: string;
   /** the group whose scenes are listed (a main group: its sub-groups' too) */
   from: string | null;
-  /** without it there's no dropdown */
+  /** without it there's no dropdown (Move scenes has its own, beside To) */
   onFrom?: (id: string | null) => void;
   /** which groups the dropdown lists */
   groups?: PickOptions;
-  /** what × in the dropdown goes back to */
-  base?: string;
   picks: Pick[];
   onPicks: (picks: Pick[]) => void;
   /** scenes that can't be ticked */
   off: (id: string) => boolean;
-}> = ({ lib, label, from, onFrom, groups, base, picks, onPicks, off }) => {
+}> = ({ lib, from, onFrom, groups, picks, onPicks, off }) => {
   const found = useMemo(() => (from ? sortScenes(lib, groupScenes(lib, from, true)) : []), [lib, from]);
   return (
     <>
       {onFrom && (
         <Form.Group>
-          <Form.Label>{label}</Form.Label>
-          <GroupSelect lib={lib} value={from} onChange={(id) => onFrom(id ?? base ?? null)} base={base} {...groups} counts />
+          <Form.Label>Group</Form.Label>
+          <GroupSelect lib={lib} value={from} onChange={onFrom} {...groups} counts />
         </Form.Group>
       )}
       {from && (

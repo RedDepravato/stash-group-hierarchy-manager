@@ -71,6 +71,8 @@
 .gm-colour { width: 4rem; padding: 0.1rem; }
 .gm-cover-preview { width: 192px; aspect-ratio: 16 / 9; border-radius: 0.25rem; }
 
+.gm-from-to { display: grid; grid-template-columns: minmax(0, 1fr) 3rem minmax(0, 1fr); align-items: end; margin-bottom: 1rem; }
+.gm-from-to .gm-mt-arrow { opacity: 1; padding-bottom: 0.4rem; }
 .gm-ab-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
 .gm-pair .modal-body { padding: 1.5rem; }
 /* space above and below as blocks, not padding: the sticky headers go to the very edge */

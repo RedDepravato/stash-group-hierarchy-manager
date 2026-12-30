@@ -10,7 +10,7 @@ test("Move scenes: the ticked scenes are picked already, and more can be added",
   await d.getByRole("button", { name: /^Remove Hill Climb/ }).click();
   await d.getByRole("checkbox", { name: "Gym Session" }).check();
   await expect(pills).toHaveText([/Gym Session/, /Lake Swim/]);
-  await pick(d, 0, "Archive");
+  await pick(d, 1, "Archive");
   await button(d, "Move").click();
   await expect(d.getByText("Empty groups")).toBeVisible();
   await finish(page, d, "Delete");
