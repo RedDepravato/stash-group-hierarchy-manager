@@ -24,8 +24,8 @@ jobs:
       - run: npm ci
       - name: Type check, unit tests, build
         run: npm run build
-      - name: The committed group-manager.js matches the source
-        run: git diff --exit-code --stat -- plugin
+      - name: The committed plugin and dist match the source
+        run: git diff --exit-code --stat -- plugin dist
       - run: npx playwright install --with-deps chromium
       - name: End-to-end tests on a real Stash
         run: npx playwright test

@@ -1,6 +1,6 @@
 # Group Hierarchy Manager: Stash plugin
 
-What it does, install, build and the change log format: `README.md`. Ask the owner before changing what a dropdown does.
+What it does and how to install it: `README.md`, short and for users only. Build, what it saves and the change log format: `DEVELOPMENT.md`. Ask the owner before changing what a dropdown does.
 
 ## Text
 - No em dashes or semicolons in the UI and `README.md`.
@@ -17,9 +17,9 @@ What it does, install, build and the change log format: `README.md`. Ask the own
 - `tools/local/`: private files, not in git.
 
 ## Build and test
-- `npm run build` = typecheck + vitest + esbuild. Commit `plugin/group-manager.js` with the source.
+- `npm run build` = typecheck + vitest + esbuild. Commit `plugin/group-manager.js` and `dist/` (what Stash installs from) with the source.
 - Test Stash: a second Stash container called `stash-test` on port 9998, no key. `npm run seed-test` resets it to `tools/demo-library.json`, which the end-to-end tests also use. After a build, run `mutation{reloadPlugins}` on it and do a hard reload in the browser.
-- **End-to-end tests (`e2e/`):** one test per item in each dropdown, because the same item in another dropdown is its own feature. A new item gets its test in the same change, no edge cases. When a change requires changing an existing test, ask the owner first. Say which test and what changes.
+- **End-to-end tests (`e2e/`):** one test per item in each dropdown, because the same item in another dropdown is its own feature. A new item gets its test in the same change, no edge cases. When a change requires changing an existing test, ask the owner first with a yes/no question (`AskUserQuestion`), not in the reply text. Say which test and what changes.
 - **After a change:** `npm run build` (it includes the unit tests), then only the end-to-end tests that are new, changed or about what you changed: `npx playwright test <file> -g "<name>"`. Never run all of them here. That happens in the pull request.
 - **No screenshots** unless the owner asks for one.
 
