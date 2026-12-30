@@ -17,15 +17,18 @@ import { MassEditScenesModal, MoveSceneModal, MoveScenesModal, ReviewQueue, Scen
 
 type Open = string | null;
 
-/** Renders children into an element that Stash's page draws, once it's there (`after`: as the element's next sibling). */
-export const Mount: React.FC<{ selector: string; className: string; after?: boolean; children: React.ReactNode }> = ({ selector, className, after, children }) => {
+/** Renders children into an element that Stash's page draws, once it's there (`after`: as the element's next sibling, `onPlaced`: each time it's put there). */
+export const Mount: React.FC<{ selector: string; className: string; after?: boolean; onPlaced?: (host: HTMLElement) => void; children: React.ReactNode }> = ({ selector, className, after, onPlaced, children }) => {
   const [el, setEl] = useState<HTMLElement | null>(null);
   useEffect(() => {
     const host = document.createElement("div");
     host.className = className;
     const attach = () => {
       const at = document.querySelector(selector);
-      if (at && after && host.previousElementSibling !== at) at.after(host);
+      if (at && after && host.previousElementSibling !== at) {
+        at.after(host);
+        onPlaced?.(host);
+      }
       else if (at && !after && host.parentElement !== at) at.appendChild(host);
       setEl(at ? host : null);
     };
@@ -37,6 +40,10 @@ export const Mount: React.FC<{ selector: string; className: string; after?: bool
       host.remove();
     };
   }, [selector, className, after]);
+  // the first time, the children come after the element
+  useEffect(() => {
+    if (el) onPlaced?.(el);
+  }, [el]);
   return el ? createPortal(children, el) : null;
 };
 

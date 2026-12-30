@@ -26,7 +26,9 @@ What it does and how to install it: `README.md`, short and for users only. Build
 ## Stash plugin API (v0.32.1)
 - React, react-bootstrap 1.x (Bootstrap 4), Apollo and Font Awesome 7 come from `window.PluginApi`. `src/shim/` maps the imports to them (esbuild `alias`). Never bundle a second React.
 - Patched: `ScenePage`, `SceneCard.Details` and `MainNavBar.UtilityItems` (after), `MainNavBar.MenuItems` (before, its children are the menu items, keyed by `eventKey`). `register.route` adds the page. The scene header (`.scene-tabs > div:first-child`) and the chip band (after the list's `.pagination-index-container`) can't be patched, so `Mount` in `menus.tsx` portals into them.
-- Ticked scenes: `FilteredSceneList` is patched too, and `ReadTicks` (`src/ui/selection.tsx`) reads the `listSelect` prop of the toolbar Stash draws in it. `onSelectNone` clears them.
+- Ticked scenes: `FilteredSceneList` is patched too, and `ReadTicks` (`src/ui/selection.tsx`) reads the `listSelect` prop of the toolbar Stash draws in it. `onSelectNone` clears them. Its `filter` prop is the search and filter the user set, without the page's group (`useShown`): the scene items are about what the page shows.
+- Long lists are drawn 100 rows at a time (`useGrowing`). Thousands of rows with dropdowns freeze the page.
+- A click on a group in the picker leaves the focus where it was, so Enter still saves the scene.
 - The message after a save is the `say` argument of `saver.run`, with its text from `src/model/messages.ts`.
 - `MainNavBar.UtilityItems` is drawn twice (wide and narrow screens). Anything with state there must run once (`CoversQuestion`, `CoversTurnedOn`).
 - The page's scenes are `PluginApi.components.FilteredSceneList` (after `useLoadComponents([loadableComponents.SceneList])`). Its `filterHook` adds the group through `filter.makeCriterion("groups")`. Its sidebar is `position: fixed`, so anything the page draws above the list moves over with it (CSS). Its `view` (`group_manager_scenes`) remembers if the sidebar is open. Without a view it opens on every load.

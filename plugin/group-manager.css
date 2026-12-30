@@ -1,6 +1,10 @@
 /* Group Hierarchy Manager: layout only, colours come from the theme (Bootstrap classes) */
 .gm-scene-button { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.25rem 0 0.75rem; }
 .gm-entry { white-space: nowrap; }
+/* darker than the theme's, so the text can be read */
+.gm-entry.btn.btn-info { background: #117a8b; border-color: #117a8b; color: #fff; }
+.gm-entry.btn.btn-info:hover, .show > .gm-entry.btn.btn-info { background: #0c5f6d; border-color: #0c5f6d; }
+.gm-modal .text-danger, .gm-modal .btn-link.text-danger { color: #ffa39e !important; }
 /* Stash caps every dropdown menu at 300px: these only scroll when the window is too low for them */
 .dropdown-menu.gm-menu { max-height: 90vh !important; overflow-x: hidden !important; overflow-y: auto !important; }
 .gm-menu .dropdown-divider { border-top-color: rgba(255, 255, 255, 0.25); }
@@ -54,7 +58,7 @@
 .gm-scene-row .form-check { flex: 1; min-width: 0; }
 .gm-scene-row .form-check-input { top: 50%; margin-top: 0; transform: translateY(-50%); }
 .gm-scene-row.gm-off { opacity: 0.45; }
-.gm-unmark { padding: 0 0.75rem; border: 0; background: none; color: inherit; font-size: 1.2rem; line-height: 1; opacity: 0.6; cursor: pointer; }
+.gm-unmark { min-width: 24px; min-height: 24px; padding: 0 0.75rem; border: 0; background: none; color: inherit; font-size: 1.2rem; line-height: 1; opacity: 0.6; cursor: pointer; }
 .gm-unmark:hover { opacity: 1; }
 .gm-no-scenes { margin: 2rem 0; text-align: center; font-size: 1.1rem; }
 .gm-toast {
@@ -123,7 +127,7 @@
 .gm-pills input { flex: 1; min-width: 3rem; padding: 0; border: 0; outline: 0; background: none; color: inherit; }
 .gm-pills:focus-within { box-shadow: 0 0 0 1px var(--primary); }
 .gm-pill { display: inline-flex; align-items: center; cursor: default; }
-.gm-pill button { margin-left: 0.2rem; padding: 0 0.2rem; border: 0; background: none; color: inherit; line-height: 1.2; opacity: 0.7; cursor: pointer; }
+.gm-pill button { margin: 0 -0.35rem 0 0; min-width: 24px; min-height: 24px; padding: 0; border: 0; background: none; color: inherit; line-height: 1.2; opacity: 0.7; cursor: pointer; }
 .gm-pill button:hover { opacity: 1; }
 .dropdown-menu.gm-pill-menu { z-index: 1060; max-height: 15rem; overflow-y: auto; }
 .gm-mt-caret { border: 0.3em solid transparent; border-top-color: currentColor; border-bottom: 0; }
@@ -131,7 +135,7 @@
 
 .gm-tree-main { margin-bottom: 0.5rem; }
 .gm-tree-sub { padding-left: 1.25rem; }
-.gm-x { padding: 0 0.35rem; line-height: 1; }
+.gm-x.btn { min-width: 24px; height: 24px; padding: 0; line-height: 1; font-size: 1.1rem; }
 .gm-struck { text-decoration: line-through; }
 
 .gm-picker { display: flex; gap: 0.5rem; align-items: flex-start; user-select: none; }
@@ -151,7 +155,7 @@
 .gm-chip { cursor: pointer; padding: 0.05rem 0.45rem; border-radius: 1rem; font-size: 0.85rem; border: 1px solid rgba(128, 128, 128, 0.5); }
 .gm-tile-top { display: flex; align-items: flex-start; gap: 0.35rem; }
 .gm-tile-top .gm-tile-head { flex: 1; min-width: 0; }
-.gm-tile-add.btn { flex: none; padding: 0 0.5rem; line-height: 1.5; font-weight: bold; background: #394b59; border: 1px solid rgba(255, 255, 255, 0.25); }
+.gm-tile-add.btn { flex: none; min-width: 26px; min-height: 26px; padding: 0 0.5rem; line-height: 1.5; font-weight: bold; background: #394b59; border: 1px solid rgba(255, 255, 255, 0.25); }
 .gm-tile-add.btn:hover { background: var(--primary); border-color: var(--primary); }
 .gm-chip-input { width: 9rem; }
 .gm-on { background: var(--primary); color: #fff; border-color: var(--primary); }

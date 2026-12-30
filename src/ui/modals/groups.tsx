@@ -3,7 +3,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "re
 import { Button, Form } from "react-bootstrap";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { Group, Library, Picture } from "../../model/types";
-import { compare, findSibling, mains, nameClashes, sceneLabel, shortName, subsOf } from "../../model/names";
+import { badName, compare, findSibling, mains, nameClashes, sceneLabel, shortName, subsOf } from "../../model/names";
 import { ClashError, mergeError } from "../../model/rules";
 import { mergePlan, wasInSeveral, type MergePlan } from "../../model/merge";
 import { afterDelete, createGroup, deleteGroups, editGroups, groupsInScope, mergeGroups, moveGroup, TO_MAIN, type GroupEdit, type OnClash, type ScenesTo } from "../../actions/groups";
@@ -58,7 +58,8 @@ export const NewGroupModal: React.FC<Done & { parentId?: string | null; lockPare
   };
   const covers = currentSettings()?.covers === true;
   const taken = lib && v.name.trim() ? findSibling(lib, parent, v.name) : null;
-  const ok = !!v.name.trim() && !taken && coverReady(v, null);
+  const nameError = badName(v.name) ?? (taken && `"${taken.name}" already exists`);
+  const ok = !!v.name.trim() && !nameError && coverReady(v, null);
   const save = () =>
     saver.run(
       (ctx) => createGroup(ctx, { name: v.name, parentId: parent, description: v.description, picture: !covers ? null : parent ? v.picture : resolve(v.picture, base), cover: (covers && coverEdit(v, null)) || undefined }),
@@ -90,7 +91,7 @@ export const NewGroupModal: React.FC<Done & { parentId?: string | null; lockPare
         <GroupForm
           value={v}
           onEnter={onEnter(save, ok)}
-          nameError={taken ? `"${taken.name}" already exists` : null}
+          nameError={nameError}
           picture={covers}
           base={base}
           sub={!!parent}
@@ -160,7 +161,10 @@ export const MassEditGroupsModal: React.FC<Done & { mainId?: string }> = ({ onHi
   const changed = edits();
   const ready = !lib || Object.values(rows).every((r) => coverReady(r, uploaded(lib.groups[r.id])));
   const clashes = lib ? nameClashes(lib, Object.fromEntries(changed.filter((e) => e.name !== undefined).map((e) => [e.id, e.name!]))) : [];
+  const slashed = changed.find((e) => e.name !== undefined && badName(e.name));
   const clashFor = (id: string) => {
+    const bad = changed.find((e) => e.id === id)?.name;
+    if (bad !== undefined && badName(bad)) return badName(bad);
     const c = clashes.find((x) => x.forId === id);
     return c && lib ? `"${shortName(lib, lib.groups[c.withId])}" already exists` : rowError?.id === id ? rowError.text : null;
   };
@@ -179,7 +183,7 @@ export const MassEditGroupsModal: React.FC<Done & { mainId?: string }> = ({ onHi
         return true;
       },
     );
-  const enter = onEnter(save, changed.length > 0 && !clashes.length && ready);
+  const enter = onEnter(save, changed.length > 0 && !clashes.length && !slashed && ready);
   return (
     <GmModal
       title={mainId && lib ? `Mass-edit groups in ${lib.groups[mainId]?.name}` : "Mass-edit groups"}
@@ -192,7 +196,7 @@ export const MassEditGroupsModal: React.FC<Done & { mainId?: string }> = ({ onHi
       footer={
         <>
           <CloseButton />
-          <Button onClick={save} disabled={!changed.length || clashes.length > 0 || !ready}>
+          <Button onClick={save} disabled={!changed.length || clashes.length > 0 || !!slashed || !ready}>
             Save
           </Button>
         </>
@@ -220,7 +224,7 @@ export const MassEditGroupsModal: React.FC<Done & { mainId?: string }> = ({ onHi
                   <tr id={`gm-row-${id}`} className={g.parentId ? "gm-sub-row" : "gm-main-row"}>
                     {covers && (
                       <td>
-                        <Button size="sm" variant="secondary" className="gm-swatch" style={{ background: picture.colour }} onClick={() => setOpen(open === id ? null : id)}>
+                        <Button size="sm" variant="secondary" className="gm-swatch" aria-label={`Cover of ${g.name}`} style={{ background: picture.colour }} onClick={() => setOpen(open === id ? null : id)}>
                           {redrawn ? <CoverPreview className="" name={r.name.trim() || g.name} picture={picture} cover={image} /> : g.coverUrl ? <img src={g.coverUrl} alt="" /> : "\u00a0"}
                         </Button>
                       </td>
@@ -287,7 +291,8 @@ export const EditGroupModal: React.FC<Done & Among & { groupId: string }> = ({ o
     if (cover !== undefined) edit.cover = cover;
   }
   const taken = lib && g && v && edit.name !== undefined && v.name.trim() ? findSibling(lib, g.parentId, v.name, g.id) : null;
-  const ok = !!v?.name.trim() && Object.keys(edit).length > 1 && !taken && coverReady(v, current);
+  const nameError = (edit.name !== undefined && badName(edit.name)) || (taken && `"${taken.name}" already exists`);
+  const ok = !!v?.name.trim() && Object.keys(edit).length > 1 && !nameError && coverReady(v, current);
   const save = () =>
     saver.run(
       (ctx) => editGroups(ctx, [edit]),
@@ -319,7 +324,7 @@ export const EditGroupModal: React.FC<Done & Among & { groupId: string }> = ({ o
           lib={lib}
           among={among}
           value={groupId}
-          disabled={Object.keys(edit).length > 1}
+          dirty={Object.keys(edit).length > 1}
           onChange={(id) => {
             setGroupId(id);
             setV(saved(lib, lib.groups[id]));
@@ -331,7 +336,7 @@ export const EditGroupModal: React.FC<Done & Among & { groupId: string }> = ({ o
           key={groupId}
           value={v}
           onEnter={onEnter(save, ok)}
-          nameError={taken ? `"${taken.name}" already exists` : null}
+          nameError={nameError}
           picture={covers}
           current={current}
           base={base}
@@ -394,7 +399,8 @@ export const MoveGroupModal: React.FC<Done & { groupId?: string; from?: string[]
       },
     );
   };
-  const renameOk = !!rename.trim() && !taken;
+  const renameError = badName(rename) ?? (taken && `"${taken.name}" already exists`);
+  const renameOk = !!rename.trim() && !renameError;
   const renameButton = (
     <Button variant={edited ? "primary" : "secondary"} onClick={() => save({ rename })} disabled={!renameOk}>
       Rename
@@ -489,11 +495,11 @@ export const MoveGroupModal: React.FC<Done & { groupId?: string; from?: string[]
             <Form.Control
               className="text-input"
               value={rename}
-              isInvalid={!!taken}
+              isInvalid={!!renameError}
               onKeyDown={onEnter(() => save({ rename }), edited && renameOk)}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) => setRename(e.target.value)}
             />
-            {taken && <Form.Control.Feedback type="invalid">"{taken.name}" already exists</Form.Control.Feedback>}
+            {renameError && <Form.Control.Feedback type="invalid">{renameError}</Form.Control.Feedback>}
           </Form.Group>
         </>
       )}

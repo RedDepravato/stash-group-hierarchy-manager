@@ -147,7 +147,7 @@ const MainTiles: React.FC<{ all: G[]; mains: G[]; size: number; q: string }> = (
               </Link>
               {n > 0 && (
                 <div className="gm-main-more">
-                  <button type="button" className="btn btn-secondary btn-sm gm-main-caret">
+                  <button type="button" className="btn btn-secondary btn-sm gm-main-caret" aria-label={`Sub-groups of ${m.name}`}>
                     <FontAwesomeIcon icon={PluginApi.libraries.FontAwesomeSolid.faCaretDown} />
                   </button>
               <div className="gm-finder gm-main-subs">
@@ -184,6 +184,13 @@ const MainTiles: React.FC<{ all: G[]; mains: G[]; size: number; q: string }> = (
 /** The sub-groups with the most scenes, ties by name. */
 const topSubs = (subs: G[]) => [...subs].sort((a, b) => b.scene_count - a.scene_count || by(a, b)).slice(0, TOP_SUBS);
 
+/** The pill that was picked with the keyboard keeps the focus. */
+let refocus: { pill: string; until: number } | null = null;
+const focusPill = (host: HTMLElement) => {
+  if (!refocus || Date.now() > refocus.until || document.activeElement !== document.body) return;
+  host.querySelector<HTMLElement>(`[data-pill="${CSS.escape(refocus.pill)}"]`)?.focus({ preventScroll: true });
+};
+
 const GroupView: React.FC<{ all: G[]; main: G; picked: string[] }> = ({ all, main, picked }) => {
   const history = PluginApi.libraries.ReactRouterDOM.useHistory();
   const subs = subsOf(all, main.id);
@@ -197,17 +204,19 @@ const GroupView: React.FC<{ all: G[]; main: G; picked: string[] }> = ({ all, mai
   }, [main.id, allView, subs.map((s) => s.id + s.name).join()]);
   const go = (id: string | null) => (e: React.MouseEvent) => {
     e.preventDefault();
+    // detail 0: with the keyboard. Stash draws its list anew, and the pills with it
+    refocus = e.detail === 0 ? { pill: id ?? "all", until: Date.now() + 3000 } : null;
     history.push(pageUrl(main.id, pickSub(picked, id, e.shiftKey)));
   };
   const chip = (id: string | null, text: string, on: boolean, title?: string) => (
-    <a key={id ?? "all"} title={title} href={pageUrl(main.id, id ? [id] : [])} onClick={go(id)} onMouseDown={(e) => e.shiftKey && e.preventDefault()} className={on ? "gm-chip gm-chip-on" : "gm-chip"}>
+    <a key={id ?? "all"} title={title} data-pill={id ?? "all"} href={pageUrl(main.id, id ? [id] : [])} onClick={go(id)} onMouseDown={(e) => e.shiftKey && e.preventDefault()} className={on ? "gm-chip gm-chip-on" : "gm-chip"}>
       {text}
     </a>
   );
   return (
     <>
       {subs.length > 0 && (
-        <Mount selector=".gm-page .pagination-index-container" className="gm-band-host" after>
+        <Mount selector=".gm-page .pagination-index-container" className="gm-band-host" after onPlaced={focusPill}>
           <div className="gm-finder gm-band">
             {chip(null, "All scenes", !picked.length)}
             {chip(LOOSE, MAIN_ONLY, loose)}

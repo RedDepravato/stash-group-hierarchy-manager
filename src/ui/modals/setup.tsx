@@ -208,7 +208,7 @@ export const CoversQuestion: React.FC = () => {
       <p>
         We recommend turning this on now. The plugin will draw a cover for each group, based on name, icon and colour. Your own covers are kept.
         Sub-groups get the same colour as their main group. The first time can take a while, but after that only new and changed groups get a new cover. You can always
-        change this later in Group Hierarchy → Settings, or in Stash under <i>Settings → Plugins → Group Hierarchy Manager</i>.
+        change this later in Settings, with the arrow beside Group Hierarchy in the top menu, or in Stash under <i>Settings → Plugins → Group Hierarchy Manager</i>.
       </p>
       <p className="gm-example-caption">Example of drawn group covers with this plugin's tree hierarchy:</p>
       <div className="gm-example-box">

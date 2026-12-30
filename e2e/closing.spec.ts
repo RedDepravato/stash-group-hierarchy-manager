@@ -23,6 +23,37 @@ test("Unsaved changes: ×, Escape and a click outside ask first, Cancel doesn't"
   expect((await stash.load()).find("Crafts")).toBeUndefined();
 });
 
+test("Another sub-group after a change: asks first", async ({ page, stash }) => {
+  await open(page, stash, "Pets/Cats");
+  const d = await menu(page, "Actions", "Edit sub-group");
+  await field(d, "Description").fill("Purrs");
+  const other = async () => {
+    await d.locator(".gm-gs-toggle").first().click();
+    await d.locator(".gm-gs-menu.show .gm-gs-search").fill("Dogs");
+    await d.locator(".gm-gs-menu.show .gm-gs-search").press("Enter");
+  };
+  const ask = page.locator(".gm-confirm-modal");
+  await other();
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  await expect(field(d, "Description")).toHaveValue("Purrs");
+  await other();
+  await ask.getByRole("button", { name: "Discard" }).click();
+  await expect(field(d, "Name")).toHaveValue("Dogs");
+  await expect(field(d, "Description")).toHaveValue("");
+});
+
+test("Discard unsaved changes: with the keyboard", async ({ page, stash }) => {
+  await open(page, stash);
+  const d = await menu(page, "Actions", "New group");
+  await field(d, "Name").fill("A/B");
+  await expect(d.getByText('No "/" in names')).toBeVisible();
+  await expect(button(d, "Create")).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Discard" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(d).toHaveCount(0);
+});
+
 test("Merge's confirm step: Cancel asks too, and nothing is saved", async ({ page, stash }) => {
   await open(page, stash);
   const d = await menu(page, "Actions", "Merge");

@@ -22,6 +22,9 @@ export function checkTypedName(name: string): string | null {
   return null;
 }
 
+/** A typed name that can't be, shown while typing. Nothing typed yet is no error. */
+export const badName = (name: string): string | null => (name.trim() ? checkTypedName(name) : null);
+
 /** Names in the order people expect: "Sub 2" before "Sub 10". */
 export const compare = (a: string, b: string): number => a.localeCompare(b, undefined, { numeric: true });
 

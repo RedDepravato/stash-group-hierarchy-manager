@@ -85,6 +85,15 @@ test("A group's description is on its page", async ({ page, stash }) => {
   await expect(page.getByText("Furry friends")).toHaveCount(0);
 });
 
+test("A sub-group pill picked with Enter keeps the focus", async ({ page, stash }) => {
+  await open(page, stash, "Pets");
+  const dogs = page.locator(".gm-band .gm-chip").getByText("Dogs (2)", { exact: true });
+  await dogs.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".scene-card")).toHaveCount(2);
+  await expect(dogs).toBeFocused();
+});
+
 test("Search finds main groups and sub-groups", async ({ page, stash }) => {
   await open(page, stash);
   await page.getByLabel("Search groups").fill("lak");

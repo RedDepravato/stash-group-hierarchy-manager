@@ -1,7 +1,8 @@
 // Shared pieces of every modal: SavingOverlay, ConfirmButton, GroupSelect, GroupTree, GroupPicker, GroupPreview, SceneList.
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button, Dropdown, Form, Overlay, Popover, ProgressBar, Spinner, Table } from "react-bootstrap";
 import { pictureOf } from "../../actions/picture";
+import { ConfirmModal } from "./ConfirmModal";
 import type { Group, Library, Scene } from "../../model/types";
 import { checkTypedName, findSibling, mains, sceneLabel, shortName, subsOf } from "../../model/names";
 import { bestPick, pickList, sceneTotals, topKey, type PickOptions } from "../../model/pickList";
@@ -69,17 +70,24 @@ export const ConfirmButton: React.FC<{
   const show = shown ?? own;
   const setShow = onShow ?? setOwn;
   const target = useRef<HTMLButtonElement>(null);
-  useEscape(show, () => setShow(false));
+  useEscape(show, () => {
+    setShow(false);
+    target.current?.focus();
+  });
+  // the bubble takes the focus, so Enter and Tab reach it
+  const first = useCallback((el: HTMLButtonElement | null) => el?.focus({ preventScroll: true }), []);
   return (
     <>
       <Button ref={target} variant={variant ?? "secondary"} disabled={disabled} onClick={onClick ?? (() => setShow(!show))}>
         {label}
       </Button>
-      <Overlay target={target.current} show={show} placement="top" rootClose onHide={() => setShow(false)} transition={false}>
+      {/* inside the modal: it takes the focus back from anything outside */}
+      <Overlay target={target.current} container={target.current?.closest(".modal") as HTMLElement | null} show={show} placement="top" rootClose onHide={() => setShow(false)} transition={false}>
         <Popover id="gm-confirm">
           <Popover.Content>
             {question && <span className="mr-2">{question}</span>}
             <Button
+              ref={first}
               variant={danger ? "danger" : "primary"}
               size="sm"
               onClick={() => {
@@ -262,7 +270,7 @@ export const GroupSelect: React.FC<
         </span>
       </Dropdown.Toggle>
       {clearable && (
-        <button type="button" className="gm-gs-clear" title="Clear" onClick={() => { (onClear ?? (() => onChange(null)))(); show(false); }}>
+        <button type="button" className="gm-gs-clear" title="Clear" aria-label="Clear" onClick={() => { (onClear ?? (() => onChange(null)))(); show(false); }}>
           ×
         </button>
       )}
@@ -316,7 +324,7 @@ export const GroupTree: React.FC<{
   const x = (id: string) =>
     onRemove &&
     mark[id] !== "remove" && (
-      <Button variant="link" size="sm" className="gm-x text-danger" onClick={() => onRemove(id)}>
+      <Button variant="link" size="sm" className="gm-x text-danger" aria-label={`Remove ${lib.groups[id].name}`} onClick={() => onRemove(id)}>
         ×
       </Button>
     );
@@ -511,6 +519,7 @@ export const GroupPicker: React.FC<{
     <>
     <Form.Control
       className="text-input gm-picker-search"
+      aria-label="Search groups"
       placeholder="Search"
       value={q}
       onChange={(e: React.ChangeEvent<HTMLInputElement>) => setQ(e.target.value)}
@@ -811,13 +820,27 @@ export interface Among {
 }
 
 /** The sub-group a window is about. Without others to pick there's no dropdown. */
-export const SubPick: React.FC<Among & { lib: Library; value: string; onChange: (id: string) => void; disabled?: boolean; label?: string }> = ({ lib, among, value, onChange, disabled, label = "Sub-group" }) => {
+export const SubPick: React.FC<Among & { lib: Library; value: string; onChange: (id: string) => void; dirty?: boolean; label?: string }> = ({ lib, among, value, onChange, dirty, label = "Sub-group" }) => {
   const [first] = useState(value);
+  /** picked, but unsaved changes would be lost */
+  const [asked, setAsked] = useState<string | null>(null);
+  const pick = (id: string) => (id === value ? undefined : dirty ? setAsked(id) : onChange(id));
   if (!among || among.length < 2) return null;
   return (
     <Form.Group>
       <Form.Label>{label}</Form.Label>
-      <GroupSelect lib={lib} value={value} onChange={(id) => onChange(id ?? first)} ids={among} base={first} disabled={disabled} counts />
+      <GroupSelect lib={lib} value={value} onChange={(id) => pick(id ?? first)} ids={among} base={first} counts />
+      {asked && (
+        <ConfirmModal
+          text="Discard unsaved changes?"
+          label="Discard"
+          onConfirm={() => {
+            setAsked(null);
+            onChange(asked);
+          }}
+          onCancel={() => setAsked(null)}
+        />
+      )}
     </Form.Group>
   );
 };

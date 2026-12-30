@@ -74,7 +74,7 @@ const UploadImage: React.FC<{ onImage: (url: string) => void }> = ({ onImage }) 
 };
 
 const ColourInput: React.FC<{ value: string; onChange: (c: string) => void }> = ({ value, onChange }) => (
-  <Form.Control type="color" className="gm-colour" value={value} onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value)} />
+  <Form.Control type="color" aria-label="Colour" className="gm-colour" value={value} onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value)} />
 );
 
 type Mode = "main" | "shade" | "custom";
@@ -132,7 +132,7 @@ export const CoverFields: React.FC<{
           <Form.Label className="mt-3">Icon</Form.Label>
           <div className="gm-icons">
             {icons.map((n) => (
-              <Button key={n} size="sm" variant={shown.icon === n ? "primary" : "secondary"} onClick={() => set({ icon: n })}>
+              <Button key={n} size="sm" aria-label={n.replace(/^fa/, "")} aria-pressed={shown.icon === n} variant={shown.icon === n ? "primary" : "secondary"} onClick={() => set({ icon: n })}>
                 <FontAwesomeIcon icon={PluginApi.libraries.FontAwesomeSolid[n]} />
               </Button>
             ))}

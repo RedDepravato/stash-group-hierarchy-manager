@@ -26,6 +26,10 @@ export const MarkScenesModal: React.FC<Among & { groupId: string; loose?: boolea
   const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const scenes = useMemo(() => (lib ? sortScenes(lib, scenesIn(lib, groupId, loose)) : []), [lib, groupId]);
+  const toGroup = (id: string) => {
+    setGroupId(id);
+    setPicked([]);
+  };
   const save = () => {
     setBusy(true);
     saver.setError(null);
@@ -58,7 +62,7 @@ export const MarkScenesModal: React.FC<Among & { groupId: string; loose?: boolea
         </>
       }
     >
-      {lib && <SubPick lib={lib} among={among} value={groupId} onChange={setGroupId} disabled={picked.length > 0} />}
+      {lib && <SubPick lib={lib} among={among} value={groupId} onChange={toGroup} dirty={picked.length > 0} />}
       {lib && <MarkTable key={groupId} lib={lib} groupId={groupId} ids={scenes} picked={picked} onChange={setPicked} />}
     </GmModal>
   );

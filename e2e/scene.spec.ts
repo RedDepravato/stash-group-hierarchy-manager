@@ -55,7 +55,7 @@ test("Manage group(s): + makes a sub-group, + New group a main group", async ({ 
 test("Move scene: out of one of its groups, and to a new sub-group", async ({ page, stash }) => {
   await page.goto(`/scenes/${stash.scene("Trail Race").id}`);
   let d = await menu(page, "Actions", "Move scene");
-  await expect(d.locator(".gm-gs-toggle").first()).toHaveText("All its groups");
+  await expect(button(d, "Move")).toBeDisabled();
   await pick(d, 0, "Sports/Running");
   await pick(d, 1, "Nature");
   await finish(page, d, "Move");
@@ -64,6 +64,8 @@ test("Move scene: out of one of its groups, and to a new sub-group", async ({ pa
   expect(stash.groupsOf("Trail Race")).toEqual(["Nature", "Travel/Mountains"]);
 
   d = await menu(page, "Actions", "Move scene");
+  await d.locator(".gm-gs-toggle").first().click();
+  await d.locator(".gm-gs-menu.show").getByRole("button", { name: "All its groups", exact: true }).click();
   await d.locator(".gm-gs-toggle").nth(1).click();
   await d.locator(".gm-gs-menu.show").getByRole("button", { name: "New sub-group", exact: true }).click();
   await field(d, "Name").fill("Races");
