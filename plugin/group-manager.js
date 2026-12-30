@@ -4611,14 +4611,13 @@
     const { edits, sources } = herePlan(lib, toId, picks);
     const own = sortScenes(lib, groupScenes(lib, toId));
     const label = (id) => sceneLabel(lib.scenes[id]);
-    const groups = sources.filter((s) => s.groupId).length;
     return /* @__PURE__ */ react_default.createElement(
       PreviewTable,
       {
-        left: /* @__PURE__ */ react_default.createElement("b", null, groups === 1 && sources.length === 1 ? lib.groups[sources[0].groupId].name : groups ? `${groups} ${groups === 1 ? "group" : "groups"}` : "No group"),
+        left: /* @__PURE__ */ react_default.createElement("b", null, count(edits.length)),
         right: /* @__PURE__ */ react_default.createElement("b", null, lib.groups[toId].name)
       },
-      /* @__PURE__ */ react_default.createElement("div", { className: "gm-mt-row gm-mt-count gm-here-total" }, /* @__PURE__ */ react_default.createElement("div", null, count(edits.length)), /* @__PURE__ */ react_default.createElement("div", null), /* @__PURE__ */ react_default.createElement("div", null, own.length, " \u2192 ", /* @__PURE__ */ react_default.createElement("span", { className: "text-success" }, own.length + edits.length), " ", own.length + edits.length === 1 ? "scene" : "scenes")),
+      /* @__PURE__ */ react_default.createElement("div", { className: "gm-mt-row gm-mt-count gm-here-total" }, /* @__PURE__ */ react_default.createElement("div", null), /* @__PURE__ */ react_default.createElement("div", null), /* @__PURE__ */ react_default.createElement("div", null, own.length, " \u2192 ", /* @__PURE__ */ react_default.createElement("span", { className: "text-success" }, own.length + edits.length), " ", own.length + edits.length === 1 ? "scene" : "scenes")),
       sources.map((s) => /* @__PURE__ */ react_default.createElement(
         PreviewSection,
         {

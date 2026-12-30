@@ -272,14 +272,13 @@ const HerePreview: React.FC<{ lib: Library; toId: string; picks: Pick[] }> = ({ 
   const { edits, sources } = herePlan(lib, toId, picks);
   const own = sortScenes(lib, groupScenes(lib, toId));
   const label = (id: string) => sceneLabel(lib.scenes[id]);
-  const groups = sources.filter((s) => s.groupId).length;
   return (
     <PreviewTable
-      left={<b>{groups === 1 && sources.length === 1 ? lib.groups[sources[0].groupId!].name : groups ? `${groups} ${groups === 1 ? "group" : "groups"}` : "No group"}</b>}
+      left={<b>{count(edits.length)}</b>}
       right={<b>{lib.groups[toId].name}</b>}
     >
       <div className="gm-mt-row gm-mt-count gm-here-total">
-        <div>{count(edits.length)}</div>
+        <div />
         <div />
         <div>
           {own.length} → <span className="text-success">{own.length + edits.length}</span> {own.length + edits.length === 1 ? "scene" : "scenes"}

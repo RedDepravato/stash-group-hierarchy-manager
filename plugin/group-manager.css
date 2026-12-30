@@ -40,6 +40,8 @@
 .gm-here-chosen { margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid rgba(128, 128, 128, 0.35); }
 .gm-here-pills { display: flex; flex-wrap: wrap; gap: 0.25rem; max-height: 9rem; overflow-y: auto; }
 .gm-here-total { font-weight: bold; }
+.gm-here .gm-mt-head > :first-child { text-align: right; padding-right: 1rem; }
+.gm-here .gm-mt-head > :last-child { padding-left: 1rem; }
 .gm-scene-row .form-check-label { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; }
 .gm-thumb { width: 5rem; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 0.2rem; background: #000; flex-shrink: 0; }
 
