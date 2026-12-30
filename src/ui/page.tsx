@@ -5,7 +5,8 @@ import { setCardSubs, useCardSubs } from "./cardSubs";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { PluginApi } from "../shim/api";
 import { PAGE, pageUrl, parsePage, pickSub, resolvePage, shortName, type PageGroup } from "../actions/page";
-import { GroupActionsMenu, GroupManagerMenu, Mount, SubGroupActionsMenu } from "./menus";
+import { ActionsMenu, GroupActionsMenu, GroupManagerMenu, Mount } from "./menus";
+import { noScenes } from "../model/messages";
 import { useSettings } from "./stash";
 
 interface G extends PageGroup {
@@ -53,8 +54,11 @@ export const GroupManagerPage: React.FC = () => {
           </h2>
         )}
         <GroupManagerMenu />
-        {main ? <GroupActionsMenu mainId={main.id} mainName={main.name} subs={subsOf(all, main.id).map((g) => g.id)} /> : !at && <GroupActionsMenu />}
-        {main && <SubGroupActionsMenu mainId={main.id} subId={picked.length === 1 ? picked[0] : null} subName={names.length === 1 ? names[0].name : undefined} />}
+        {main ? (
+          <ActionsMenu main={main} sub={names.length === 1 ? names[0] : null} subs={subsOf(all, main.id).map((g) => g.id)} />
+        ) : (
+          !at && <GroupActionsMenu />
+        )}
       </div>
       {at && !main && <p>No group with id {at.id}.</p>}
       {main ? <GroupView all={all} main={main} picked={picked} /> : !at && <MainTiles all={all} mains={mains} />}
@@ -144,6 +148,7 @@ const GroupView: React.FC<{ all: G[]; main: G; picked: string[] }> = ({ all, mai
         </Mount>
       )}
       <Scenes key={shown.map((g) => g.id).join(",")} groups={shown} />
+      {shown.every((g) => !g.scene_count) && <p className="gm-no-scenes">{picked.length > 1 ? "No scenes in these sub-groups" : noScenes(picked.length > 0)}</p>}
     </>
   );
 };

@@ -4,6 +4,7 @@ import { Form } from "react-bootstrap";
 import type { Library } from "../../model/types";
 import { sortScenes, type Pick } from "../../model/marks";
 import type { PickOptions } from "../../model/pickList";
+import { noScenes } from "../../model/messages";
 import { sceneLabel } from "../../model/names";
 import { groupScenes } from "../../actions/scenes";
 import { GroupSelect, SceneList } from "./shared";
@@ -39,7 +40,8 @@ export const FindScenes: React.FC<{
           <GroupSelect lib={lib} value={from} onChange={onFrom} {...groups} counts />
         </Form.Group>
       )}
-      {from && (
+      {from && !found.length && <p className="mb-0">{noScenes(!!lib.groups[from].parentId)}</p>}
+      {found.length > 0 && (
         <div className="gm-here-list">
           <SceneList lib={lib} ids={found} off={off} picked={pickedOf(picks, from, found)} onChange={(ids) => onPicks(withPicks(picks, from, found, ids))} />
         </div>

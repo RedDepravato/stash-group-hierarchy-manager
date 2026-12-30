@@ -27,7 +27,9 @@ test("Chips pick sub-groups, and the address keeps them", async ({ page, stash }
   await chip("Cats").click({ modifiers: ["Shift"] });
   await expect(cards).toHaveCount(3);
   await expect(page).toHaveURL(new RegExp(`/group-manager/${pets}/${dogs},${cats}(\\?|$)`));
-  await expect(page.getByRole("button", { name: "Sub-group Actions" })).toBeDisabled();
+  // two sub-groups: Actions is about the main group
+  await page.locator(".gm-entry", { hasText: /Actions$/ }).click();
+  await expect(page.locator(".gm-menu.show").getByText("Edit group", { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.locator(".gm-band .gm-chip-on")).toHaveText(["Cats", "Dogs"]);
   // a sub-group's own address opens its main group with it picked

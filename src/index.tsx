@@ -1,4 +1,4 @@
-// Group Hierarchy Manager: its own page (/group-manager, with a top-menu item) and two buttons on a scene's page.
+// Group Hierarchy Manager: its own page (/group-manager, with a top-menu item) and Actions on a scene's page.
 // Stash's own groups list and group pages are left alone.
 import React from "react";
 import { PluginApi } from "./shim/api";
@@ -89,7 +89,7 @@ patch.after("FilteredSceneList", (...args: Args) => {
   );
 });
 
-// Scene page: Group Hierarchy and Manage group(s)
+// Scene page: Actions
 patch.after("ScenePage", (...args: Args) => {
   const props = args[0] as { scene: { id: string } };
   const result = args[args.length - 1] as React.ReactNode;

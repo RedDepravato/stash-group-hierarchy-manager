@@ -1,8 +1,8 @@
-// The plugin's buttons. Its own page: Group Hierarchy, Group Actions (all groups, or scoped to the main group shown)
-// and Sub-group Actions (the one picked sub-group). A scene's page: Group Hierarchy and Manage group(s).
+// The plugin's menus. Its own page: Group Hierarchy (settings, ungrouped scenes), and Actions: for all groups, or inside a main group
+// for that one or the one picked sub-group. A scene's page: Actions for that scene.
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Button, Dropdown } from "react-bootstrap";
+import { Dropdown } from "react-bootstrap";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { PluginApi } from "../shim/api";
 import type { Library } from "../model/types";
@@ -15,7 +15,7 @@ import { clearTicked, useTicked } from "./selection";
 import { toast } from "./toast";
 import { SetupModal } from "./modals/setup";
 import { MarkScenesModal, MoveHereModal } from "./modals/marks";
-import { MassEditScenesModal, MoveScenesModal, ReviewQueue, SceneGroupsModal } from "./modals/scenes";
+import { MassEditScenesModal, MoveSceneModal, MoveScenesModal, ReviewQueue, SceneGroupsModal } from "./modals/scenes";
 
 type Open = string | null;
 
@@ -129,8 +129,7 @@ const Item: React.FC<{ k: string; disabled?: boolean; children: React.ReactNode 
 );
 
 // ---------- Group Hierarchy: settings and the review queue ----------
-/** `settings`: false on a scene's page */
-export const GroupManagerMenu: React.FC<{ settings?: boolean }> = ({ settings = true }) => {
+export const GroupManagerMenu: React.FC = () => {
   const [open, setOpen] = useState<Open>(null);
   const [ungrouped, recount] = useCount({ groups: { modifier: "IS_NULL" } });
   const close = () => {
@@ -140,7 +139,7 @@ export const GroupManagerMenu: React.FC<{ settings?: boolean }> = ({ settings = 
   return (
     <>
       <Menu id="gm-manager" text="Group Hierarchy" onSelect={setOpen} onOpen={recount}>
-        {settings && <Item k="settings">Settings</Item>}
+        <Item k="settings">Settings</Item>
         <Item k="review" disabled={ungrouped === 0}>
           Review ungrouped scenes{ungrouped !== null ? ` (${ungrouped})` : ""}
         </Item>
@@ -151,193 +150,166 @@ export const GroupManagerMenu: React.FC<{ settings?: boolean }> = ({ settings = 
   );
 };
 
-// ---------- Group Actions: all groups, or one main group and its sub-groups ----------
-export const GroupActionsMenu: React.FC<{ mainId?: string; mainName?: string; subs?: string[] }> = ({ mainId, mainName, subs }) => {
+// ---------- Actions: the page with all groups ----------
+export const GroupActionsMenu: React.FC = () => {
   const [open, setOpen] = useState<Open>(null);
   const goTo = useGoTo();
   const follow = useFollow();
-  const [own, recountOwn] = useCount(mainId ? { groups: { value: [mainId], modifier: "INCLUDES", depth: 0 } } : null);
-  const [all, recountAll] = useCount(mainId ? { groups: { value: [mainId], modifier: "INCLUDES", depth: -1 } } : null);
+  const close = () => setOpen(null);
+  const created = (l: Library, info?: { created?: string }) => {
+    if (info?.created && l.groups[info.created]) goTo(pageUrl(info.created));
+  };
+  return (
+    <>
+      <Menu id="gm-group-actions" text="Actions" onSelect={setOpen}>
+        <Item k="new">New group</Item>
+        <Item k="mass">Mass-edit groups</Item>
+        <Item k="move">Move</Item>
+        <Item k="merge">Merge</Item>
+        <Item k="delete">Delete groups</Item>
+      </Menu>
+      {open === "new" && <NewGroupModal onHide={close} onSaved={created} />}
+      {open === "mass" && <MassEditGroupsModal onHide={close} />}
+      {open === "move" && <MoveGroupModal onHide={close} onSaved={follow} />}
+      {open === "merge" && <MergeGroupsModal label="Group" onHide={close} onSaved={follow} />}
+      {open === "delete" && <DeleteGroupsModal onHide={close} />}
+    </>
+  );
+};
+
+// ---------- Actions: inside a main group ----------
+interface Target {
+  id: string;
+  name: string;
+  /** a sub-group, not the main group */
+  sub: boolean;
+}
+
+/** Acts on the one picked sub-group (`sub`), or else on the main group. `subs`: all its sub-groups. */
+export const ActionsMenu: React.FC<{ main: { id: string; name: string }; sub: { id: string; name: string } | null; subs: string[] }> = ({ main, sub, subs }) => {
+  const [open, setOpen] = useState<Open>(null);
+  const at: Target = sub ? { ...sub, sub: true } : { ...main, sub: false };
+  /** what a window was opened for: it stays when a save takes that group off the page */
+  const [on, setOn] = useState<Target>(at);
+  const goTo = useGoTo();
+  const follow = useFollow();
+  const count = (depth: number) => ({ groups: { value: [at.id], modifier: "INCLUDES", depth } });
+  const [own, recountOwn] = useCount(sub ? null : count(0));
+  const [all, recountAll] = useCount(count(-1));
   const [marked, recountMarked] = useMarked();
   const ticked = useTicked();
   /** the ticks when the window was opened */
   const [use, setUse] = useState<string[]>([]);
   const close = () => setOpen(null);
   const select = (k: string | null) => {
-    if (mainId && k === "mark" && ticked.length) return void markTicked(mainId, ticked);
+    if (k === "mark" && ticked.length) return void markTicked(at.id, ticked);
     setUse(ticked);
+    setOn(at);
     setOpen(k);
   };
   const n = (c: number | null) => (c !== null ? ` (${c})` : "");
-  /** this main group was deleted: the page with all groups */
-  const stay = (l: Library) => {
-    if (mainId && !l.groups[mainId]) goTo(PAGE);
+  /** the group is gone, or the sub-group left this main group: the page shows what is still there */
+  const saved = (l: Library) => {
+    if (!l.groups[main.id]) goTo(PAGE);
+    else if (on.sub && l.groups[on.id]?.parentId !== main.id) goTo(pageUrl(main.id));
   };
-  const saved = (l: Library, info?: { created?: string }) => {
-    if (!info?.created || !l.groups[info.created]) return;
-    goTo(mainId ? pageUrl(mainId, [info.created]) : pageUrl(info.created));
+  const created = (l: Library, info?: { created?: string }) => {
+    if (info?.created && l.groups[info.created]) goTo(pageUrl(main.id, [info.created]));
   };
+  const scenes = { groupId: on.id, onHide: close, onSaved: saved };
+  const withTicks = { ...scenes, ticked: use, onUsed: clearTicked };
+  const review = { scope: on.name, onHide: close };
   return (
     <>
       <Menu
-        id="gm-group-actions"
-        text="Group Actions"
+        id="gm-actions"
+        text="Actions"
         onSelect={select}
         onOpen={() => {
-          if (!mainId) return;
           recountOwn();
           recountAll();
           recountMarked();
         }}
       >
-        <Item k="new">{mainId ? "New sub-group" : "New group"}</Item>
-        {mainId && <Item k="edit">Edit</Item>}
-        <Item k="mass">Mass-edit groups</Item>
-        <Item k="move">Move</Item>
-        <Item k="merge">Merge</Item>
-        <Item k="delete">Delete groups</Item>
-        {mainId && (
-          <>
-            <Dropdown.Divider />
-            <Item k="movescenes" disabled={all === 0}>
-              Move scenes{selected(ticked)}
-            </Item>
-            <Item k="mark" disabled={all === 0}>
-              Mark for moving{selected(ticked)}
-            </Item>
-            <Item k="here">Move scenes here{marked !== null ? ` (${marked} marked)` : ""}</Item>
-            <Dropdown.Divider />
-            {ticked.length ? (
-              <Item k="reviewticked">Review scenes{selected(ticked)}</Item>
-            ) : (
-              <>
-                <Item k="review" disabled={own === 0}>
-                  Review scenes in group{n(own)}
-                </Item>
-                <Item k="reviewall" disabled={all === 0}>
-                  Review scenes in group and its sub-groups{n(all)}
-                </Item>
-              </>
-            )}
-          </>
-        )}
-      </Menu>
-      {mainId && open === "review" && <ReviewQueue title={`Review scenes in ${mainName ?? "group"}`} scope={mainName} scenes={(l) => groupScenes(l, mainId)} onHide={close} />}
-      {mainId && open === "reviewall" && (
-        <ReviewQueue title={`Review scenes in ${mainName ?? "group"} and its sub-groups`} scope={mainName} scenes={(l) => groupScenes(l, mainId, true)} onHide={close} />
-      )}
-      {mainId && open === "reviewticked" && <ReviewQueue title={`Review scenes in ${mainName ?? "group"}`} scope={mainName} scenes={scenesOf(mainId, use)} onHide={close} onUsed={clearTicked} />}
-      {mainId && open === "movescenes" && <MoveScenesModal groupId={mainId} ticked={use} onUsed={clearTicked} onHide={close} onSaved={stay} />}
-      {mainId && open === "mark" && <MarkScenesModal groupId={mainId} onHide={close} />}
-      {mainId && open === "here" && <MoveHereModal groupId={mainId} onHide={close} />}
-      {mainId && open === "edit" && <EditGroupModal groupId={mainId} onHide={close} />}
-      {open === "mass" && <MassEditGroupsModal mainId={mainId} onHide={close} />}
-      {open === "new" && (mainId ? <NewGroupModal parentId={mainId} lockParent onHide={close} onSaved={saved} /> : <NewGroupModal onHide={close} onSaved={saved} />)}
-      {open === "move" && <MoveGroupModal from={subs} onHide={close} onSaved={follow} />}
-      {open === "merge" && <MergeGroupsModal from={subs} label={mainId ? "Sub-group" : "Group"} onHide={close} onSaved={follow} />}
-      {open === "delete" && <DeleteGroupsModal mainId={mainId} onHide={close} onSaved={stay} />}
-    </>
-  );
-};
-
-// ---------- Sub-group Actions: the one picked sub-group ----------
-export const SubGroupActionsMenu: React.FC<{ subId: string | null; subName?: string; mainId: string }> = ({ subId, subName, mainId }) => {
-  const [open, setOpen] = useState<Open>(null);
-  /** the sub-group a window was opened for: it stays when a save takes the sub-group off the page */
-  const [on, setOn] = useState<{ id: string; name?: string } | null>(null);
-  const goTo = useGoTo();
-  const follow = useFollow();
-  const [scenes, recount] = useCount(subId ? { groups: { value: [subId], modifier: "INCLUDES", depth: 0 } } : null);
-  const [marked, recountMarked] = useMarked();
-  const ticked = useTicked();
-  /** the ticks when the window was opened */
-  const [use, setUse] = useState<string[]>([]);
-  const close = () => setOpen(null);
-  /** the sub-group left this main group (moved, merged): the page shows the main group again */
-  const saved = (l: Library) => {
-    if (on && l.groups[on.id]?.parentId !== mainId) goTo(l.groups[mainId] ? pageUrl(mainId) : PAGE);
-  };
-  const select = (k: string | null) => {
-    if (subId && k === "mark" && ticked.length) return void markTicked(subId, ticked);
-    setUse(ticked);
-    setOn(subId ? { id: subId, name: subName } : null);
-    setOpen(k);
-  };
-  return (
-    <>
-      <Menu id="gm-sub-actions" text="Sub-group Actions" disabled={!subId} title={subId ? undefined : "Pick one sub-group"} onSelect={select} onOpen={() => { recount(); recountMarked(); }}>
-        <Item k="edit">Edit</Item>
-        <Item k="move">Move</Item>
-        <Item k="merge">Merge into</Item>
-        <Item k="delete">Delete</Item>
+        <Item k="new">New sub-group</Item>
+        <Item k="edit">{sub ? "Edit sub-group" : "Edit group"}</Item>
+        {!sub && <Item k="mass">Mass-edit groups</Item>}
+        <Item k="move">{sub ? "Move sub-group" : "Move a sub-group"}</Item>
+        <Item k="merge">{sub ? "Merge sub-group" : "Merge sub-groups"}</Item>
+        <Item k="delete">{sub ? "Delete sub-group" : "Delete groups"}</Item>
         <Dropdown.Divider />
-        <Item k="scenes" disabled={scenes === 0}>
+        {/* a main group's scenes can be hundreds of rows, so there only the ticked ones */}
+        <Item k="scenes" disabled={sub ? all === 0 : !ticked.length}>
           Mass-edit scenes{selected(ticked)}
         </Item>
-        <Item k="movescenes" disabled={scenes === 0}>
+        <Item k="movescenes" disabled={all === 0}>
           Move scenes{selected(ticked)}
         </Item>
-        <Item k="mark" disabled={scenes === 0}>
+        <Item k="mark" disabled={all === 0}>
           Mark for moving{selected(ticked)}
         </Item>
         <Item k="here">Move scenes here{marked !== null ? ` (${marked} marked)` : ""}</Item>
         <Dropdown.Divider />
-        <Item k="review" disabled={scenes === 0}>
-          {ticked.length ? `Review scenes${selected(ticked)}` : `Review scenes in sub-group${scenes !== null ? ` (${scenes})` : ""}`}
-        </Item>
+        {ticked.length ? (
+          <Item k="reviewall">Review scenes{selected(ticked)}</Item>
+        ) : sub ? (
+          <Item k="reviewall" disabled={all === 0}>
+            Review scenes in sub-group{n(all)}
+          </Item>
+        ) : (
+          <>
+            <Item k="review" disabled={own === 0}>
+              Review scenes in group{n(own)}
+            </Item>
+            <Item k="reviewall" disabled={all === 0}>
+              Review scenes in group and its sub-groups{n(all)}
+            </Item>
+          </>
+        )}
       </Menu>
-      {on && open === "review" && <ReviewQueue title={`Review scenes in ${on.name ?? "sub-group"}`} scope={on.name} scenes={scenesOf(on.id, use)} onHide={close} onUsed={clearTicked} />}
-      {on && open === "edit" && <EditGroupModal groupId={on.id} onHide={close} onSaved={saved} />}
-      {on && open === "move" && <MoveGroupModal groupId={on.id} onHide={close} onSaved={follow} />}
-      {on && open === "merge" && <MergeGroupsModal groupId={on.id} label="Sub-group" onHide={close} onSaved={follow} />}
-      {on && open === "delete" && <DeleteGroupsModal groupId={on.id} onHide={close} onSaved={saved} />}
-      {on && open === "scenes" && <MassEditScenesModal groupId={on.id} ticked={use} onUsed={clearTicked} onHide={close} onSaved={saved} />}
-      {on && open === "mark" && <MarkScenesModal groupId={on.id} onHide={close} />}
-      {on && open === "here" && <MoveHereModal groupId={on.id} onHide={close} />}
-      {on && open === "movescenes" && <MoveScenesModal groupId={on.id} ticked={use} onUsed={clearTicked} onHide={close} onSaved={saved} />}
+      {open === "new" && <NewGroupModal parentId={main.id} lockParent onHide={close} onSaved={created} />}
+      {open === "edit" && <EditGroupModal groupId={on.id} onHide={close} onSaved={saved} />}
+      {open === "mass" && <MassEditGroupsModal mainId={main.id} onHide={close} />}
+      {open === "move" && <MoveGroupModal {...(on.sub ? { groupId: on.id } : { from: subs })} onHide={close} onSaved={follow} />}
+      {open === "merge" && <MergeGroupsModal {...(on.sub ? { groupId: on.id } : { from: subs })} label="Sub-group" onHide={close} onSaved={follow} />}
+      {open === "delete" && <DeleteGroupsModal {...(on.sub ? { groupId: on.id } : { mainId: on.id })} onHide={close} onSaved={saved} />}
+      {open === "scenes" && <MassEditScenesModal {...withTicks} />}
+      {open === "movescenes" && <MoveScenesModal {...withTicks} />}
+      {open === "mark" && <MarkScenesModal groupId={on.id} onHide={close} />}
+      {open === "here" && <MoveHereModal {...scenes} />}
+      {open === "review" && <ReviewQueue title={`Review scenes in ${on.name}`} scenes={(l) => groupScenes(l, on.id)} {...review} />}
+      {open === "reviewall" && (
+        <ReviewQueue title={`Review scenes in ${on.name}${on.sub || use.length ? "" : " and its sub-groups"}`} scenes={scenesOf(on.id, use)} onUsed={clearTicked} {...review} />
+      )}
     </>
   );
 };
 
-// ---------- scene page ----------
-/** Marks the scene at once. Already marked here: it says so. */
-const MarkButton: React.FC<{ sceneId: string }> = ({ sceneId }) => {
-  const [marked, setMarked] = useState<boolean | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    client.getMarks().then((m) => setMarked(m.some((b) => b.from === null && b.sceneIds.includes(sceneId))), () => setMarked(false));
-  }, [sceneId]);
-  const mark = async () => {
-    setMarked(true);
-    setError(null);
-    try {
-      await markScene(client, sceneId);
-      toast(scenesMarked(1)!);
-    } catch (e) {
-      setMarked(false);
-      setError(errorText(e));
-    }
+// ---------- Actions: a scene's page ----------
+export const SceneButton: React.FC<{ scene: { id: string } }> = ({ scene }) => {
+  const [open, setOpen] = useState<Open>(null);
+  /** marked on this page: it will leave all its groups */
+  const [marked, setMarked] = useState(false);
+  const recount = () => void client.getMarks().then((m) => setMarked(m.some((b) => b.from === null && b.sceneIds.includes(scene.id))), () => undefined);
+  const close = () => setOpen(null);
+  const select = (k: string | null) => {
+    if (k !== "mark") return setOpen(k);
+    markScene(client, scene.id).then(
+      () => toast(scenesMarked(1)!),
+      (e) => toast(errorText(e), true),
+    );
   };
   return (
-    <>
-      <Button variant="info" className="gm-entry" disabled={marked !== false} onClick={mark}>
-        <Label text={marked ? "Marked for moving" : "Mark for moving"} />
-      </Button>
-      {error && <span className="text-danger align-self-center">{error}</span>}
-    </>
-  );
-};
-
-export const SceneButton: React.FC<{ scene: { id: string } }> = ({ scene }) => {
-  const [open, setOpen] = useState(false);
-  return (
     <Mount selector=".scene-tabs > div:first-child" className="gm-scene-button">
-      <GroupManagerMenu settings={false} />
-      <Button variant="info" className="gm-entry" onClick={() => setOpen(true)}>
-        <Label text="Manage group(s)" />
-      </Button>
-      <MarkButton sceneId={scene.id} />
-      {open && <SceneGroupsModal sceneId={scene.id} onHide={() => setOpen(false)} />}
+      <Menu id="gm-scene-actions" text="Actions" onSelect={select} onOpen={recount}>
+        <Item k="manage">Manage group(s)</Item>
+        <Item k="move">Move scene</Item>
+        <Item k="mark" disabled={marked}>
+          {marked ? "Marked for moving" : "Mark for moving"}
+        </Item>
+      </Menu>
+      {open === "manage" && <SceneGroupsModal sceneId={scene.id} onHide={close} />}
+      {open === "move" && <MoveSceneModal sceneId={scene.id} onHide={close} />}
     </Mount>
   );
 };

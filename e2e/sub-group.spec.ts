@@ -1,9 +1,9 @@
-// Sub-group Actions: the one picked sub-group.
+// Actions with one sub-group picked.
 import { button, expect, expectAt, field, finish, menu, open, pick, test } from "./helpers";
 
 test("Edit", async ({ page, stash }) => {
   await open(page, stash, "Music/Live");
-  const d = await menu(page, "Sub-group Actions", "Edit");
+  const d = await menu(page, "Actions", "Edit sub-group");
   await field(d, "Name").fill("On stage");
   await field(d, "Description").fill("With an audience");
   await finish(page, d, "Save");
@@ -14,7 +14,7 @@ test("Edit", async ({ page, stash }) => {
 
 test("Move: it becomes a main group", async ({ page, stash }) => {
   await open(page, stash, "Sports/Gym");
-  const d = await menu(page, "Sub-group Actions", "Move");
+  const d = await menu(page, "Actions", "Move sub-group");
   await d.locator(".gm-gs-toggle").click();
   await d.locator(".gm-gs-menu.show").getByRole("button", { name: "Main group", exact: true }).click();
   await finish(page, d, "Move");
@@ -26,7 +26,7 @@ test("Move: it becomes a main group", async ({ page, stash }) => {
 
 test("Merge into: the sub-group with the same name is picked already", async ({ page, stash }) => {
   await open(page, stash, "Nature/Lakes");
-  const d = await menu(page, "Sub-group Actions", "Merge into");
+  const d = await menu(page, "Actions", "Merge sub-group");
   await expect(d.locator(".gm-gs-toggle").nth(1)).toContainText("Travel/Lakes");
   await finish(page, d, "Merge");
   await stash.load();
@@ -37,7 +37,7 @@ test("Merge into: the sub-group with the same name is picked already", async ({ 
 
 test("Mass-edit scenes", async ({ page, stash }) => {
   await open(page, stash, "Travel/Beach");
-  const d = await menu(page, "Sub-group Actions", "Mass-edit scenes");
+  const d = await menu(page, "Actions", "Mass-edit scenes");
   await expect(d.locator("tbody tr")).toHaveCount(3);
   const row = (clip: string) => d.locator("tbody tr", { hasText: clip });
   await row("Beach Day").locator("input").fill("A day at the beach");
@@ -50,7 +50,7 @@ test("Mass-edit scenes", async ({ page, stash }) => {
 
 test("Move scenes: all of them, and the emptied sub-group is deleted", async ({ page, stash }) => {
   await open(page, stash, "Travel/Snow");
-  const d = await menu(page, "Sub-group Actions", "Move scenes");
+  const d = await menu(page, "Actions", "Move scenes");
   await pick(d, 0, "Nature/Forest");
   await d.getByLabel("All", { exact: true }).check();
   await button(d, "Move").click();
@@ -65,7 +65,7 @@ test("Move scenes: all of them, and the emptied sub-group is deleted", async ({ 
 
 test("Move scenes: one scene to a new sub-group", async ({ page, stash }) => {
   await open(page, stash, "Travel/Beach");
-  const d = await menu(page, "Sub-group Actions", "Move scenes");
+  const d = await menu(page, "Actions", "Move scenes");
   await d.locator(".gm-gs-toggle").click();
   await d.locator(".gm-gs-menu.show").getByRole("button", { name: "New sub-group", exact: true }).click();
   await field(d, "Name").fill("Sunbathing");
@@ -78,7 +78,7 @@ test("Move scenes: one scene to a new sub-group", async ({ page, stash }) => {
 
 test("Review scenes in sub-group", async ({ page, stash }) => {
   await open(page, stash, "Pets/Dogs");
-  const d = await menu(page, "Sub-group Actions", "Review scenes in sub-group");
+  const d = await menu(page, "Actions", "Review scenes in sub-group");
   await expect(d.locator(".gm-queue-status")).toHaveText("1 of 2");
   const clip = (await d.locator(".modal-title").innerText()).replace(/^.*: |\.mp4$/g, "");
   await field(d, "Studio").selectOption({ label: "Test Studio B" });
@@ -93,7 +93,7 @@ test("Review scenes in sub-group", async ({ page, stash }) => {
 
 test("Delete: the scenes go to the main group", async ({ page, stash }) => {
   await open(page, stash, "Travel/Snow");
-  const d = await menu(page, "Sub-group Actions", "Delete");
+  const d = await menu(page, "Actions", "Delete sub-group");
   await expect(d.locator(".gm-gs-toggle")).toHaveText("Travel (main group)");
   await finish(page, d, "Delete");
   const snow = stash.group("Travel/Snow").id;
@@ -107,7 +107,7 @@ test("Delete: the scenes go to the main group", async ({ page, stash }) => {
 
 test("Mark for moving", async ({ page, stash }) => {
   await open(page, stash, "Travel/Beach");
-  const d = await menu(page, "Sub-group Actions", "Mark for moving");
+  const d = await menu(page, "Actions", "Mark for moving");
   await d.getByLabel("All", { exact: true }).check();
   await finish(page, d, "Mark");
   expect(await stash.marked()).toEqual(["Travel/Beach: Beach Day, Beach Weekend, Dog Beach"]);
@@ -116,7 +116,7 @@ test("Mark for moving", async ({ page, stash }) => {
 test("Move scenes here: one of the marked scenes, the others stay marked", async ({ page, stash }) => {
   await stash.mark("Travel/Beach", ["Beach Day", "Beach Weekend", "Dog Beach"]);
   await open(page, stash, "Nature/Lakes");
-  const d = await menu(page, "Sub-group Actions", "Move scenes here");
+  const d = await menu(page, "Actions", "Move scenes here");
   await d.getByRole("checkbox", { name: "Beach Day" }).check();
   await button(d, "Move").click();
   await finish(page, d, "Move");
@@ -124,4 +124,14 @@ test("Move scenes here: one of the marked scenes, the others stay marked", async
   expect(stash.groupsOf("Beach Day")).toEqual(["Nature/Lakes"]);
   expect(stash.groupsOf("Dog Beach")).toEqual(["Pets/Dogs", "Travel/Beach"]);
   expect(await stash.marked()).toEqual(["Travel/Beach: Beach Weekend, Dog Beach"]);
+});
+
+test("New sub-group: next to the picked one, in the same main group", async ({ page, stash }) => {
+  await open(page, stash, "Pets/Cats");
+  const d = await menu(page, "Actions", "New sub-group");
+  await field(d, "Name").fill("Birds");
+  await finish(page, d, "Create");
+  await stash.load();
+  expect(stash.parent("Pets/Birds")).toBe("Pets");
+  await expectAt(page, stash, "Pets", "Pets/Birds");
 });

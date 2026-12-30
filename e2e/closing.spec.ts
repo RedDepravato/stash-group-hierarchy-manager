@@ -1,10 +1,10 @@
 // Closing a window with unsaved changes, and what happens after a save that empties a group.
-import { button, chip, dialog, expect, field, finish, menu, open, pick, test } from "./helpers";
+import { button, chip, choose, dialog, expect, field, finish, menu, open, pick, test } from "./helpers";
 
 test("Unsaved changes: ×, Escape and a click outside ask first, Cancel doesn't", async ({ page, stash }) => {
   await open(page, stash);
   const ask = page.getByText("Discard unsaved changes?");
-  let d = await menu(page, "Group Actions", "New group");
+  let d = await menu(page, "Actions", "New group");
   await field(d, "Name").fill("Crafts");
   for (const close of [() => d.locator(".modal-header .close").click(), () => page.keyboard.press("Escape"), () => page.mouse.click(5, 500)]) {
     await close();
@@ -15,7 +15,7 @@ test("Unsaved changes: ×, Escape and a click outside ask first, Cancel doesn't"
   }
   await finish(page, d, "Cancel");
 
-  d = await menu(page, "Group Actions", "New group");
+  d = await menu(page, "Actions", "New group");
   await field(d, "Name").fill("Crafts");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Discard" }).click();
@@ -25,7 +25,7 @@ test("Unsaved changes: ×, Escape and a click outside ask first, Cancel doesn't"
 
 test("Merge's confirm step: Cancel asks too, and nothing is saved", async ({ page, stash }) => {
   await open(page, stash);
-  const d = await menu(page, "Group Actions", "Merge");
+  const d = await menu(page, "Actions", "Merge");
   await pick(d, 0, "Pets");
   await pick(d, 1, "Nature");
   await button(d, "Merge").click();
@@ -39,7 +39,7 @@ test("Merge's confirm step: Cancel asks too, and nothing is saved", async ({ pag
 
 test("Merge's confirm step: Back, and the corrected scenes are kept", async ({ page, stash }) => {
   await open(page, stash);
-  const d = await menu(page, "Group Actions", "Merge");
+  const d = await menu(page, "Actions", "Merge");
   await pick(d, 0, "Sports");
   await pick(d, 1, "Travel");
   await button(d, "Merge").click();
@@ -57,7 +57,7 @@ test("Merge's confirm step: Back, and the corrected scenes are kept", async ({ p
 
 test("A group left empty is offered for deletion, and Keep keeps it", async ({ page, stash }) => {
   await page.goto(`/scenes/${stash.scene("Shelf Build").id}`);
-  await page.getByRole("button", { name: "Manage group(s)" }).click();
+  await choose(page, "Actions", "Manage group(s)");
   const d = await dialog(page);
   await chip(d, "Home", "DIY").click();
   await button(d, "Save").click();

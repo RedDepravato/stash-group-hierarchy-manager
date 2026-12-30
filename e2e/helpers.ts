@@ -88,7 +88,7 @@ export const test = base.extend<{ settings: Record<string, unknown>; stash: Stas
 /** Opens the plugin's page: all groups, a main group, or a main group with one sub-group picked. */
 export async function open(page: Page, stash: Stash, group?: string) {
   await page.goto(`/group-manager${group ? `/${stash.group(group).id}` : ""}`);
-  await expect(page.getByRole("button", { name: "Group Actions", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Actions", exact: true })).toBeVisible();
 }
 
 /** Ticks scenes on the page with Stash's own checkbox on their cards. */
@@ -111,7 +111,7 @@ export async function choose(page: Page, button: string, item: string) {
 export const expectToast = (page: Page, text: string) => expect(page.locator(".gm-toast")).toHaveText(text);
 
 /** Picks an item in one of the plugin's menus and returns the window it opens, once loaded. */
-export async function menu(page: Page, button: "Group Hierarchy" | "Group Actions" | "Sub-group Actions", item: string): Promise<Locator> {
+export async function menu(page: Page, button: "Group Hierarchy" | "Actions", item: string): Promise<Locator> {
   await page.locator(".gm-entry", { hasText: new RegExp(`${button}$`) }).click();
   await page.locator(".gm-menu.show .dropdown-item", { hasText: new RegExp(`^${item}( \\(\\d+( marked| selected)?\\))?$`) }).click();
   return dialog(page);

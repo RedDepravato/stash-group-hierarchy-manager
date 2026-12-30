@@ -1,9 +1,9 @@
-// Group Actions inside a main group: the group itself and its sub-groups.
+// Actions in a main group: the group itself and its sub-groups.
 import { button, expect, expectAt, field, finish, menu, open, pick, test } from "./helpers";
 
 test("Edit", async ({ page, stash }) => {
   await open(page, stash, "Pets");
-  const d = await menu(page, "Group Actions", "Edit");
+  const d = await menu(page, "Actions", "Edit group");
   await field(d, "Name").fill("Animals");
   await field(d, "Description").fill("All of them");
   await finish(page, d, "Save");
@@ -15,7 +15,7 @@ test("Edit", async ({ page, stash }) => {
 
 test("New sub-group", async ({ page, stash }) => {
   await open(page, stash, "Pets");
-  const d = await menu(page, "Group Actions", "New sub-group");
+  const d = await menu(page, "Actions", "New sub-group");
   await field(d, "Name").fill("Birds");
   await finish(page, d, "Create");
   await stash.load();
@@ -25,7 +25,7 @@ test("New sub-group", async ({ page, stash }) => {
 
 test("Mass-edit groups: only this group and its sub-groups", async ({ page, stash }) => {
   await open(page, stash, "Music");
-  const d = await menu(page, "Group Actions", "Mass-edit groups");
+  const d = await menu(page, "Actions", "Mass-edit groups");
   await expect(d.locator("tbody tr")).toHaveCount(6);
   await d.locator(`#gm-row-${stash.group("Music/Practice").id} input`).first().fill("Rehearsal");
   await finish(page, d, "Save");
@@ -35,7 +35,7 @@ test("Mass-edit groups: only this group and its sub-groups", async ({ page, stas
 
 test("Move: a sub-group to a main group that has one with that name", async ({ page, stash }) => {
   await open(page, stash, "Travel");
-  const d = await menu(page, "Group Actions", "Move");
+  const d = await menu(page, "Actions", "Move a sub-group");
   await pick(d, 0, "Travel/Hiking");
   await pick(d, 1, "Sports");
   await button(d, "Move").click();
@@ -48,7 +48,7 @@ test("Move: a sub-group to a main group that has one with that name", async ({ p
 
 test("Merge: a sub-group into another, without a confirm step", async ({ page, stash }) => {
   await open(page, stash, "Travel");
-  const d = await menu(page, "Group Actions", "Merge");
+  const d = await menu(page, "Actions", "Merge sub-groups");
   await pick(d, 0, "Travel/Street Walks");
   await pick(d, 1, "Travel/City Trips");
   await finish(page, d, "Merge");
@@ -60,7 +60,7 @@ test("Merge: a sub-group into another, without a confirm step", async ({ page, s
 
 test("Review scenes in group", async ({ page, stash }) => {
   await open(page, stash, "Travel");
-  const d = await menu(page, "Group Actions", "Review scenes in group");
+  const d = await menu(page, "Actions", "Review scenes in group");
   await expect(d.locator(".gm-queue-status")).toHaveText("1 of 1");
   await expect(d.locator(".modal-title")).toHaveText("Travel: World Map.mp4");
   await field(d, "Title").fill("The whole world");
@@ -71,7 +71,7 @@ test("Review scenes in group", async ({ page, stash }) => {
 
 test("Review scenes in group and its sub-groups", async ({ page, stash }) => {
   await open(page, stash, "Music");
-  const d = await menu(page, "Group Actions", "Review scenes in group and its sub-groups");
+  const d = await menu(page, "Actions", "Review scenes in group and its sub-groups");
   await expect(d.locator(".gm-queue-status")).toHaveText("1 of 8");
   await button(d, "Skip").click();
   await expect(d.locator(".gm-queue-status")).toHaveText("2 of 8 (1 skipped)");
@@ -81,7 +81,7 @@ test("Review scenes in group and its sub-groups", async ({ page, stash }) => {
 
 test("Delete groups: this main group with its sub-groups, scenes end up without a group", async ({ page, stash }) => {
   await open(page, stash, "Pets");
-  const d = await menu(page, "Group Actions", "Delete groups");
+  const d = await menu(page, "Actions", "Delete groups");
   await expect(d.locator("tbody tr")).toHaveCount(3);
   await d.getByLabel("Pets", { exact: true }).check();
   await finish(page, d, "Delete");
@@ -95,7 +95,7 @@ test("Delete groups: this main group with its sub-groups, scenes end up without 
 
 test("Move scenes: from the whole group and from one sub-group", async ({ page, stash }) => {
   await open(page, stash, "Sports");
-  const d = await menu(page, "Group Actions", "Move scenes");
+  const d = await menu(page, "Actions", "Move scenes");
   await pick(d, 1, "Music/Live");
   await expect(d.getByRole("checkbox", { name: "Stadium Concert" })).toBeDisabled();
   await d.getByRole("checkbox", { name: "Lake Swim" }).check();
@@ -114,7 +114,7 @@ test("Move scenes: from the whole group and from one sub-group", async ({ page, 
 
 test("Mark for moving", async ({ page, stash }) => {
   await open(page, stash, "Sports");
-  const d = await menu(page, "Group Actions", "Mark for moving");
+  const d = await menu(page, "Actions", "Mark for moving");
   await d.getByRole("checkbox", { name: "Trail Race" }).check();
   await d.getByRole("checkbox", { name: "Lake Swim" }).check();
   await finish(page, d, "Mark");
@@ -125,7 +125,7 @@ test("Mark for moving", async ({ page, stash }) => {
 test("Move scenes here: marked and found scenes, with a confirm step", async ({ page, stash }) => {
   await stash.mark("Sports", ["Trail Race", "Lake Swim"]);
   await open(page, stash, "Nature");
-  const d = await menu(page, "Group Actions", "Move scenes here");
+  const d = await menu(page, "Actions", "Move scenes here");
   await d.getByLabel("Sports, 2 scenes", { exact: true }).check();
   await d.getByText("Find scenes").click();
   await pick(d, 0, "Pets");

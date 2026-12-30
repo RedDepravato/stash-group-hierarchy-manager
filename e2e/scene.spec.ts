@@ -1,10 +1,10 @@
-// A scene's own page: Manage group(s), and the Group Hierarchy menu.
-import { button, chip, dialog, expect, field, finish, menu, open, test, tile, type Stash } from "./helpers";
+// Actions on a scene's own page.
+import { button, chip, choose, dialog, expect, expectToast, field, finish, menu, open, pick, test, tile, type Stash } from "./helpers";
 import type { Page } from "@playwright/test";
 
 async function manage(page: Page, stash: Stash, clip: string) {
   await page.goto(`/scenes/${stash.scene(clip).id}`);
-  await page.getByRole("button", { name: "Manage group(s)" }).click();
+  await choose(page, "Actions", "Manage group(s)");
   return dialog(page);
 }
 
@@ -40,19 +40,33 @@ test("Manage group(s): + makes a sub-group, + New group a main group", async ({ 
   expect(stash.group("Summer").parentId).toBeNull();
 });
 
-test("Group Hierarchy menu: the review queue opens from here too", async ({ page, stash }) => {
-  await page.goto(`/scenes/${stash.scene("Beach Day").id}`);
-  const d = await menu(page, "Group Hierarchy", "Review ungrouped scenes");
-  await expect(d.locator(".gm-queue-status")).toHaveText("1 of 5");
-  await finish(page, d, "Stop");
+test("Move scene: out of one of its groups, and to a new sub-group", async ({ page, stash }) => {
+  await page.goto(`/scenes/${stash.scene("Trail Race").id}`);
+  let d = await menu(page, "Actions", "Move scene");
+  await expect(d.locator(".gm-gs-toggle").first()).toHaveText("All its groups");
+  await pick(d, 0, "Sports/Running");
+  await pick(d, 1, "Nature");
+  await finish(page, d, "Move");
+  await expectToast(page, "1 scene moved to Nature");
+  await stash.load();
+  expect(stash.groupsOf("Trail Race")).toEqual(["Nature", "Travel/Mountains"]);
+
+  d = await menu(page, "Actions", "Move scene");
+  await d.locator(".gm-gs-toggle").nth(1).click();
+  await d.locator(".gm-gs-menu.show").getByRole("button", { name: "New sub-group", exact: true }).click();
+  await field(d, "Name").fill("Races");
+  await finish(page, d, "Move");
+  await stash.load();
+  expect(stash.groupsOf("Trail Race")).toHaveLength(1);
+  expect(stash.groupsOf("Trail Race")[0]).toMatch(/\/Races$/);
 });
 
 test("Mark for moving: the scene leaves all its groups when it's moved", async ({ page, stash }) => {
   await page.goto(`/scenes/${stash.scene("Gym Warmup").id}`);
-  await page.getByRole("button", { name: "Mark for moving" }).click();
-  await expect(page.getByRole("button", { name: "Marked for moving" })).toBeDisabled();
+  await choose(page, "Actions", "Mark for moving");
+  await expectToast(page, "1 scene marked for moving");
   await open(page, stash, "Archive");
-  const d = await menu(page, "Group Actions", "Move scenes here");
+  const d = await menu(page, "Actions", "Move scenes here");
   await d.getByRole("checkbox", { name: "Gym Warmup" }).check();
   await button(d, "Move").click();
   await finish(page, d, "Move");

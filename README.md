@@ -8,6 +8,7 @@ A Stash plugin that organises your groups into main groups and sub-groups, and m
 - **Its own page** in the top menu, with all your main groups and their sub-groups.
 - **Edit groups:** create, move, merge, delete, or edit many at once.
 - **Move scenes:** tick them on the page and pick where they go. You can also mark scenes in several groups and move them all together.
+- **On a scene's page:** change its groups, move it or mark it, under **Actions**.
 - **Review ungrouped scenes:** go through scenes without a group, one by one, and give each a group.
 - **Group covers:** drawn for you with an icon and a colour, if you want.
 

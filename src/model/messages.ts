@@ -21,3 +21,6 @@ export function groupMoved(before: Library, after: Library, id: string, into?: s
 }
 
 export const join = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(", ") || null;
+
+/** An empty list of a group's scenes. */
+export const noScenes = (sub: boolean) => `No scenes in this ${sub ? "sub-group" : "group"}`;

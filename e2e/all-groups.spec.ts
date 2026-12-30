@@ -3,7 +3,7 @@ import { button, expect, expectAt, field, finish, menu, open, pick, test } from 
 
 test("New group", async ({ page, stash }) => {
   await open(page, stash);
-  const d = await menu(page, "Group Actions", "New group");
+  const d = await menu(page, "Actions", "New group");
   await field(d, "Name").fill("cooking");
   await expect(d.getByText('"Cooking" already exists')).toBeVisible();
   await expect(button(d, "Create")).toBeDisabled();
@@ -17,7 +17,7 @@ test("New group", async ({ page, stash }) => {
 
 test("Mass-edit groups", async ({ page, stash }) => {
   await open(page, stash);
-  const d = await menu(page, "Group Actions", "Mass-edit groups");
+  const d = await menu(page, "Actions", "Mass-edit groups");
   const row = (name: string) => d.locator(`#gm-row-${stash.group(name).id} input`);
   await row("Music").nth(0).fill("Concerts");
   await row("Pets/Dogs").nth(0).fill("Puppies");
@@ -33,7 +33,7 @@ test("Mass-edit groups", async ({ page, stash }) => {
 
 test("Move", async ({ page, stash }) => {
   await open(page, stash);
-  const d = await menu(page, "Group Actions", "Move");
+  const d = await menu(page, "Actions", "Move");
   await pick(d, 0, "Travel");
   await expect(d.getByText("A main group with sub-groups can't be moved")).toBeVisible();
   await pick(d, 0, "Gaming");
@@ -48,7 +48,7 @@ test("Move", async ({ page, stash }) => {
 
 test("Merge: two main groups, with corrected scenes in the confirm step", async ({ page, stash }) => {
   await open(page, stash);
-  const d = await menu(page, "Group Actions", "Merge");
+  const d = await menu(page, "Actions", "Merge");
   await pick(d, 0, "Sports");
   await pick(d, 1, "Travel");
   await button(d, "Merge").click();
@@ -77,7 +77,7 @@ test("Merge: two main groups, with corrected scenes in the confirm step", async 
 
 test("Delete groups: a main group takes its sub-groups with it, scenes go to the picked group", async ({ page, stash }) => {
   await open(page, stash);
-  const d = await menu(page, "Group Actions", "Delete groups");
+  const d = await menu(page, "Actions", "Delete groups");
   await expect(d.locator(".gm-gs-toggle")).toHaveText("<No group (ungrouped)>");
   await d.getByLabel("Pets", { exact: true }).check();
   await expect(d.getByLabel("Pets/Cats")).toBeChecked();

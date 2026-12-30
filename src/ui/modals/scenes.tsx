@@ -2,7 +2,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Form, Spinner } from "react-bootstrap";
 import type { Library } from "../../model/types";
-import type { Pick } from "../../model/marks";
+import { sortScenes, type Pick } from "../../model/marks";
 import { findSibling, nearby, sceneLabel } from "../../model/names";
 import { deleteScene, editScenes, groupScenes, moveScenes, setSceneGroups, ungroupedScenes, type SceneEdit } from "../../actions/scenes";
 import { CloseButton, ConfirmModal, GmModal, useLibrary, useSaver } from "../components/GmModal";
@@ -29,11 +29,6 @@ const StudioSelect: React.FC<{ lib: Library; value: string | null; onChange: (id
   </Form.Control>
 );
 
-const inGroup = (lib: Library, id: string) =>
-  Object.values(lib.scenes)
-    .filter((s) => s.groupIds.includes(id))
-    .sort((a, b) => sceneLabel(a).localeCompare(sceneLabel(b)));
-
 /** Scenes ticked on the page. None: the window has all of the group's. */
 interface Ticked {
   ticked?: string[];
@@ -46,7 +41,7 @@ export const MassEditScenesModal: React.FC<Done & Ticked & { groupId: string }> 
   const { lib, error } = useLibrary();
   const saver = useSaver();
   const [rows, setRows] = useState<Record<string, { title: string; studioId: string | null }>>({});
-  const scenes = useMemo(() => (lib ? inGroup(lib, groupId).filter((s) => !ticked?.length || ticked.includes(s.id)) : []), [lib, groupId]);
+  const scenes = useMemo(() => (lib ? sortScenes(lib, groupScenes(lib, groupId, true)).filter((id) => !ticked?.length || ticked.includes(id)).map((id) => lib.scenes[id]) : []), [lib, groupId]);
   useEffect(() => setRows(Object.fromEntries(scenes.map((s) => [s.id, { title: s.title, studioId: s.studioId }]))), [scenes]);
   const edits: SceneEdit[] = scenes
     .filter((s) => rows[s.id] && (rows[s.id].title !== s.title || rows[s.id].studioId !== s.studioId))
@@ -110,38 +105,105 @@ export const MassEditScenesModal: React.FC<Done & Ticked & { groupId: string }> 
   );
 };
 
-// ---------- Move scenes ----------
+// ---------- Move scenes, and Move scene on a scene's page ----------
 const NEW = "new";
+
+/** Where scenes go: a group, or a new sub-group with a name. */
+function useDestination(lib: Library | null, near: string | null) {
+  const [to, setTo] = useState<string | null>(null);
+  const [main, setMain] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  useEffect(() => {
+    if (lib && near && !main) setMain(lib.groups[near]?.parentId ?? near);
+  }, [lib, near]);
+  const isNew = to === NEW;
+  const taken = lib && isNew && main && name.trim() ? findSibling(lib, main, name) : null;
+  return {
+    to,
+    setTo,
+    main,
+    setMain,
+    name,
+    setName,
+    isNew,
+    taken,
+    ready: isNew ? !!main && !!name.trim() && !taken : !!to,
+    /** for the action */
+    input: () => (isNew ? { newGroup: { name, parentId: main! } } : { toId: to! }),
+    /** its full name, "" until it has one */
+    label: !lib ? "" : isNew ? (main && name.trim() ? `${lib.groups[main].name}/${name.trim()}` : "") : to ? lib.groups[to].name : "",
+  };
+}
+
+const Fixed: React.FC<{ text: string }> = ({ text }) => (
+  <div className="form-control-plaintext">
+    <b>{text}</b>
+  </div>
+);
+
+/** From (the children) → To, and a new sub-group's fields under them. `near`: the group whose sub-groups are listed first. */
+const FromTo: React.FC<{ lib: Library; to: ReturnType<typeof useDestination>; near: string | null; exclude?: string[]; onKey: (e: React.KeyboardEvent) => void; children: React.ReactNode }> = ({ lib, to: d, near, exclude, onKey, children }) => (
+  <>
+    <div className="gm-from-to">
+      <div>
+        <Form.Label>From</Form.Label>
+        {children}
+      </div>
+      <div className="gm-mt-arrow">→</div>
+      <div>
+        <Form.Label>To</Form.Label>
+        <GroupSelect
+          lib={lib}
+          value={d.to}
+          onChange={d.setTo}
+          exclude={exclude ?? [near].filter((id): id is string => !!id && !!lib.groups[id].parentId)}
+          extra={{ value: NEW, label: "New sub-group" }}
+          first={near ? nearby(lib, near).filter((id) => !exclude?.includes(id)) : []}
+          counts
+        />
+      </div>
+    </div>
+    {d.isNew && (
+      <div className="gm-ab-pick">
+        <Form.Group>
+          <Form.Label>Main group</Form.Label>
+          <GroupSelect lib={lib} value={d.main} onChange={d.setMain} only="mains" counts />
+        </Form.Group>
+        <Form.Group>
+          <Form.Label>Name</Form.Label>
+          <Form.Control className="text-input" autoFocus value={d.name} isInvalid={!!d.taken} onKeyDown={onKey} onChange={(e: React.ChangeEvent<HTMLInputElement>) => d.setName(e.target.value)} />
+          {d.taken && <Form.Control.Feedback type="invalid">"{d.taken.name}" already exists</Form.Control.Feedback>}
+        </Form.Group>
+      </div>
+    )}
+  </>
+);
 
 export const MoveScenesModal: React.FC<Done & Ticked & { groupId: string }> = ({ onHide, onSaved, groupId, ticked: preset = [], onUsed }) => {
   const { lib, error } = useLibrary();
   const saver = useSaver();
   const [ticked, setTicked] = useState<Pick[]>(() => preset.map((sceneId) => ({ sceneId, from: groupId })));
   const [from, setFrom] = useState(groupId);
-  const [to, setTo] = useState<string | null>(null);
-  const [main, setMain] = useState<string | null>(null);
-  const [name, setName] = useState("");
+  const dest = useDestination(lib, groupId);
+  const { to } = dest;
   useEffect(() => {
     if (!lib) return;
-    if (!main) setMain(lib.groups[groupId]?.parentId ?? groupId);
     // ticked on the page, but no longer in the group
     const own = new Set(groupScenes(lib, groupId, true));
     setTicked((t) => t.filter((p) => own.has(p.sceneId)));
   }, [lib]);
-  const isNew = to === NEW;
-  const taken = lib && isNew && main && name.trim() ? findSibling(lib, main, name) : null;
   /** scenes in the picked group already */
   const there = (id: string) => !!lib && !!to && lib.scenes[id].groupIds.includes(to);
   const picks = ticked.filter((p) => lib?.scenes[p.sceneId] && !there(p.sceneId));
   const changed = ticked.map((p) => p.sceneId + p.from).sort().join() !== preset.map((id) => id + groupId).sort().join();
   const subs = lib?.groups[groupId]?.subIds ?? [];
-  const ready = picks.length > 0 && (isNew ? !!main && !!name.trim() && !taken : !!to);
+  const ready = picks.length > 0 && dest.ready;
   // the target's id from the move itself: after "Delete" on the emptied groups, the result is the delete's
   const target = useRef<string | null>(null);
   const save = () =>
     saver.run(
       async (ctx) => {
-        const r = await moveScenes(ctx, isNew ? { picks, newGroup: { name, parentId: main! } } : { picks, toId: to! });
+        const r = await moveScenes(ctx, { picks, ...dest.input() });
         target.current = r.value;
         onUsed?.();
         return r;
@@ -172,54 +234,61 @@ export const MoveScenesModal: React.FC<Done & Ticked & { groupId: string }> = ({
     >
       {lib && (
         <>
-          <div className="gm-from-to">
-            <div>
-              <Form.Label>From</Form.Label>
-              {subs.length ? (
-                <GroupSelect lib={lib} value={from} onChange={(id) => setFrom(id ?? groupId)} ids={[groupId, ...subs]} base={groupId} counts />
-              ) : (
-                <div className="form-control-plaintext">
-                  <b>{lib.groups[groupId].name}</b>
-                </div>
-              )}
-            </div>
-            <div className="gm-mt-arrow">→</div>
-            <div>
-              <Form.Label>To</Form.Label>
-              <GroupSelect
-                lib={lib}
-                value={to}
-                onChange={setTo}
-                exclude={[groupId].filter((id) => lib.groups[id].parentId)}
-                extra={{ value: NEW, label: "New sub-group" }}
-                first={nearby(lib, groupId)}
-                counts
-              />
-            </div>
-          </div>
-          {isNew && (
-            <div className="gm-ab-pick">
-              <Form.Group>
-                <Form.Label>Main group</Form.Label>
-                <GroupSelect lib={lib} value={main} onChange={setMain} only="mains" counts />
-              </Form.Group>
-              <Form.Group>
-                <Form.Label>Name</Form.Label>
-                <Form.Control
-                  className="text-input"
-                  autoFocus
-                  value={name}
-                  isInvalid={!!taken}
-                  onKeyDown={onEnter(save, ready)}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value)}
-                />
-                {taken && <Form.Control.Feedback type="invalid">"{taken.name}" already exists</Form.Control.Feedback>}
-              </Form.Group>
-            </div>
-          )}
+          <FromTo lib={lib} to={dest} near={groupId} onKey={onEnter(save, ready)}>
+            {subs.length ? <GroupSelect lib={lib} value={from} onChange={(id) => setFrom(id ?? groupId)} ids={[groupId, ...subs]} base={groupId} counts /> : <Fixed text={lib.groups[groupId].name} />}
+          </FromTo>
           <FindScenes lib={lib} from={from} picks={picks} onPicks={setTicked} off={there} />
-          <ChosenScenes lib={lib} to={isNew ? (main && name.trim() ? `${lib.groups[main].name}/${name.trim()}` : "") : to ? lib.groups[to].name : ""} picks={picks} onPicks={setTicked} />
+          <ChosenScenes lib={lib} to={dest.label} picks={picks} onPicks={setTicked} />
         </>
+      )}
+    </GmModal>
+  );
+};
+
+const ALL = "all";
+
+/** One scene, on its own page: out of one of its groups, or all of them, and into another. */
+export const MoveSceneModal: React.FC<{ sceneId: string; onHide: () => void }> = ({ sceneId, onHide }) => {
+  const { lib, error } = useLibrary();
+  const saver = useSaver();
+  const own = lib?.scenes[sceneId]?.groupIds.filter((id) => lib.groups[id]) ?? [];
+  const [from, setFrom] = useState(ALL);
+  const only = own.length === 1 ? own[0] : from === ALL ? null : from;
+  const dest = useDestination(lib, only ?? own[0] ?? null);
+  // the group it leaves can't be where it goes
+  const ready = dest.ready && dest.to !== only;
+  const save = () =>
+    saver.run(
+      (ctx) => moveScenes(ctx, { picks: [{ sceneId, from: only }], ...dest.input() }),
+      onHide,
+      (r) => scenesMoved(r.log.scenes.length, r.library.groups[r.value].name),
+    );
+  return (
+    <GmModal
+      className="gm-pair"
+      title={lib?.scenes[sceneId] ? `Move ${sceneLabel(lib.scenes[sceneId])}` : "Move scene"}
+      onHide={onHide}
+      dirty={!!dest.to || from !== ALL}
+      saver={saver}
+      loading={!lib}
+      loadError={error}
+      footer={
+        <>
+          <CloseButton />
+          <Button onClick={save} disabled={!ready}>
+            Move
+          </Button>
+        </>
+      }
+    >
+      {lib && (
+        <FromTo lib={lib} to={dest} near={only ?? own[0] ?? null} exclude={only ? [only] : []} onKey={onEnter(save, ready)}>
+          {own.length > 1 ? (
+            <GroupSelect lib={lib} value={from} onChange={(id) => setFrom(id ?? ALL)} ids={own} base={ALL} extra={{ value: ALL, label: "All its groups" }} />
+          ) : (
+            <Fixed text={own.length ? lib.groups[own[0]].name : "No group"} />
+          )}
+        </FromTo>
       )}
     </GmModal>
   );
