@@ -69,6 +69,12 @@ export async function refreshSettings(): Promise<void> {
 /** Stash's filter for a main group's scenes in none of its sub-groups. */
 export const looseFilter = (mainId: string, subs: string[]) => ({ groups: { value: [mainId], excludes: subs, modifier: "INCLUDES", depth: 0 } });
 
+/** The scenes that match a filter and a search. */
+export async function sceneIds(filter: Record<string, unknown>, q: string): Promise<string[]> {
+  const d = await exec("query($f: SceneFilterType, $q: String) { findScenes(scene_filter: $f, filter: { q: $q, per_page: -1 }) { scenes { id } } }", { f: filter, q });
+  return (d.findScenes.scenes as { id: string }[]).map((s) => s.id);
+}
+
 /** How many scenes match a scene filter (one count query, no scenes loaded). */
 export async function countScenes(filter: Record<string, unknown>): Promise<number> {
   const d = await exec("query($f: SceneFilterType) { findScenes(scene_filter: $f, filter: { per_page: 0 }) { count } }", { f: filter });

@@ -125,6 +125,7 @@ test("Move scenes: from the whole group and from one sub-group", async ({ page, 
   await d.getByRole("checkbox", { name: "Gym Warmup" }).check();
   await expect(d.locator(".gm-here-pills .gm-pill")).toHaveText([/Gym Warmup/, /Lake Swim/]);
   await button(d, "Move").click();
+  await button(d, "Move").click();
   await expect(d.getByLabel("Sports/Swimming")).toBeChecked();
   await finish(page, d, "Keep");
   await stash.load();
@@ -132,6 +133,34 @@ test("Move scenes: from the whole group and from one sub-group", async ({ page, 
   expect(stash.groupsOf("Gym Warmup")).toEqual(["Music/Live", "Sports/Gym"]);
   expect(stash.groupsOf("Stadium Concert")).toEqual(["Music/Live", "Sports/Live"]);
   await expectAt(page, stash, "Sports");
+});
+
+test("Move scenes: the sub-groups a scene leaves are crossed out, in the list and the confirm step", async ({ page, stash }) => {
+  await open(page, stash, "Travel");
+  const d = await menu(page, "Actions", "Move scenes");
+  await pick(d, 1, "Travel/Asia");
+  const row = d.locator(".gm-scene-row", { hasText: "Beach Weekend" });
+  await expect(row.locator(".gm-chip")).toHaveCount(2);
+  await expect(row.locator(".gm-struck")).toHaveCount(0);
+  await row.getByRole("checkbox").check();
+  await expect(row.locator(".gm-struck")).toHaveCount(2);
+  await button(d, "Move").click();
+  await expect(d.locator("tbody .gm-struck")).toHaveText(["Travel/Beach", "Travel/Weekends"]);
+  await button(d, "Back").click();
+  await expect(row.getByRole("checkbox")).toBeChecked();
+});
+
+test("Move: Rename and Merge stay in place when a new name is typed", async ({ page, stash }) => {
+  await open(page, stash, "Travel");
+  const d = await menu(page, "Actions", "Move a sub-group");
+  await pick(d, 0, "Travel/Hiking");
+  await pick(d, 1, "Sports");
+  await button(d, "Move").click();
+  const buttons = d.locator(".modal-footer button");
+  await expect(buttons).toHaveText(["Back", "Rename", "Merge"]);
+  await d.locator(".modal-body input").fill("Long walks");
+  await expect(buttons).toHaveText(["Back", "Rename", "Merge"]);
+  await expect(button(d, "Rename")).toHaveClass(/btn-primary/);
 });
 
 test("Mark for moving", async ({ page, stash }) => {

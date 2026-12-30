@@ -57,4 +57,13 @@ export function hereEdits(lib: Library, toId: string, picks: Pick[]): { id: stri
     });
 }
 
+/** Picked in a main group while the page shows only some of its sub-groups (`subs`): each scene leaves those, not the others. */
+export const narrowPicks = (lib: Library, picks: Pick[], mainId: string, subs: string[]): Pick[] =>
+  !subs.length ? picks : picks.flatMap((p) => (p.from !== mainId ? [p] : subs.filter((s) => lib.scenes[p.sceneId].groupIds.includes(s)).map((from) => ({ sceneId: p.sceneId, from }))));
+
+/** scene -> the groups it leaves when the picks go to `toId` (null: not picked yet) */
+export function leaving(lib: Library, toId: string | null, picks: Pick[]): Record<string, string[]> {
+  return Object.fromEntries(hereEdits(lib, toId ?? "", picks).map((e) => [e.id, lib.scenes[e.id].groupIds.filter((g) => !e.groupIds.includes(g))]));
+}
+
 export const sortScenes = (lib: Library, ids: string[]): string[] => [...ids].sort((a, b) => sceneLabel(lib.scenes[a]).localeCompare(sceneLabel(lib.scenes[b])));

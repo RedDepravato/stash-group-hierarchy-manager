@@ -695,8 +695,13 @@ const PreviewRows: React.FC<PreviewProps> = ({ lib, fromId, intoId, move, counts
 };
 
 // ---------- scenes to pick ----------
-/** One scene with a checkbox and its picture. `group`: a second column. */
-export const SceneCheck: React.FC<{ id: string; scene: Scene; checked: boolean; group?: string; disabled?: boolean; onToggle: () => void; onRemove?: () => void }> = ({ id, scene, checked, group, disabled, onToggle, onRemove }) => (
+export interface ScenePill {
+  name: string;
+  gone: boolean;
+}
+
+/** One scene with a checkbox and its picture. `group`: a second column, `pills`: its sub-groups, the ones it leaves crossed out. */
+export const SceneCheck: React.FC<{ id: string; scene: Scene; checked: boolean; group?: string; pills?: ScenePill[]; disabled?: boolean; onToggle: () => void; onRemove?: () => void }> = ({ id, scene, checked, group, pills, disabled, onToggle, onRemove }) => (
   <div className={`gm-scene-row${disabled ? " gm-off" : ""}`}>
     <Form.Check
       id={id}
@@ -712,12 +717,21 @@ export const SceneCheck: React.FC<{ id: string; scene: Scene; checked: boolean; 
       onChange={onToggle}
     />
     {group !== undefined && <div className="gm-scene-group">{group}</div>}
+    {!!pills?.length && (
+      <div className="gm-scene-subs">
+        {pills.map((p) => (
+          <span key={p.name} className={`gm-chip${p.gone ? " text-danger gm-struck" : ""}`}>
+            {p.name}
+          </span>
+        ))}
+      </div>
+    )}
     {onRemove && <RemoveMark name={sceneLabel(scene)} onClick={onRemove} />}
   </div>
 );
 
 /** Scenes to pick from, with All on top. `off`: shown, but can't be picked. */
-export const SceneList: React.FC<{ lib: Library; ids: string[]; picked: string[]; onChange: (ids: string[]) => void; off?: (id: string) => boolean }> = ({ lib, ids, picked, onChange, off }) => {
+export const SceneList: React.FC<{ lib: Library; ids: string[]; picked: string[]; onChange: (ids: string[]) => void; off?: (id: string) => boolean; pills?: (id: string) => ScenePill[] }> = ({ lib, ids, picked, onChange, off, pills }) => {
   const free = off ? ids.filter((id) => !off(id)) : ids;
   const all = free.length > 0 && picked.length === free.length;
   return (
@@ -730,6 +744,7 @@ export const SceneList: React.FC<{ lib: Library; ids: string[]; picked: string[]
             id={`gm-s-${id}`}
             scene={lib.scenes[id]}
             disabled={off?.(id)}
+            pills={pills?.(id)}
             checked={picked.includes(id)}
             onToggle={() => onChange(picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id])}
           />

@@ -2,10 +2,10 @@
 import React, { useMemo } from "react";
 import { Form } from "react-bootstrap";
 import type { Library } from "../../model/types";
-import { sortScenes, type Pick } from "../../model/marks";
+import { leaving, sortScenes, type Pick } from "../../model/marks";
 import type { PickOptions } from "../../model/pickList";
 import { noScenes } from "../../model/messages";
-import { sceneLabel } from "../../model/names";
+import { sceneLabel, shortName } from "../../model/names";
 import { scenesIn } from "../../actions/scenes";
 import { GroupSelect, SceneList } from "./shared";
 
@@ -30,10 +30,20 @@ export const FindScenes: React.FC<{
   loose?: boolean;
   picks: Pick[];
   onPicks: (picks: Pick[]) => void;
+  /** only these of them */
+  only?: string[];
+  /** where the picks go, once picked: the sub-groups a scene leaves are crossed out */
+  to?: string | null;
+  /** the picks as they're saved, if that's not `picks` */
+  narrow?: (picks: Pick[]) => Pick[];
   /** scenes that can't be ticked */
   off: (id: string) => boolean;
-}> = ({ lib, from, onFrom, groups, loose, picks, onPicks, off }) => {
-  const found = useMemo(() => (from ? sortScenes(lib, scenesIn(lib, from, loose)) : []), [lib, from, loose]);
+}> = ({ lib, from, onFrom, groups, loose, only, to = null, narrow = (p) => p, picks, onPicks, off }) => {
+  const found = useMemo(() => (from ? sortScenes(lib, scenesIn(lib, from, loose)).filter((id) => !only || only.includes(id)) : []), [lib, from, loose, only]);
+  const gone = leaving(lib, to, narrow(picks));
+  const main = from && (lib.groups[from].parentId ?? from);
+  /** the scene's sub-groups in this main group */
+  const pills = (id: string) => lib.scenes[id].groupIds.filter((g) => lib.groups[g]?.parentId === main).map((g) => ({ name: shortName(lib, lib.groups[g]), gone: !!gone[id]?.includes(g) }));
   return (
     <>
       {onFrom && (
@@ -45,7 +55,7 @@ export const FindScenes: React.FC<{
       {from && !found.length && <p className="mb-0">{noScenes(!!lib.groups[from].parentId, loose)}</p>}
       {found.length > 0 && (
         <div className="gm-here-list">
-          <SceneList lib={lib} ids={found} off={off} picked={pickedOf(picks, from, found)} onChange={(ids) => onPicks(withPicks(picks, from, found, ids))} />
+          <SceneList lib={lib} ids={found} off={off} pills={pills} picked={pickedOf(picks, from, found)} onChange={(ids) => onPicks(withPicks(picks, from, found, ids))} />
         </div>
       )}
     </>

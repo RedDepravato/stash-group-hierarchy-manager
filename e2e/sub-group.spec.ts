@@ -66,6 +66,7 @@ test("Move scenes: all of them, and the emptied sub-group is deleted", async ({ 
   await pick(d, 1, "Nature/Forest");
   await d.getByLabel("All", { exact: true }).check();
   await button(d, "Move").click();
+  await button(d, "Move").click();
   await expect(d.getByText("Empty groups")).toBeVisible();
   await expect(d.getByLabel("Travel/Snow")).toBeChecked();
   await finish(page, d, "Delete");
@@ -82,6 +83,7 @@ test("Move scenes: one scene to a new sub-group", async ({ page, stash }) => {
   await d.locator(".gm-gs-menu.show").getByRole("button", { name: "New sub-group", exact: true }).click();
   await field(d, "Name").fill("Sunbathing");
   await d.getByLabel("Beach Day").check();
+  await button(d, "Move").click();
   await finish(page, d, "Move");
   await stash.load();
   expect(stash.groupsOf("Beach Day")).toEqual(["Travel/Sunbathing"]);

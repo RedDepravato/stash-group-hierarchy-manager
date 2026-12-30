@@ -415,8 +415,8 @@ export const MoveGroupModal: React.FC<Done & { groupId?: string; from?: string[]
         clash ? (
           <>
             <CloseButton label="Back" back={() => setClash(null)} />
-            {edited ? mergeButton : renameButton}
-            {edited ? renameButton : mergeButton}
+            {renameButton}
+            {mergeButton}
           </>
         ) : (
           <>

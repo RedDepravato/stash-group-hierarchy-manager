@@ -1,5 +1,6 @@
 // The plugin's page itself: tiles, chips and addresses.
-import { expect, expectAt, finish, menu, open, pick, test } from "./helpers";
+import { button, choose, expect, expectAt, expectToast, finish, menu, open, pick, test } from "./helpers";
+import type { Page } from "@playwright/test";
 
 test("Main groups as tiles, with their sub-groups behind the caret", async ({ page, stash }) => {
   await page.goto("/");
@@ -69,8 +70,44 @@ test("Scenes in main group only: just the main group's own scenes, on the page a
   await expect(d.locator(".gm-scene-row")).toHaveCount(1);
   await d.getByRole("checkbox", { name: "World Map" }).check();
   await pick(d, 0, "Travel/Museums");
+  await button(d, "Move").click();
   await finish(page, d, "Move");
   await expect(page.getByText("No scenes without a sub-group")).toBeVisible();
   await stash.load();
   expect(stash.groupsOf("World Map")).toEqual(["Travel/Museums"]);
+});
+
+const item = async (page: Page, text: string) => {
+  await page.locator(".gm-entry", { hasText: /Actions/ }).click();
+  await expect(page.locator(".gm-menu.show").getByText(text, { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+};
+
+test("Actions follow the search: only the scenes the page shows", async ({ page, stash }) => {
+  await open(page, stash, "Travel");
+  await page.locator(".gm-page .filtered-list-toolbar input").first().fill("beach");
+  await expect(page.locator(".scene-card")).toHaveCount(3);
+  await item(page, "Mass-edit 3 scenes");
+  const d = await menu(page, "Actions", "Move 3 scenes");
+  await expect(d.locator(".gm-scene-row")).toHaveCount(3);
+  await expect(d.locator(".gm-here-pills .gm-pill")).toHaveText([/Beach Day/, /Beach Weekend/, /Dog Beach/]);
+});
+
+test("Actions follow several sub-groups: scenes leave only those", async ({ page, stash }) => {
+  const url = `/group-manager/${stash.group("Travel").id}/${stash.group("Travel/Beach").id},${stash.group("Travel/Hiking").id}`;
+  await page.goto(url);
+  const n = await page.locator(".scene-card").first().waitFor().then(() => page.locator(".scene-card").count());
+  await choose(page, "Actions", `Mark ${n} scenes for moving`);
+  await expectToast(page, `${n} scenes marked for moving`);
+  expect((await stash.marked()).map((m) => m.split(":")[0]).sort()).toEqual(["Travel/Beach", "Travel/Hiking"]);
+
+  const d = await menu(page, "Actions", `Move ${n} scenes`);
+  await expect(d.locator(".gm-scene-row")).toHaveCount(n);
+  await pick(d, 0, "Archive");
+  await button(d, "Move").click();
+  await button(d, "Move").click();
+  await finish(page, d, "Keep");
+  await stash.load();
+  expect(stash.groupsOf("Beach Day")).toEqual(["Archive"]);
+  expect(stash.groupsOf("Beach Weekend")).toEqual(["Archive", "Travel/Weekends"]);
 });

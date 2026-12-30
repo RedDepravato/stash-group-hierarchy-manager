@@ -41,3 +41,24 @@ test("Review ungrouped scenes: save and next, skip, delete, stop", async ({ page
   expect(await clip()).toBe(second);
   await finish(page, d, "Stop");
 });
+
+test("Skip and Delete questions: Enter is the button in the question, and never saves", async ({ page, stash }) => {
+  await open(page, stash, "Pets");
+  const d = await menu(page, "Actions", "Review scenes in group and its sub-groups");
+  const status = d.locator(".gm-queue-status");
+  await chip(d, "Home", "DIY").click();
+  await button(d, "Skip").click();
+  await expect(page.locator(".gm-confirm-modal")).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(status).toHaveText("2 of 3 (1 skipped)");
+  await chip(d, "Home", "DIY").click();
+  const clip = (await d.locator(".modal-title").innerText()).replace(/^.*: |\.mp4$/g, "");
+  await button(d, "Delete").click();
+  await expect(page.locator(".gm-confirm-modal")).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(status).toHaveText("3 of 3 (1 skipped)");
+  await finish(page, d, "Stop");
+  await stash.load();
+  expect(() => stash.scene(clip)).toThrow();
+  expect(Object.values(stash.lib.scenes).filter((s) => s.groupIds.includes(stash.group("Home/DIY").id))).toHaveLength(1);
+});

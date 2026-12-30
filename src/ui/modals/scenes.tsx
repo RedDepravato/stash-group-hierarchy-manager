@@ -2,12 +2,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, Form, Spinner } from "react-bootstrap";
 import type { Library, Scene } from "../../model/types";
-import { sortScenes, type Pick } from "../../model/marks";
+import { leaving, narrowPicks, sortScenes, type Pick } from "../../model/marks";
 import { findSibling, nearby, sceneLabel } from "../../model/names";
 import { deleteScene, editScenes, moveScenes, scenesIn, setSceneGroups, ungroupedScenes, type SceneEdit } from "../../actions/scenes";
 import { CloseButton, ConfirmModal, GmModal, useLibrary, useSaver } from "../components/GmModal";
 import { GmTable, GroupPicker, GroupSelect, GroupTree, SubPick, type Among } from "../components/shared";
 import { ChosenScenes, FindScenes } from "../components/FindScenes";
+import { MoveConfirm } from "../components/MoveConfirm";
 import { PluginApi } from "../../shim/api";
 import { createGroup } from "../../actions/groups";
 import { scenesMoved, scenesSaved } from "../../model/messages";
@@ -214,11 +215,13 @@ const FromTo: React.FC<{ lib: Library; to: ReturnType<typeof useDestination>; ne
   </>
 );
 
-export const MoveScenesModal: React.FC<Done & Ticked & Among & { groupId: string }> = ({ onHide, onSaved, groupId, among, ticked: preset = [], loose, onUsed }) => {
+/** `only`: the page shows just these of the group's scenes. `several`: it shows these sub-groups, which are what the scenes leave. */
+export const MoveScenesModal: React.FC<Done & Ticked & Among & { groupId: string; only?: string[]; several?: string[] }> = ({ onHide, onSaved, groupId, among, ticked: preset = [], loose, only, several = [], onUsed }) => {
   const { lib, error } = useLibrary();
   const saver = useSaver();
   const [ticked, setTicked] = useState<Pick[]>(() => preset.map((sceneId) => ({ sceneId, from: groupId })));
   const [from, setFrom] = useState(groupId);
+  const [confirm, setConfirm] = useState(false);
   const dest = useDestination(lib, groupId);
   const { to } = dest;
   useEffect(() => {
@@ -235,6 +238,8 @@ export const MoveScenesModal: React.FC<Done & Ticked & Among & { groupId: string
   /** what From lists */
   const froms = !lib ? [] : main ? [groupId, ...lib.groups[groupId].subIds] : (among ?? []);
   const ready = picks.length > 0 && dest.ready;
+  const narrow = (ps: Pick[]) => (lib ? narrowPicks(lib, ps, groupId, several) : ps);
+  const chosen = lib ? sortScenes(lib, [...new Set(picks.map((p) => p.sceneId))]) : [];
   const pickFrom = (id: string | null) => {
     setFrom(id ?? groupId);
     if (!main && to === (id ?? groupId)) dest.setTo(null);
@@ -244,7 +249,7 @@ export const MoveScenesModal: React.FC<Done & Ticked & Among & { groupId: string
   const save = () =>
     saver.run(
       async (ctx) => {
-        const r = await moveScenes(ctx, { picks, ...dest.input() });
+        const r = await moveScenes(ctx, { picks: narrow(picks), ...dest.input() });
         target.current = r.value;
         onUsed?.();
         return r;
@@ -266,19 +271,26 @@ export const MoveScenesModal: React.FC<Done & Ticked & Among & { groupId: string
       loadError={error}
       footer={
         <>
-          <CloseButton />
-          <Button onClick={save} disabled={!ready}>
+          {confirm && (
+            <Button variant="secondary" onClick={() => setConfirm(false)}>
+              Back
+            </Button>
+          )}
+          <CloseButton asks={confirm} />
+          {/* detail: the second click of a double-click must not run through the confirm step */}
+          <Button onClick={(e: React.MouseEvent) => (confirm ? e.detail < 2 && save() : setConfirm(true))} disabled={!ready}>
             Move
           </Button>
         </>
       }
     >
-      {lib && (
+      {lib && confirm && <MoveConfirm lib={lib} to={dest.label} ids={chosen} leaves={leaving(lib, dest.isNew ? null : to, narrow(picks))} />}
+      {lib && !confirm && (
         <>
-          <FromTo lib={lib} to={dest} near={groupId} exclude={main ? [] : [from]} onKey={onEnter(save, ready)}>
-            {froms.length > 1 && !loose ? <GroupSelect lib={lib} value={from} onChange={pickFrom} ids={froms} base={groupId} counts /> : <Fixed text={lib.groups[groupId].name + (loose ? " (main group only)" : "")} />}
+          <FromTo lib={lib} to={dest} near={groupId} exclude={main ? [] : [from]} onKey={onEnter(() => setConfirm(true), ready)}>
+            {froms.length > 1 && !loose && !only ? <GroupSelect lib={lib} value={from} onChange={pickFrom} ids={froms} base={groupId} counts /> : <Fixed text={several.length ? several.map((id) => lib.groups[id]?.name).join(", ") : lib.groups[groupId].name + (loose ? " (main group only)" : "")} />}
           </FromTo>
-          <FindScenes lib={lib} from={from} loose={loose} picks={picks} onPicks={setTicked} off={there} />
+          <FindScenes lib={lib} from={from} loose={loose} only={only} to={dest.isNew ? null : to} narrow={narrow} picks={picks} onPicks={setTicked} off={there} />
           <ChosenScenes lib={lib} to={dest.label} picks={picks} onPicks={setTicked} />
         </>
       )}
@@ -462,11 +474,11 @@ export const SceneGroupsModal: React.FC<Done & { sceneId: string; queue?: QueueP
   };
   // the queue: Enter = Save and next, unless a field or button has the focus
   const enter = useRef(() => {});
-  enter.current = () => dirty && !saver.saving && !newMain && !queue?.closing && save();
+  enter.current = () => dirty && !saver.saving && !newMain && !askSkip && !askDelete && !queue?.closing && save();
   useEffect(() => {
     if (!queue) return;
     const h = (e: KeyboardEvent) => {
-      if (e.key !== "Enter" || typing(e.target)) return;
+      if (e.key !== "Enter" || e.defaultPrevented || typing(e.target)) return;
       e.preventDefault();
       enter.current();
     };

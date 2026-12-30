@@ -2,16 +2,17 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Button, Form, Nav } from "react-bootstrap";
 import type { Library } from "../../model/types";
-import { liveMarks, parentsIn, removeMarks, sortScenes, type Batch, type Pick } from "../../model/marks";
-import { sceneLabel, shortName } from "../../model/names";
+import { leaving, liveMarks, parentsIn, removeMarks, sortScenes, type Batch, type Pick } from "../../model/marks";
+import { shortName } from "../../model/names";
 import { groupsInScope } from "../../actions/groups";
 import { markScenes, moveScenesHere, scenesIn } from "../../actions/scenes";
 import { CloseButton, GmModal, useLibrary, useSaver } from "../components/GmModal";
 import { ChosenScenes, FindScenes, pickedOf, withPicks } from "../components/FindScenes";
-import { GmTable, SceneCheck, SectionHeader, SubPick, type Among } from "../components/shared";
+import { MoveConfirm } from "../components/MoveConfirm";
+import { SceneCheck, SectionHeader, SubPick, type Among } from "../components/shared";
 import { scenesMarked, scenesMoved } from "../../model/messages";
 import { toast } from "../toast";
-import { client, errorText, sceneInfo, type SceneInfo } from "../stash";
+import { client, errorText } from "../stash";
 import type { Done } from "./groups";
 
 const has = (picks: Pick[], sceneId: string, from: string | null) => picks.some((p) => p.sceneId === sceneId && p.from === from);
@@ -250,56 +251,12 @@ export const MoveHereModal: React.FC<Done & Among & { groupId: string }> = ({ gr
               <p>No scenes are marked for moving</p>
             ))}
           {tab === "find" && (
-            <FindScenes lib={lib} from={find} onFrom={setFind} groups={{ exclude: [groupId].filter((id) => lib.groups[id].parentId) }} picks={picks} onPicks={setPicks} off={here} />
+            <FindScenes lib={lib} from={find} onFrom={setFind} groups={{ exclude: [groupId].filter((id) => lib.groups[id].parentId) }} to={groupId} picks={picks} onPicks={setPicks} off={here} />
           )}
           <ChosenScenes lib={lib} to={target} picks={picks} onPicks={setPicks} />
         </>
       )}
-      {lib && confirm && <HereConfirm lib={lib} toId={groupId} ids={chosen} />}
+      {lib && confirm && <MoveConfirm lib={lib} to={target} ids={chosen} leaves={leaving(lib, groupId, picks)} />}
     </GmModal>
-  );
-};
-
-const length = (sec: number) => {
-  const t = Math.round(sec), two = (n: number) => String(n).padStart(2, "0");
-  return t >= 3600 ? `${Math.floor(t / 3600)}:${two(Math.floor(t / 60) % 60)}:${two(t % 60)}` : `${Math.floor(t / 60)}:${two(t % 60)}`;
-};
-
-/** The confirm step: the picked scenes, with every group they're in now. */
-const HereConfirm: React.FC<{ lib: Library; toId: string; ids: string[] }> = ({ lib, toId, ids }) => {
-  const [info, setInfo] = useState<Record<string, SceneInfo>>({});
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    sceneInfo(ids).then(setInfo, (e) => setError(errorText(e)));
-  }, []);
-  return (
-    <>
-      <GmTable className="gm-here-confirm">
-        <thead>
-          <tr>
-            <th>Name</th>
-            <th>Length</th>
-            <th>Description</th>
-            <th>Current group</th>
-          </tr>
-        </thead>
-        <tbody>
-          {ids.map((id) => (
-            <tr key={id}>
-              <td>{sceneLabel(lib.scenes[id])}</td>
-              <td>{info[id] && length(info[id].seconds)}</td>
-              <td>
-                <div className="gm-here-text">{info[id]?.description}</div>
-              </td>
-              <td>{groupNames(lib, id)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </GmTable>
-      {error && <p className="text-danger">{error}</p>}
-      <p className="mb-0">
-        Move {ids.length === 1 ? "this scene" : "these scenes"} into <b>{lib.groups[toId].name}</b>?
-      </p>
-    </>
   );
 };

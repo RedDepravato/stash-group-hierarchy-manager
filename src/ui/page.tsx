@@ -70,7 +70,7 @@ export const GroupManagerPage: React.FC = () => {
         {!at && <SizeSlider size={size} onChange={setSize} />}
         <GroupManagerMenu />
         {main ? (
-          <ActionsMenu main={main} sub={names.length === 1 ? names[0] : null} subs={subsOf(all, main.id).map((g) => g.id)} loose={loose} />
+          <ActionsMenu main={main} sub={names.length === 1 ? names[0] : null} subs={subsOf(all, main.id).map((g) => g.id)} several={picked.length > 1 ? picked : []} loose={loose} />
         ) : (
           !at && <GroupActionsMenu />
         )}

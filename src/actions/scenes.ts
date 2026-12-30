@@ -62,8 +62,14 @@ export async function moveScenes(
 
 /** Mark for moving: no scene changes. `from`: the group they're marked in. */
 export async function markScenes(client: StashClient, lib: Library, from: string, sceneIds: string[]): Promise<void> {
-  const parent = parentsIn(lib);
-  await client.setMarks(addMarks(liveMarks(await client.getMarks(), lib.scenes, parent), { id: String(Date.now()), from, sceneIds }, parent));
+  await markIn(client, lib, [{ from, sceneIds }]);
+}
+
+/** The same from several groups at once: a batch for each. */
+export async function markIn(client: StashClient, lib: Library, places: { from: string; sceneIds: string[] }[]): Promise<void> {
+  const parent = parentsIn(lib), now = Date.now();
+  const marks = places.reduce((m, p, n) => (p.sceneIds.length ? addMarks(m, { id: String(now + n), ...p }, parent) : m), liveMarks(await client.getMarks(), lib.scenes, parent));
+  await client.setMarks(marks);
 }
 
 /** Mark for moving on the scene's own page: it will leave all its groups. Needs no library. */

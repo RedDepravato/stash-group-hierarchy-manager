@@ -7,7 +7,7 @@ import { deleteScene, editScenes, groupScenes, markScene, markScenes, moveScenes
 import { ClashError, RuleError } from "../src/model/rules";
 import { mergePlan } from "../src/model/merge";
 import { groupMoved, groupsDeleted, join, scenesMoved, scenesSaved } from "../src/model/messages";
-import { hereEdits, liveMarks, parentsIn } from "../src/model/marks";
+import { hereEdits, leaving, liveMarks, narrowPicks, parentsIn } from "../src/model/marks";
 import { findSibling, nameClashes, nearby } from "../src/model/names";
 import { Jobs } from "../src/ui/jobs";
 import { drawAllCovers } from "../src/actions/run";
@@ -341,6 +341,14 @@ describe("Manage sub-group (a sub-group's page)", () => {
     expect(fake.sceneGroups("111")).toEqual(["Sports/Live"]);
     expect(fake.sceneGroups("112")).toEqual(["Cooking", "Sports/Live"]);
     expect(r.emptied).toEqual(["12"]);
+  });
+
+  it("Move scenes with some sub-groups on the page: a scene leaves those, not the others", () => {
+    fake.lib.scenes["112"].groupIds = ["11", "12", "30"];
+    const picks = [{ sceneId: "112", from: "10" }];
+    expect(leaving(fake.lib, "50", picks)).toEqual({ "112": ["11", "12"] });
+    expect(leaving(fake.lib, null, narrowPicks(fake.lib, picks, "10", ["12"]))).toEqual({ "112": ["12"] });
+    expect(leaving(fake.lib, "11", picks)).toEqual({ "112": ["12"] });
   });
 
   it("Move scenes: other groups stay, the source left empty is offered for deletion", async () => {

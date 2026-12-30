@@ -56,6 +56,9 @@
 .gm-toast-failed { background: #db3737; }
 .gm-here-list { max-height: 45vh; overflow-y: auto; }
 .gm-scene-group { flex: 0 0 35%; padding-right: 0.75rem; overflow-wrap: anywhere; }
+.gm-scene-subs { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.25rem; max-width: 45%; padding: 0 0.75rem; }
+.gm-scene-subs .gm-chip { cursor: default; font-size: 0.8rem; }
+.gm-scene-subs .gm-struck { border-color: currentColor; }
 .gm-mark-head { font-weight: bold; }
 .gm-mark-head > :first-child { flex: 1; }
 .gm-mt .gm-scene-row { margin: 0; padding: 0.2rem 0 0.2rem 0.75rem; }

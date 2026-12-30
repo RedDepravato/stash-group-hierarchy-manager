@@ -12,6 +12,7 @@ test("Move scenes: the ticked scenes are picked already, and more can be added",
   await expect(pills).toHaveText([/Gym Session/, /Lake Swim/]);
   await pick(d, 1, "Archive");
   await button(d, "Move").click();
+  await button(d, "Move").click();
   await expect(d.getByText("Empty groups")).toBeVisible();
   await finish(page, d, "Delete");
   await expectToast(page, "2 scenes moved to Archive, 1 group deleted");

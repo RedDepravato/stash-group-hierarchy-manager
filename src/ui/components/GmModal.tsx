@@ -1,6 +1,6 @@
 // The frame of every modal: loads the library, saves through an action with the SavingOverlay, shows errors,
 // and after a save offers the groups it left empty for deletion.
-import React, { useCallback, useContext, useEffect, useState } from "react";
+import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Alert, Button, Form, Modal, Spinner } from "react-bootstrap";
 import type { Library } from "../../model/types";
 import type { Ctx } from "../../client/types";
@@ -131,20 +131,38 @@ const CloseCtx = React.createContext<{ dirty: boolean; ask: boolean; setAsk: (b:
   onHide: () => undefined,
 });
 
-/** A small window on top of a modal: a question, Cancel and the action. Escape closes only this window. */
-export const ConfirmModal: React.FC<{ text: string; label: string; onConfirm: () => void; onCancel: () => void }> = ({ text, label, onConfirm, onCancel }) => (
-  <Modal show onHide={onCancel} centered className="gm-modal gm-confirm-modal" backdropClassName="gm-confirm-backdrop">
-    <Modal.Body>{text}</Modal.Body>
-    <Modal.Footer>
-      <Button variant="secondary" onClick={onCancel}>
-        Cancel
-      </Button>
-      <Button variant="danger" onClick={onConfirm} autoFocus>
-        {label}
-      </Button>
-    </Modal.Footer>
-  </Modal>
-);
+/** A small window on top of a modal: a question, Cancel and the action. Escape closes only this window, Enter is the action
+ *  wherever the focus is, but on Cancel. */
+export const ConfirmModal: React.FC<{ text: string; label: string; onConfirm: () => void; onCancel: () => void }> = ({ text, label, onConfirm, onCancel }) => {
+  const run = useRef(onConfirm);
+  run.current = onConfirm;
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      if (e.key !== "Enter") return;
+      const own = e.target instanceof Element && e.target.closest(".gm-confirm-modal button");
+      // repeat: still held down from the button that opened this
+      if (own && !e.repeat) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (!e.repeat) run.current();
+    };
+    window.addEventListener("keydown", h, true);
+    return () => window.removeEventListener("keydown", h, true);
+  }, []);
+  return (
+    <Modal show onHide={onCancel} centered className="gm-modal gm-confirm-modal" backdropClassName="gm-confirm-backdrop">
+      <Modal.Body>{text}</Modal.Body>
+      <Modal.Footer>
+        <Button variant="secondary" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button variant="danger" onClick={onConfirm} autoFocus>
+          {label}
+        </Button>
+      </Modal.Footer>
+    </Modal>
+  );
+};
 
 /** Cancel closes at once, the bubble it holds is for Escape, × and a click outside.
  *  `asks` (Stop in the review queue): the button itself asks too. `back`: it goes back a step instead. */
