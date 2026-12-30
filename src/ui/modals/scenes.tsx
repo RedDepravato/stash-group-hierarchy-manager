@@ -1,11 +1,11 @@
 // Modals for scenes: Mass-edit scenes, Move scenes, Manage group(s) and the review queue.
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Button, Form, Spinner, Table } from "react-bootstrap";
+import { Button, Form, Spinner } from "react-bootstrap";
 import type { Library } from "../../model/types";
 import { findSibling, nearby, sceneLabel } from "../../model/names";
 import { deleteScene, editScenes, moveScenes, setSceneGroups, ungroupedScenes, type SceneEdit } from "../../actions/scenes";
 import { CloseButton, ConfirmModal, GmModal, useLibrary, useSaver } from "../components/GmModal";
-import { GroupPicker, GroupSelect, GroupTree, SceneList } from "../components/shared";
+import { GmTable, GroupPicker, GroupSelect, GroupTree, SceneList } from "../components/shared";
 import { PluginApi } from "../../shim/api";
 import { createGroup } from "../../actions/groups";
 import { errorText, makeCtx, refreshStash } from "../stash";
@@ -67,7 +67,7 @@ export const MassEditScenesModal: React.FC<Done & { groupId: string }> = ({ onHi
       }
     >
       {lib && (
-        <Table size="sm" className="gm-table">
+        <GmTable>
           <thead>
             <tr>
               <th>File</th>
@@ -88,7 +88,7 @@ export const MassEditScenesModal: React.FC<Done & { groupId: string }> = ({ onHi
               </tr>
             ))}
           </tbody>
-        </Table>
+        </GmTable>
       )}
     </GmModal>
   );

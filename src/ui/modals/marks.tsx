@@ -1,13 +1,13 @@
 // Mark for moving, and Move scenes here: scenes from any groups into one, with a confirm step.
 import React, { useEffect, useMemo, useState } from "react";
-import { Button, Form, Nav, Table } from "react-bootstrap";
+import { Button, Form, Nav } from "react-bootstrap";
 import type { Library } from "../../model/types";
 import { liveMarks, parentsIn, removeMarks, sortScenes, type Batch, type Pick } from "../../model/marks";
 import { sceneLabel, shortName } from "../../model/names";
 import { groupsInScope } from "../../actions/groups";
 import { groupScenes, markScenes, moveScenesHere } from "../../actions/scenes";
 import { CloseButton, GmModal, useLibrary, useSaver } from "../components/GmModal";
-import { GroupSelect, SceneCheck, SceneList, SectionHeader } from "../components/shared";
+import { GmTable, GroupSelect, SceneCheck, SceneList, SectionHeader } from "../components/shared";
 import { client, errorText, sceneInfo, type SceneInfo } from "../stash";
 import type { Done } from "./groups";
 
@@ -283,7 +283,7 @@ const HereConfirm: React.FC<{ lib: Library; toId: string; ids: string[] }> = ({ 
   }, []);
   return (
     <>
-      <Table size="sm" className="gm-table gm-here-confirm">
+      <GmTable className="gm-here-confirm">
         <thead>
           <tr>
             <th>Name</th>
@@ -304,7 +304,7 @@ const HereConfirm: React.FC<{ lib: Library; toId: string; ids: string[] }> = ({ 
             </tr>
           ))}
         </tbody>
-      </Table>
+      </GmTable>
       {error && <p className="text-danger">{error}</p>}
       <p className="mb-0">
         Move {ids.length === 1 ? "this scene" : "these scenes"} into <b>{lib.groups[toId].name}</b>?

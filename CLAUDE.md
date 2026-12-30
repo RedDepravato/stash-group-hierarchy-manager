@@ -11,6 +11,7 @@ What it does, install, build and the change log format: `README.md`. Ask the own
 - `src/actions/`: one function per dropdown item, no React. Every save goes through `runAction` (`run.ts`), which also syncs filters, draws covers and writes the change log line. New dropdown item = new action + a test in `tests/dropdowns.test.ts`.
 - `src/client/`: `StashClient` (what actions may call), `graphql.ts` (Stash), `tests/fake-client.ts` (in memory). A new write goes in all three.
 - `src/ui/`: only modals and menus. They collect input and call an action.
+- Every table uses `GmTable`, or `PreviewTable` and `SceneList` for the preview and scenes to pick (`src/ui/components/shared.tsx`). Their look (dark box, striped rows) is one CSS block.
 - `plugin/`: what Stash loads. Only mount this folder, because Stash scans every `*.yml` under a plugin folder, including `node_modules`.
 - `tools/local/`: private files, not in git.
 

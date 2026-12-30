@@ -11,7 +11,14 @@
 .gm-saving { position: absolute; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; background: rgba(0, 0, 0, 0.55); border-radius: inherit; }
 .gm-saving-steps { width: 50%; text-align: center; }
 
+/* every table and list: a dark box with striped rows */
+.gm-mt, .gm-table-box { border: 1px solid rgba(0, 0, 0, 0.35); border-radius: 0.35rem; background: rgba(0, 0, 0, 0.12); }
+.gm-mt-alt, .gm-table tbody tr:nth-child(even), .gm-mt .gm-scene-row:nth-child(even) { background: rgba(255, 255, 255, 0.05); }
+.gm-table-box { margin-bottom: 1rem; }
+.gm-table.table { margin: 0; }
 .gm-table td, .gm-table th { vertical-align: middle; }
+.gm-table.table th { border-top: 0; background: #1a2128; }
+.gm-table.table th, .gm-table.table td { padding-left: 0.75rem; padding-right: 0.75rem; }
 .gm-mass:not(.gm-covers) .gm-sub-row td:nth-last-child(2) { padding-left: 2rem; }
 .gm-mass th { text-align: left; }
 .gm-mass .gm-main-row td { font-weight: bold; }
@@ -35,7 +42,7 @@
 .gm-scene-group { flex: 0 0 35%; padding-right: 0.75rem; overflow-wrap: anywhere; }
 .gm-mark-head { font-weight: bold; }
 .gm-mark-head > :first-child { flex: 1; }
-.gm-mark .gm-scene-row, .gm-here-list.gm-mt .gm-scene-row { margin: 0; padding: 0.2rem 0 0.2rem 0.75rem; }
+.gm-mt .gm-scene-row { margin: 0; padding: 0.2rem 0 0.2rem 0.75rem; }
 .gm-here .modal-body::before, .gm-here .modal-body::after { height: 1rem; }
 .gm-here-chosen { margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid rgba(128, 128, 128, 0.35); }
 .gm-here-pills { display: flex; flex-wrap: wrap; gap: 0.25rem; max-height: 9rem; overflow-y: auto; }
@@ -61,9 +68,7 @@
 /* space above and below as blocks, not padding: the sticky headers go to the very edge */
 .gm-modal .modal-body:has(.gm-mt) { padding-top: 0; padding-bottom: 0; }
 .gm-modal .modal-body:has(.gm-mt)::before, .gm-modal .modal-body:has(.gm-mt)::after { content: ""; display: block; height: 1.25rem; }
-.gm-mt { border: 1px solid rgba(0, 0, 0, 0.35); border-radius: 0.35rem; background: rgba(0, 0, 0, 0.12); }
 .gm-mt-row { display: grid; grid-template-columns: minmax(0, 1fr) 3rem minmax(0, 1fr); align-items: center; padding: 0.35rem 1rem; overflow-wrap: anywhere; }
-.gm-mt-alt { background: rgba(255, 255, 255, 0.05); }
 /* names meet at the arrow and the + hangs in the indent, so every name in the right column starts at the same place */
 .gm-mt-row:not(.gm-mt-head) > :first-child { text-align: right; padding-right: 1rem; }
 .gm-mt-row:not(.gm-mt-head) > :last-child { position: relative; padding-left: 1rem; }

@@ -1,6 +1,6 @@
 // Shared pieces of every modal: SavingOverlay, ConfirmButton, GroupSelect, GroupTree, GroupPicker, GroupPreview, SceneList.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Button, Dropdown, Form, Overlay, Popover, ProgressBar, Spinner } from "react-bootstrap";
+import { Button, Dropdown, Form, Overlay, Popover, ProgressBar, Spinner, Table } from "react-bootstrap";
 import { pictureOf } from "../../actions/picture";
 import type { Group, Library, Scene } from "../../model/types";
 import { checkTypedName, findSibling, mains, sceneLabel, shortName, subsOf } from "../../model/names";
@@ -485,6 +485,16 @@ export const GroupPicker: React.FC<{
   );
 };
 
+// ---------- GmTable ----------
+/** Every plain table: the same dark, striped box as the preview and the scene lists (`.gm-mt`). */
+export const GmTable: React.FC<{ className?: string; children: React.ReactNode }> = ({ className = "", children }) => (
+  <div className="gm-table-box">
+    <Table size="sm" className={`gm-table ${className}`}>
+      {children}
+    </Table>
+  </div>
+);
+
 // ---------- GroupPreview ----------
 /** The table in Merge and Move: `left` and `right` (the group names, or the dropdowns that pick them) on top, and under them what
  *  goes from one group into the other (with one picked: what that one has). Rows: an item of `from` → where it lands in `into`
@@ -699,17 +709,18 @@ export const SceneList: React.FC<{ lib: Library; ids: string[]; picked: string[]
   return (
     <>
       <Form.Check id="gm-all" type="checkbox" label="All" disabled={!free.length} checked={all} onChange={() => onChange(all ? [] : free)} />
-      <hr className="my-2" />
-      {ids.map((id) => (
-        <SceneCheck
-          key={id}
-          id={`gm-s-${id}`}
-          scene={lib.scenes[id]}
-          disabled={off?.(id)}
-          checked={picked.includes(id)}
-          onToggle={() => onChange(picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id])}
-        />
-      ))}
+      <div className="gm-mt mt-2">
+        {ids.map((id) => (
+          <SceneCheck
+            key={id}
+            id={`gm-s-${id}`}
+            scene={lib.scenes[id]}
+            disabled={off?.(id)}
+            checked={picked.includes(id)}
+            onToggle={() => onChange(picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id])}
+          />
+        ))}
+      </div>
     </>
   );
 };

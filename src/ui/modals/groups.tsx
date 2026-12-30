@@ -1,6 +1,6 @@
 // Modals for the group functions: New group, Mass-edit groups, Edit, Move, Merge, Delete.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Button, Form, Table } from "react-bootstrap";
+import { Button, Form } from "react-bootstrap";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { Group, Library, Picture } from "../../model/types";
 import { findSibling, mains, nameClashes, sceneLabel, shortName, subsOf } from "../../model/names";
@@ -13,7 +13,7 @@ import { PluginApi } from "../../shim/api";
 import { currentSettings } from "../stash";
 import { CoverFields, coverEdit, CoverPreview, coverReady, GroupForm, type CoverValue, type GroupFormValue } from "../components/GroupForm";
 import { PillSelect } from "../components/PillSelect";
-import { GroupPreview, GroupSelect, TOP } from "../components/shared";
+import { GmTable, GroupPreview, GroupSelect, TOP } from "../components/shared";
 
 export interface Done {
   onHide: () => void;
@@ -195,7 +195,7 @@ export const MassEditGroupsModal: React.FC<Done & { mainId?: string }> = ({ onHi
       }
     >
       {lib && (
-        <Table size="sm" className={`gm-table gm-mass${covers ? " gm-covers" : ""}`}>
+        <GmTable className={`gm-mass${covers ? " gm-covers" : ""}`}>
           <thead>
             <tr>
               {covers && <th>Cover</th>}
@@ -254,7 +254,7 @@ export const MassEditGroupsModal: React.FC<Done & { mainId?: string }> = ({ onHi
               );
             })}
           </tbody>
-        </Table>
+        </GmTable>
       )}
     </GmModal>
   );
@@ -496,7 +496,7 @@ const MergeConfirm: React.FC<{ lib: Library; plan: MergePlan; from: string; into
       {plan.duplicates.length > 0 && (
         <>
           <p>Some scenes are duplicated in one or more sub-groups, either already before the merge or will be after the merge</p>
-          <Table size="sm" className="gm-table gm-dups">
+          <GmTable className="gm-dups">
             <thead>
               <tr>
                 <th>Scene</th>
@@ -513,7 +513,7 @@ const MergeConfirm: React.FC<{ lib: Library; plan: MergePlan; from: string; into
                 </tr>
               ))}
             </tbody>
-          </Table>
+          </GmTable>
         </>
       )}
     </>
@@ -710,7 +710,7 @@ export const DeleteGroupsModal: React.FC<Done & { mainId?: string; groupId?: str
     >
       {groupId && moveTo}
       {order.length > 0 && lib && (
-        <Table size="sm" className={`gm-table gm-mass${covers ? " gm-covers" : ""}`}>
+        <GmTable className={`gm-mass${covers ? " gm-covers" : ""}`}>
           <thead>
             <tr>
               <th />
@@ -740,7 +740,7 @@ export const DeleteGroupsModal: React.FC<Done & { mainId?: string; groupId?: str
               );
             })}
           </tbody>
-        </Table>
+        </GmTable>
       )}
     </GmModal>
   );
