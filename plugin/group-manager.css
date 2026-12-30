@@ -45,7 +45,8 @@
 .gm-mark-head > :first-child { flex: 1; }
 .gm-mt .gm-scene-row { margin: 0; padding: 0.2rem 0 0.2rem 0.75rem; }
 .gm-here .modal-body::before, .gm-here .modal-body::after { height: 1rem; }
-.gm-here-chosen { margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid rgba(128, 128, 128, 0.35); }
+.gm-here .gm-table-box { margin-bottom: 1.75rem; }
+.gm-here-chosen { margin-top: 1.75rem; padding-top: 1.5rem; border-top: 1px solid rgba(128, 128, 128, 0.35); }
 .gm-here-pills { display: flex; flex-wrap: wrap; gap: 0.25rem; max-height: 9rem; overflow-y: auto; }
 .gm-here-confirm td { overflow-wrap: anywhere; }
 .gm-here-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; white-space: pre-line; }
