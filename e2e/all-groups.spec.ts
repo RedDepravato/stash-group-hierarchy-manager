@@ -78,12 +78,12 @@ test("Merge: two main groups, with corrected scenes in the confirm step", async 
 test("Delete groups: a main group takes its sub-groups with it, scenes go to the picked group", async ({ page, stash }) => {
   await open(page, stash);
   const d = await menu(page, "Group Actions", "Delete groups");
-  await expect(d.locator(".gm-gs-toggle")).toHaveText("<No group>");
+  await expect(d.locator(".gm-gs-toggle")).toHaveText("<No group (ungrouped)>");
   await d.getByLabel("Pets", { exact: true }).check();
   await expect(d.getByLabel("Pets/Cats")).toBeChecked();
-  await expect(d.locator(".gm-gs-toggle")).toHaveText("<No group>");
+  await expect(d.locator(".gm-gs-toggle")).toHaveText("<No group (ungrouped)>");
   await d.getByLabel("Music/Piano").check();
-  await expect(d.locator(".gm-gs-toggle")).toHaveText("<Main group>");
+  await expect(d.locator(".gm-gs-toggle")).toHaveText("Music (main group)");
   await pick(d, 0, "Archive");
   await finish(page, d, "Delete");
   await stash.load();

@@ -94,7 +94,7 @@ test("Review scenes in sub-group", async ({ page, stash }) => {
 test("Delete: the scenes go to the main group", async ({ page, stash }) => {
   await open(page, stash, "Travel/Snow");
   const d = await menu(page, "Sub-group Actions", "Delete");
-  await expect(d.locator(".gm-gs-toggle")).toHaveText("<Main group>");
+  await expect(d.locator(".gm-gs-toggle")).toHaveText("Travel (main group)");
   await finish(page, d, "Delete");
   const snow = stash.group("Travel/Snow").id;
   const clips = Object.values(stash.lib.scenes).filter((s) => s.groupIds.includes(snow)).map((s) => s.file.replace(".mp4", ""));

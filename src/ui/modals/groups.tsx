@@ -656,8 +656,9 @@ export const DeleteGroupsModal: React.FC<Done & { mainId?: string; groupId?: str
   const [to, setTo] = useState<ScenesTo | undefined>(undefined);
   const covers = currentSettings()?.covers === true;
   const order = useMemo(() => (lib && !groupId ? groupsInScope(lib, mainId) : []), [lib, mainId, groupId]);
-  /** some deleted sub-group keeps its main group */
-  const hasMain = !!lib && ids.some((id) => lib.groups[id]?.parentId && !ids.includes(lib.groups[id].parentId!));
+  /** the main groups that stay, of the deleted sub-groups */
+  const keptMains = lib ? [...new Set(ids.map((id) => lib.groups[id]?.parentId).filter((id): id is string => !!id && !ids.includes(id)))] : [];
+  const hasMain = keptMains.length > 0;
   const usable = to === undefined ? false : to === null || (to === TO_MAIN ? hasMain : !ids.includes(to));
   const target: ScenesTo = usable ? to! : hasMain ? TO_MAIN : null;
   const toggle = (g: Group) => {
@@ -692,8 +693,8 @@ export const DeleteGroupsModal: React.FC<Done & { mainId?: string; groupId?: str
         value={target}
         onChange={setTo}
         ids={Object.keys(lib.groups).filter((id) => !ids.includes(id))}
-        none="<No group>"
-        extra={hasMain ? { value: TO_MAIN, label: "<Main group>" } : undefined}
+        none="<No group (ungrouped)>"
+        extra={hasMain ? { value: TO_MAIN, label: keptMains.length === 1 ? `${lib.groups[keptMains[0]].name} (main group)` : "<Their main group>" } : undefined}
         counts
       />
     </div>
