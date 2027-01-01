@@ -1,0 +1,27 @@
+{
+  "name": "group-manager",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && npm test && node build.mjs",
+    "e2e": "npm run build && playwright test",
+    "seed-test": "esbuild tools/seed-test-stash.ts --bundle --platform=node --format=esm --log-level=warning --outfile=node_modules/.cache/seed.mjs && node node_modules/.cache/seed.mjs"
+  },
+  "devDependencies": {
+    "@apollo/client": "3.14.1",
+    "@fortawesome/fontawesome-svg-core": "7.3.1",
+    "@fortawesome/free-solid-svg-icons": "7.3.1",
+    "@fortawesome/react-fontawesome": "0.2.6",
+    "@playwright/test": "^1.66.1",
+    "@types/react": "18.3.33",
+    "@types/react-dom": "18.3.7",
+    "emojibase-data": "17.0.0",
+    "esbuild": "0.28.2",
+    "graphql": "16.15.0",
+    "react-bootstrap": "1.6.8",
+    "typescript": "5.9.3",
+    "vitest": "4.1.12"
+  }
+}

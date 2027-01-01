@@ -1,0 +1,93 @@
+{
+  "groups": {
+    "Archive": [],
+    "Cooking": ["Baking", "General", "Grilling", "Vegetarian"],
+    "Family": ["Birthdays", "General", "Holidays"],
+    "Gaming": [],
+    "Home": ["DIY", "Storage"],
+    "Music": ["Covers", "General", "Live", "Piano", "Practice"],
+    "Nature": ["Forest", "Lakes", "Wildlife"],
+    "Pets": ["Cats", "Dogs"],
+    "Sports": ["Cycling", "Football", "General", "Gym", "Hiking", "Live", "Running", "Swimming"],
+    "Travel": [
+      "Asia", "Beach", "Bus", "Camping", "City Trips", "Cruises", "Food", "General", "Hiking", "Hotels", "Islands",
+      "Lakes", "Mountains", "Museums", "Nightlife", "Road Trips", "Snow", "Street Walks", "Trains", "Weekends", "Wildlife"
+    ]
+  },
+  "scenes": {
+    "City Lights": [],
+    "Desk Talk": [],
+    "Office Late": [],
+    "Rain Window": [],
+    "Studio Shoot": [],
+
+    "Sourdough Basics": ["Cooking/Baking"],
+    "Kitchen Chat": ["Cooking/General"],
+    "Backyard Barbecue": ["Cooking/Grilling"],
+    "Lentil Stew": ["Cooking/Vegetarian"],
+    "Pizza Night": ["Cooking/Baking", "Family/General"],
+
+    "Tenth Birthday": ["Family/Birthdays"],
+    "Garden Tour": ["Family/General"],
+    "Christmas Morning": ["Family/Holidays"],
+
+    "Puzzle Level": ["Gaming"],
+    "Racing Final": ["Gaming"],
+
+    "Shelf Build": ["Home/DIY"],
+
+    "Acoustic Cover": ["Music/Covers"],
+    "Band Interview": ["Music/General"],
+    "Rooftop": ["Music/Live"],
+    "Piano Sonata": ["Music/Piano"],
+    "Scale Practice": ["Music/Practice"],
+    "Festival Recap": ["Music"],
+    "Stadium Concert": ["Music/Live", "Sports/Live"],
+    "Piano Cover": ["Music/Covers", "Music/Piano"],
+
+    "Forest Path": ["Nature/Forest"],
+    "Mirror Lake": ["Nature/Lakes"],
+    "Fox Cubs": ["Nature/Wildlife"],
+
+    "Sleeping Kitten": ["Pets/Cats"],
+    "Puppy Training": ["Pets/Dogs"],
+    "Dog Beach": ["Pets/Dogs", "Travel/Beach"],
+
+    "Hill Climb": ["Sports/Cycling"],
+    "Penalty Shootout": ["Sports/Football"],
+    "Locker Room": ["Sports/General"],
+    "Gym Session": ["Sports/Gym"],
+    "Ridge Trail": ["Sports/Hiking"],
+    "Cup Final": ["Sports/Live"],
+    "Morning Run": ["Sports/Running"],
+    "Lake Swim": ["Sports/Swimming"],
+    "Trail Race": ["Sports/Running", "Travel/Mountains"],
+    "Gym Warmup": ["Sports/Gym", "Sports/Running"],
+
+    "Temple Visit": ["Travel/Asia"],
+    "Beach Day": ["Travel/Beach"],
+    "Bus Ride": ["Travel/Bus"],
+    "Camp Fire": ["Travel/Camping"],
+    "Old Town": ["Travel/City Trips"],
+    "Ferry Deck": ["Travel/Cruises"],
+    "Street Food": ["Travel/Food"],
+    "Packing Tips": ["Travel/General"],
+    "Canyon Hike": ["Travel/Hiking"],
+    "Hotel Room": ["Travel/Hotels"],
+    "Island Hop": ["Travel/Islands"],
+    "Canoe Trip": ["Travel/Lakes"],
+    "Summit View": ["Travel/Mountains"],
+    "Museum Hall": ["Travel/Museums"],
+    "Night Market": ["Travel/Nightlife"],
+    "Night Drive": ["Travel/Road Trips"],
+    "Ski Lift": ["Travel/Snow"],
+    "Street Walk": ["Travel/Street Walks"],
+    "Train Trip": ["Travel/Trains"],
+    "Pool Party": ["Travel/Weekends"],
+    "Whale Watching": ["Travel/Wildlife"],
+    "World Map": ["Travel"],
+    "Snow Hike": ["Travel/Hiking", "Travel/Snow"],
+    "Beach Weekend": ["Travel/Beach", "Travel/Weekends"],
+    "Coast Road": ["Travel/Islands", "Travel/Road Trips"]
+  }
+}

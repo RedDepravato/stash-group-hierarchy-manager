@@ -1,0 +1,25 @@
+name: Group Hierarchy Manager
+description: Manage groups and sub-groups, and give ungrouped scenes a group.
+version: 1.0.0
+ui:
+  javascript:
+    - group-manager.js
+  css:
+    - group-manager.css
+exec:
+  - python3
+  - "{pluginDir}/changelog.py"
+interface: raw
+settings:
+  covers:
+    displayName: Group Hierarchy Manager handles cover images
+    description: Draws a cover for each group, based on name, icon and colour when a group is new or changed.
+    type: BOOLEAN
+  menuItem:
+    displayName: Add Group Hierarchy to menu
+    description: Add Group Hierarchy to the top menu in Stash
+    type: BOOLEAN
+  onlyMainGroups:
+    displayName: Stash's Groups page shows only main groups
+    description: If using the native Group page in Stash, this setting will add a filter to remove sub-groups. So you can only navigate to a sub-group via its main group.
+    type: BOOLEAN
