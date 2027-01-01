@@ -359,11 +359,16 @@
     const deleted = {};
     const c = ctx.client;
     const logs = await c.logWorks();
+    const covers = /* @__PURE__ */ new Map();
+    const getCover = async (id) => {
+      if (!covers.has(id)) covers.set(id, await c.getCover(id));
+      return covers.get(id);
+    };
     const keepCover = async (id) => {
       const g = before.groups[id];
       if (!logs || !g?.hasCover || g.coverKey && g.coverKey !== CUSTOM_COVER && !g.coverHash) return;
-      const cover = await c.getCover(id);
-      if (!cover || imageHash(cover) === g.coverHash) return;
+      const cover = await getCover(id);
+      if (cover && imageHash(cover) === g.coverHash) return;
       const snap = groupSnap(before, g);
       await c.appendLog(JSON.stringify({ ...emptyLog("replaceCover", { id }), groups: [{ id, before: { ...snap, cover }, after: snap }] }));
     };
@@ -380,12 +385,13 @@
       },
       updateScenes: (e) => c.updateScenes(e),
       deleteScene: (id) => c.deleteScene(id),
-      getCover: (id) => c.getCover(id),
+      getCover,
       sceneFiles: (id) => c.sceneFiles(id),
       groupDetails: (ids2) => c.groupDetails(ids2),
       setCover: async (id, url) => {
         await keepCover(id);
         await c.setCover(id, url);
+        covers.delete(id);
       },
       saveFilter: (f) => c.saveFilter(f),
       setFilterIds: (ids2) => c.setFilterIds(ids2),
@@ -452,21 +458,29 @@
   async function syncFilters(client2, lib) {
     const users = new Set(lib.filters.filter((f) => !f.own).map((f) => f.name));
     const want = new Map(mains(lib).filter((g) => g.subIds.length && !users.has(g.name + FILTER_SUFFIX)).map((g) => [g.id, g.name + FILTER_SUFFIX]));
-    const ids2 = [];
     const rename = [];
     const have = /* @__PURE__ */ new Set();
     const names = new Set(want.values());
+    const ids2 = new Set(lib.filters.filter((f) => f.own).map((f) => f.id));
+    let written = lib.filterIds;
+    const write = () => client2.setFilterIds(written = [...ids2]);
     for (const f of lib.filters.filter((x) => x.own)) {
       const name = f.groupId && !have.has(f.groupId) ? want.get(f.groupId) : void 0;
       if (name && (f.name === name || !names.has(f.name))) {
         have.add(f.groupId);
-        if (f.name === name) ids2.push(f.id);
-        else rename.push(f);
-      } else await client2.deleteFilter(f.id);
+        if (f.name !== name) rename.push(f);
+      } else {
+        await client2.deleteFilter(f.id);
+        ids2.delete(f.id);
+      }
     }
-    for (const f of rename) ids2.push(await client2.saveFilter({ id: f.id, name: want.get(f.groupId), groupId: f.groupId }));
-    for (const [groupId, name] of want) if (!have.has(groupId)) ids2.push(await client2.saveFilter({ name, groupId }));
-    if (!lib.filterIds || [...ids2].sort().join() !== [...lib.filterIds].sort().join()) await client2.setFilterIds(ids2);
+    for (const f of rename) await client2.saveFilter({ id: f.id, name: want.get(f.groupId), groupId: f.groupId });
+    for (const [groupId, name] of want)
+      if (!have.has(groupId)) {
+        ids2.add(await client2.saveFilter({ name, groupId }));
+        await write();
+      }
+    if (!written || [...ids2].sort().join() !== [...written].sort().join()) await write();
   }
   function touched(before, after) {
     const out = /* @__PURE__ */ new Set();
@@ -476,7 +490,7 @@
     }
     return out;
   }
-  async function drawCovers(ctx, lib, only, progress = false, redraw) {
+  async function drawCovers(ctx, lib, only, progress = false, redraw, skipped2) {
     const todo = Object.values(lib.groups).filter((g) => {
       if (g.coverKey === CUSTOM_COVER && g.hasCover) return false;
       const stale = g.coverKey !== null && g.coverKey !== coverKey(lib, g);
@@ -495,6 +509,10 @@
           continue;
         }
       }
+      if (redraw === "all" && g.hasCover && (!g.coverKey || g.coverHash) && !await ctx.client.getCover(g.id)) {
+        skipped2?.(g.id);
+        continue;
+      }
       const url = await ctx.drawCover({ name: shortName(lib, g), picture: pictureOf(lib, g) });
       await ctx.client.setCover(g.id, url);
       await ctx.client.updateGroup(g.id, { coverKey: coverKey(lib, g), coverHash: imageHash(url) });
@@ -502,16 +520,23 @@
     }
     return n;
   }
-  function drawAllCovers(ctx, redraw) {
-    return runAction(ctx, "drawCovers", redraw ? { redraw } : null, async (lib, c) => {
+  async function isReplaced(client2, g) {
+    if (!g.hasCover || !g.coverHash) return false;
+    const now = await client2.getCover(g.id);
+    return !!now && imageHash(now) !== g.coverHash;
+  }
+  async function drawAllCovers(ctx, redraw) {
+    let skipped2 = 0;
+    const r = await runAction(ctx, "drawCovers", redraw ? { redraw } : null, async (lib, c) => {
       const spread = spreadPictures(lib);
       const groups = { ...lib.groups };
       for (const [id, picture] of Object.entries(spread)) {
         await c.client.updateGroup(id, { picture });
         groups[id] = { ...groups[id], picture };
       }
-      return drawCovers({ ...ctx, client: c.client }, { ...lib, groups }, void 0, true, redraw);
+      return drawCovers({ ...ctx, client: c.client }, { ...lib, groups }, void 0, true, redraw, () => skipped2++);
     });
+    return { ...r, skipped: skipped2 };
   }
   var ref = (lib, id) => id && lib.groups[id] ? { id, name: lib.groups[id].name } : null;
   function groupSnap(lib, g) {
@@ -564,17 +589,17 @@
     ...typeof x.cover === "string" ? { cover: "uploaded" } : {},
     ...x.picture ? { picture: { ...x.picture, icon: x.picture.icon && iconLabel(x.picture.icon) } } : {}
   });
-  async function writeCover(lib, c, id, cover) {
+  async function writeCover(c, id, cover) {
     if (cover !== null) {
       await c.client.setCover(id, cover);
       await c.client.updateGroup(id, { coverKey: CUSTOM_COVER, coverHash: null });
-    } else if (!lib.groups[id]?.coverKey || lib.groups[id].coverKey === CUSTOM_COVER) await c.client.updateGroup(id, { coverKey: REDRAW, coverHash: null });
+    } else await c.client.updateGroup(id, { coverKey: REDRAW, coverHash: null });
   }
   var REDRAW = "redraw";
   async function createGroup(ctx, input) {
     return runAction(ctx, "createGroup", logged(input), async (lib, c) => {
       const id = await addGroup(lib, c, input);
-      if (input.cover) await writeCover(lib, c, id, input.cover);
+      if (input.cover) await writeCover(c, id, input.cover);
       return id;
     });
   }
@@ -613,7 +638,7 @@
         if (e?.description !== void 0 && e.description !== g.description) write.description = e.description;
         if (e?.picture !== void 0 && !samePicture(e.picture, g.picture)) write.picture = e.picture;
         if (Object.keys(write).length) await c.client.updateGroup(id, write);
-        if (e?.cover !== void 0) await writeCover(lib, c, id, e.cover);
+        if (e?.cover !== void 0) await writeCover(c, id, e.cover);
       }
     });
   }
@@ -633,8 +658,10 @@
       await c.client.updateGroup(g.id, { ...parentsAfter(g, g.parentId, input.parentId), name: fullName(parentName, short) });
     });
   }
+  var linkText = (g, parentId) => g.parents.find((p) => p.id === parentId)?.description ?? "";
   var parentsAfter = (g, from, to) => ({
     parentId: to,
+    parentText: linkText(g, to),
     ...to ? { others: g.parents.filter((p) => p.id !== from && p.id !== to) } : {}
   });
   async function mergeGroups(ctx, input) {
@@ -649,10 +676,14 @@
     const deep = plan.gone.map((id) => lib.groups[id]).find((g) => g.id !== b.id && g.subIds.length);
     if (deep) throw new RuleError(`"${deep.name}" has sub-groups of its own`);
     const edits = mergeScenes(lib, plan, scenes);
-    for (const s of plan.moved) await c.client.updateGroup(s.id, { ...parentsAfter(s, b.id, a.id), name: fullName(a.name, shortName(lib, s)) });
+    for (const s of plan.moved) await c.client.updateGroup(s.id, { ...parentsAfter(s, b.id, a.id), parentText: linkText(s, a.id) || linkText(s, b.id), name: fullName(a.name, shortName(lib, s)) });
     for (const s of Object.values(lib.groups))
-      if (s.parentId && s.parentId !== b.id && !plan.gone.includes(s.id) && s.id !== a.id && s.parents.some((p) => p.id === b.id))
-        await c.client.updateGroup(s.id, { parentId: s.parentId, others: s.parents.filter((p) => p.id !== s.parentId && p.id !== b.id && p.id !== a.id).concat(s.parentId === a.id ? [] : { id: a.id, description: "" }) });
+      if (s.parentId && s.parentId !== b.id && !plan.gone.includes(s.id) && s.id !== a.id && s.parents.some((p) => p.id === b.id)) {
+        const text = linkText(s, a.id) || linkText(s, b.id);
+        const others = s.parents.filter((p) => p.id !== s.parentId && p.id !== b.id && p.id !== a.id);
+        if (s.parentId === a.id) await c.client.updateGroup(s.id, { parentId: a.id, parentText: text, others });
+        else await c.client.updateGroup(s.id, { parentId: s.parentId, parentText: linkText(s, s.parentId), others: [...others, { id: a.id, description: text }] });
+      }
     if (edits.length) await c.client.updateScenes(keepNumbers(lib, edits));
     await c.client.deleteGroups(plan.gone);
   }
@@ -790,7 +821,7 @@
   var scenesSaved = (n) => some(n, "scene", "saved");
   var groupsSaved = (n) => some(n, "group", "saved");
   var groupsDeleted = (n) => some(n, "group", "deleted");
-  var coversDrawn = (n) => some(n, "cover", "drawn");
+  var coversDrawn = (n, skipped2 = 0) => join(some(n, "cover", "drawn"), skipped2 && `${n ? skipped2 : amount(skipped2, "cover")} skipped because ${skipped2 === 1 ? "it" : "they"} couldn't be read`);
   var noGroupLeft = (n) => some(n, "scene", "will have no group");
   function groupMoved(before, after, id, into) {
     const name = shortName(before, before.groups[id]);
@@ -881,7 +912,7 @@
       const i = {};
       if (w.name !== void 0) i.name = w.name;
       if (w.description !== void 0) i.synopsis = w.description;
-      if (w.parentId !== void 0) i.containing_groups = w.parentId ? [{ group_id: w.parentId }, ...(w.others ?? []).map((p) => ({ group_id: p.id, description: p.description }))] : [];
+      if (w.parentId !== void 0) i.containing_groups = w.parentId ? [{ group_id: w.parentId, ...w.parentText ? { description: w.parentText } : {} }, ...(w.others ?? []).map((p) => ({ group_id: p.id, description: p.description }))] : [];
       const partial = {};
       const remove = [];
       if (w.picture !== void 0) {
@@ -1794,6 +1825,8 @@
     }, [n]);
     return { lib, error, reload: useCallback(() => setN((x) => x + 1), []), setLib };
   }
+  var NOT_LOGGED = "The change log doesn't work, so there will be no record of what is deleted. Would you still like to continue?";
+  var NoLogQuestion = ({ saver: { asking } }) => asking && /* @__PURE__ */ react_default.createElement(ConfirmModal, { text: asking.text, label: "Continue", onConfirm: () => asking.answer(true), onCancel: () => asking.answer(false) });
   function useSaver() {
     const [saving, setSaving] = useState(false);
     const [progress, setProgress] = useState(null);
@@ -1806,7 +1839,7 @@
       setProgress(null);
       if (destroys && !await client.logWorks()) {
         setSaving(false);
-        const ok = await new Promise((res) => setAsking(() => res));
+        const ok = await new Promise((res) => setAsking({ text: typeof destroys === "string" ? destroys : NOT_LOGGED, answer: res }));
         setAsking(null);
         if (!ok) return;
         setSaving(true);
@@ -1896,15 +1929,7 @@
       window.addEventListener("click", click, true);
       return () => window.removeEventListener("click", click, true);
     }, []);
-    return /* @__PURE__ */ react_default.createElement(CloseCtx.Provider, { value: { dirty, ask: ask && dirty, setAsk, onHide } }, /* @__PURE__ */ react_default.createElement(Modal, { show: true, onHide: hide2, size, className: `gm-modal ${className ?? ""}`, scrollable: true }, /* @__PURE__ */ react_default.createElement(Modal.Header, { closeButton: !saver.saving && !busy }, /* @__PURE__ */ react_default.createElement(Modal.Title, null, title)), saver.emptied ? /* @__PURE__ */ react_default.createElement(EmptyGroups, { saver }) : /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Modal.Body, null, loadError ? /* @__PURE__ */ react_default.createElement(Alert, { variant: "danger" }, loadError) : loading ? /* @__PURE__ */ react_default.createElement(Spinner, { animation: "border" }) : children, saver.error && /* @__PURE__ */ react_default.createElement(Alert, { variant: "danger", className: "mt-3 mb-0" }, saver.error)), footer && !loading && /* @__PURE__ */ react_default.createElement(Modal.Footer, null, footer)), saver.asking && /* @__PURE__ */ react_default.createElement(
-      ConfirmModal,
-      {
-        text: "The change log doesn't work, so there will be no record of what is deleted. Would you still like to continue?",
-        label: "Continue",
-        onConfirm: () => saver.asking(true),
-        onCancel: () => saver.asking(false)
-      }
-    ), (saver.saving || !!busy) && /* @__PURE__ */ react_default.createElement(SavingOverlay, { progress: saver.saving ? saver.progress : busy === true ? null : busy ?? null })));
+    return /* @__PURE__ */ react_default.createElement(CloseCtx.Provider, { value: { dirty, ask: ask && dirty, setAsk, onHide } }, /* @__PURE__ */ react_default.createElement(Modal, { show: true, onHide: hide2, size, className: `gm-modal ${className ?? ""}`, scrollable: true }, /* @__PURE__ */ react_default.createElement(Modal.Header, { closeButton: !saver.saving && !busy }, /* @__PURE__ */ react_default.createElement(Modal.Title, null, title)), saver.emptied ? /* @__PURE__ */ react_default.createElement(EmptyGroups, { saver }) : /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Modal.Body, null, loadError ? /* @__PURE__ */ react_default.createElement(Alert, { variant: "danger" }, loadError) : loading ? /* @__PURE__ */ react_default.createElement(Spinner, { animation: "border" }) : children, saver.error && /* @__PURE__ */ react_default.createElement(Alert, { variant: "danger", className: "mt-3 mb-0" }, saver.error)), footer && !loading && /* @__PURE__ */ react_default.createElement(Modal.Footer, null, footer)), /* @__PURE__ */ react_default.createElement(NoLogQuestion, { saver }), (saver.saving || !!busy) && /* @__PURE__ */ react_default.createElement(SavingOverlay, { progress: saver.saving ? saver.progress : busy === true ? null : busy ?? null })));
   };
 
   // src/ui/emojis.json
@@ -4135,7 +4160,18 @@
       )
     );
   };
-  var uploaded = (g) => g.hasCover && (!g.coverKey || g.coverKey === CUSTOM_COVER) ? g.coverUrl : null;
+  var byKey = (g) => g.hasCover && (!g.coverKey || g.coverKey === CUSTOM_COVER) ? g.coverUrl : null;
+  function useUploaded(covers) {
+    const [found, setFound] = useState([]);
+    const uploaded = (g) => found.includes(g.id) ? g.coverUrl : byKey(g);
+    const look = async (g) => {
+      if (!covers || uploaded(g)) return !!uploaded(g);
+      const mine = await isReplaced(client, g).catch(() => false);
+      if (mine) setFound((f) => [...f, g.id]);
+      return mine;
+    };
+    return { uploaded, look };
+  }
   var MassEditGroupsModal = ({ onHide, onSaved, mainId }) => {
     const { lib, error } = useLibrary();
     const saver = useSaver();
@@ -4143,6 +4179,7 @@
     const [open, setOpen] = useState(null);
     const [rowError, setRowError] = useState(null);
     const covers = currentSettings()?.covers === true;
+    const { uploaded, look } = useUploaded(covers);
     const order = useMemo(() => lib ? groupsInScope(lib, mainId) : [], [lib, mainId]);
     useEffect(() => {
       if (!lib) return;
@@ -4156,6 +4193,11 @@
     const set2 = (id, p) => {
       if (rowError?.id === id) setRowError(null);
       setRows((r) => ({ ...r, [id]: { ...r[id], ...p } }));
+    };
+    const toggle = async (g) => {
+      if (open === g.id) return setOpen(null);
+      if (!uploaded(g) && await look(g)) set2(g.id, { custom: true });
+      setOpen(g.id);
     };
     const baseOf = (g) => g.parentId ? now(lib.groups[g.parentId]) : defaultPicture(g.name);
     const now = (g) => resolve(rows[g.id] ? rows[g.id].picture : g.picture, baseOf(g));
@@ -4219,7 +4261,7 @@
         const image = r.custom ? r.cover ?? current2 : null;
         const picture = now(g);
         const redrawn = !!r.cover || r.custom !== !!current2 || !r.custom && !samePicture(picture, pictureOf(lib, g));
-        return /* @__PURE__ */ react_default.createElement(react_default.Fragment, { key: id }, /* @__PURE__ */ react_default.createElement("tr", { id: `gm-row-${id}`, className: g.parentId ? "gm-sub-row" : "gm-main-row" }, covers && /* @__PURE__ */ react_default.createElement("td", null, /* @__PURE__ */ react_default.createElement(Button, { size: "sm", variant: "secondary", className: "gm-swatch", "aria-label": `Cover of ${g.name}`, style: { background: picture.colour }, onClick: () => setOpen(open === id ? null : id) }, redrawn ? /* @__PURE__ */ react_default.createElement(CoverPreview, { className: "", name: r.name.trim() || g.name, picture, cover: image }) : g.coverUrl ? /* @__PURE__ */ react_default.createElement("img", { src: g.coverUrl, alt: "" }) : "\xA0")), /* @__PURE__ */ react_default.createElement("td", null, /* @__PURE__ */ react_default.createElement(
+        return /* @__PURE__ */ react_default.createElement(react_default.Fragment, { key: id }, /* @__PURE__ */ react_default.createElement("tr", { id: `gm-row-${id}`, className: g.parentId ? "gm-sub-row" : "gm-main-row" }, covers && /* @__PURE__ */ react_default.createElement("td", null, /* @__PURE__ */ react_default.createElement(Button, { size: "sm", variant: "secondary", className: "gm-swatch", "aria-label": `Cover of ${g.name}`, style: { background: picture.colour }, onClick: () => toggle(g) }, redrawn ? /* @__PURE__ */ react_default.createElement(CoverPreview, { className: "", name: r.name.trim() || g.name, picture, cover: image }) : g.coverUrl ? /* @__PURE__ */ react_default.createElement("img", { src: g.coverUrl, alt: "" }) : "\xA0")), /* @__PURE__ */ react_default.createElement("td", null, /* @__PURE__ */ react_default.createElement(
           Form.Control,
           {
             size: "sm",
@@ -4248,12 +4290,20 @@
     const saver = useSaver();
     const [groupId, setGroupId] = useState(first);
     const [v, setV] = useState(null);
-    const saved = (l, x) => ({ name: shortName(l, x), description: x.description, picture: x.picture, custom: !!uploaded(x) });
     const g = lib?.groups[groupId];
-    useEffect(() => {
-      if (lib && g && !v) setV(saved(lib, g));
-    }, [lib]);
     const covers = currentSettings()?.covers === true;
+    const { uploaded, look } = useUploaded(covers);
+    const asked = useRef(first);
+    const show = async (l, id) => {
+      asked.current = id;
+      const x = l.groups[id], custom = await look(x);
+      if (asked.current !== id) return;
+      setGroupId(id);
+      setV({ name: shortName(l, x), description: x.description, picture: x.picture, custom });
+    };
+    useEffect(() => {
+      if (lib && g && !v) show(lib, groupId);
+    }, [lib]);
     const current2 = g ? uploaded(g) : null;
     const base = lib && g?.parentId ? pictureOf(lib, lib.groups[g.parentId]) : defaultPicture(g?.name ?? "");
     const edit = { id: groupId };
@@ -4293,10 +4343,7 @@
           among,
           value: groupId,
           dirty: Object.keys(edit).length > 1,
-          onChange: (id) => {
-            setGroupId(id);
-            setV(saved(lib, lib.groups[id]));
-          }
+          onChange: (id) => show(lib, id)
         }
       ),
       lib && v && /* @__PURE__ */ react_default.createElement(
@@ -5754,7 +5801,8 @@
     menuItem: s?.menuItem !== false,
     onlyMainGroups: s?.onlyMainGroups !== false
   });
-  var drawn = (r) => coversDrawn(r.value);
+  var drawn = (r) => coversDrawn(r.value, r.skipped);
+  var runRedraw = (saver, how, done = () => void 0) => saver.run((ctx) => drawAllCovers({ ...ctx, covers: true }, how), done, drawn, void 0, how === "all" && "The change log doesn't work, so your old covers can't be kept. Would you still like to continue?");
   function useApply(onDone) {
     const saver = useSaver();
     const [busy, setBusy] = useState(false);
@@ -5779,7 +5827,7 @@
         if (JSON.stringify(initial(before)) !== JSON.stringify(v)) toast("Settings saved");
       }
     };
-    const redraw = (how) => saver.run((ctx) => drawAllCovers(ctx, how), () => void 0, drawn);
+    const redraw = (how) => runRedraw(saver, how);
     return { saver, busy, err, apply, redraw };
   }
   var SetupModal = ({ onHide, onDone }) => {
@@ -5889,7 +5937,7 @@
       await client.setCoversSeen(true).catch(() => void 0);
       setShow(false);
     };
-    const redraw = (how) => saver.run((ctx) => drawAllCovers({ ...ctx, covers: true }, how), close, drawn);
+    const redraw = (how) => runRedraw(saver, how, close);
     return /* @__PURE__ */ react_default.createElement(
       GmModal,
       {
@@ -5922,10 +5970,10 @@
         label: "Re-draw all cover images",
         confirm: "Keep covers from elsewhere",
         disabled: saver.saving,
-        onConfirm: () => saver.run((ctx) => drawAllCovers({ ...ctx, covers: true }, "drawn"), () => void 0, drawn),
-        other: { label: "Replace every cover", onConfirm: () => saver.run((ctx) => drawAllCovers({ ...ctx, covers: true }, "all"), () => void 0, drawn) }
+        onConfirm: () => runRedraw(saver, "drawn"),
+        other: { label: "Replace every cover", onConfirm: () => runRedraw(saver, "all") }
       }
-    ), saver.saving && /* @__PURE__ */ react_default.createElement(ProgressBar, { animated: true, now: p?.total ? p.done / p.total * 100 : 0 }), saver.error && /* @__PURE__ */ react_default.createElement("span", { className: "text-danger" }, saver.error));
+    ), saver.saving && /* @__PURE__ */ react_default.createElement(ProgressBar, { animated: true, now: p?.total ? p.done / p.total * 100 : 0 }), /* @__PURE__ */ react_default.createElement(NoLogQuestion, { saver }), saver.error && /* @__PURE__ */ react_default.createElement("span", { className: "text-danger" }, saver.error));
   };
 
   // src/ui/cardSubs.ts

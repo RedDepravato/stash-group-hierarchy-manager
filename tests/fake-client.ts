@@ -49,7 +49,7 @@ export class FakeClient implements StashClient {
     if (w.picture !== undefined) g.picture = w.picture;
     if (w.coverKey !== undefined) g.coverKey = w.coverKey;
     if (w.coverHash !== undefined) g.coverHash = w.coverHash;
-    if (w.parentId !== undefined) this.setParents(id, w.parentId ? [{ id: w.parentId, description: "" }, ...(w.others ?? [])] : []);
+    if (w.parentId !== undefined) this.setParents(id, w.parentId ? [{ id: w.parentId, description: w.parentText ?? "" }, ...(w.others ?? [])] : []);
   }
 
   async deleteGroups(ids: string[]): Promise<void> {

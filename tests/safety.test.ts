@@ -4,7 +4,8 @@ import { FakeClient, ctxFor } from "./fake-client";
 import { library } from "./library";
 import { createGroup, deleteGroups, editGroups, mergeGroups, moveGroup, renameGroup } from "../src/actions/groups";
 import { parentOf, resolvePage } from "../src/actions/page";
-import { drawAllCovers } from "../src/actions/run";
+import { drawAllCovers, isReplaced } from "../src/actions/run";
+import { coversDrawn } from "../src/model/messages";
 import { deleteScene, moveScenes } from "../src/actions/scenes";
 import { applyMainGroups, MAIN_GROUPS, mainGroupsFilter } from "../src/actions/settings";
 import { GraphqlClient } from "../src/client/graphql";
@@ -54,6 +55,36 @@ describe("Covers", () => {
     expect(kept.some((l) => l.inputs.id === id)).toBe(false);
   });
 
+  it("Replace every cover leaves one of the user's that can't be read, and says so", async () => {
+    const id = await drawn();
+    const get = fake.getCover.bind(fake);
+    fake.getCover = async (x) => (x === "30" ? null : get(x));
+    const r = await drawAllCovers(ctx, "all");
+    expect(fake.covers["30"]).toBe("data:own/30");
+    expect(fake.covers["40"]).toMatch(/^data:drawn/);
+    expect(fake.covers[id]).toMatch(/^data:drawn/);
+    expect(r.skipped).toBe(1);
+    expect(coversDrawn(12, 2)).toBe("12 covers drawn, 2 skipped because they couldn't be read");
+    expect(coversDrawn(0, 1)).toBe("1 cover skipped because it couldn't be read");
+  });
+
+  it("a new custom image over one that can't be read: saved, and the log says so", async () => {
+    fake.getCover = async () => null;
+    await editGroups(ctx, [{ id: "30", cover: "data:image/png;base64,NEW" }]);
+    expect(fake.covers["30"]).toBe("data:image/png;base64,NEW");
+    expect(lines().find((l) => l.action === "replaceCover").groups[0].before.cover).toBeNull();
+  });
+
+  it("the user's over a drawn one is seen, and drawn again when they ask, with theirs in the log", async () => {
+    const id = await drawn();
+    expect(await isReplaced(fake, fake.lib.groups[id])).toBe(false);
+    fake.covers[id] = "data:image/png;base64,MINE";
+    expect(await isReplaced(fake, fake.lib.groups[id])).toBe(true);
+    await editGroups(ctx, [{ id, picture: { icon: "faStar", colour: null }, cover: null }]);
+    expect(fake.covers[id]).toMatch(/^data:drawn\/Nature\/faStar/);
+    expect(lines().find((l) => l.action === "replaceCover").groups[0].before.cover).toBe("data:image/png;base64,MINE");
+  });
+
   it("the hash is about the image, not its type", () => {
     expect(imageHash("data:image/jpeg;base64,AAAB")).toBe(imageHash("data:image/png;base64,AAAB"));
     expect(imageHash("data:image/jpeg;base64,AAAB")).not.toBe(imageHash("data:image/jpeg;base64,AAAC"));
@@ -67,6 +98,21 @@ describe("Filters", () => {
     expect(fake.lib.filters.filter((f) => f.id.startsWith("u"))).toEqual([expect.objectContaining({ name: "Favourites – all", groupId: null }), expect.objectContaining({ name: "Cooking – all", groupId: null })]);
     expect(names()).toHaveLength(5);
     expect(fake.lib.filterIds).toEqual(["f1", "f2", "f3"]);
+  });
+
+  it("a save that fails halfway: the filters it made are still the plugin's", async () => {
+    fake.lib.filters = [];
+    fake.lib.filterIds = [];
+    const save = fake.saveFilter.bind(fake);
+    let n = 0;
+    fake.saveFilter = async (f) => {
+      if (++n === 2) throw new Error("offline");
+      return save(f);
+    };
+    await expect(createGroup(ctx, { name: "Nature", parentId: null })).rejects.toThrow("offline");
+    await renameGroup(ctx, "1", "Songs");
+    expect(names()).toEqual(["Songs – all", "Sports – all", "Travel – all"]);
+    expect(fake.lib.filters.every((f) => f.own)).toBe(true);
   });
 
   it("two main groups swap names: so do their filters", async () => {
@@ -119,6 +165,22 @@ describe("Groups in several main groups, and a third level", () => {
     both();
     await mergeGroups(ctx, { aId: "10", bId: "20" });
     expect(fake.lib.groups["4"]).toMatchObject({ name: "Music/Podcasts", parentId: "1", parents: [{ id: "1" }, { id: "10" }] });
+  });
+
+  it("a merge keeps the texts of its links", async () => {
+    both();
+    fake.lib.groups["4"].parents[0].description = "shown";
+    await mergeGroups(ctx, { aId: "10", bId: "20" });
+    expect(fake.lib.groups["4"].parents).toEqual([{ id: "1", description: "shown" }, { id: "10", description: "note" }]);
+    await mergeGroups(ctx, { aId: "1", bId: "10" });
+    expect(fake.lib.groups["4"].parents).toEqual([{ id: "1", description: "shown" }]);
+  });
+
+  it("a main group's text goes to Stash only when there is one", async () => {
+    const sent: unknown[] = [];
+    const c = new GraphqlClient(async (_q, v) => sent.push(v));
+    await c.updateGroup("4", { parentId: "1", parentText: "shown", others: [{ id: "2", description: "note" }] });
+    expect(sent).toEqual([{ i: { id: "4", containing_groups: [{ group_id: "1", description: "shown" }, { group_id: "2", description: "note" }] } }]);
   });
 
   it("it is shown under the main group in its name, whatever order Stash gives", () => {

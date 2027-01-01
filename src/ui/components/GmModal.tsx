@@ -38,13 +38,20 @@ export interface Saver {
   setError: (e: string | null) => void;
   emptied: { lib: Library; ids: string[]; text: string | null; then: (r?: SaveResult, deleted?: number) => void } | null;
   /** Runs a save. `done` closes the window, `say` is the message after it (from the save itself, null: none).
-   *  `fail` gets the error first and returns true when it handled it. `destroys`: asks first when the change log doesn't work. */
-  run: <R extends SaveResult>(fn: (ctx: Ctx) => Promise<R>, done: (r: SaveResult) => void, say?: (r: R) => string | null, fail?: (e: unknown) => boolean, destroys?: boolean) => Promise<void>;
-  /** the question is open: the answer */
-  asking: ((ok: boolean) => void) | null;
+   *  `fail` gets the error first and returns true when it handled it. `destroys`: asks first when the change log doesn't work
+   *  (a string: its own question). */
+  run: <R extends SaveResult>(fn: (ctx: Ctx) => Promise<R>, done: (r: SaveResult) => void, say?: (r: R) => string | null, fail?: (e: unknown) => boolean, destroys?: boolean | string) => Promise<void>;
+  /** the question that is open, drawn by NoLogQuestion */
+  asking: { text: string; answer: (ok: boolean) => void } | null;
   deleteEmpty: (ids: string[]) => Promise<void>;
   keepEmpty: () => void;
 }
+
+const NOT_LOGGED = "The change log doesn't work, so there will be no record of what is deleted. Would you still like to continue?";
+
+/** What `run` asks when the change log doesn't work. GmModal has it, a saver without a window draws it itself. */
+export const NoLogQuestion: React.FC<{ saver: Saver }> = ({ saver: { asking } }) =>
+  asking && <ConfirmModal text={asking.text} label="Continue" onConfirm={() => asking.answer(true)} onCancel={() => asking.answer(false)} />;
 
 export function useSaver(): Saver {
   const [saving, setSaving] = useState(false);
@@ -60,7 +67,7 @@ export function useSaver(): Saver {
     setProgress(null);
     if (destroys && !(await client.logWorks())) {
       setSaving(false);
-      const ok = await new Promise<boolean>((res) => setAsking(() => res));
+      const ok = await new Promise<boolean>((res) => setAsking({ text: typeof destroys === "string" ? destroys : NOT_LOGGED, answer: res }));
       setAsking(null);
       if (!ok) return;
       setSaving(true);
@@ -221,14 +228,7 @@ export const GmModal: React.FC<{
             {footer && !loading && <Modal.Footer>{footer}</Modal.Footer>}
           </>
         )}
-        {saver.asking && (
-          <ConfirmModal
-            text="The change log doesn't work, so there will be no record of what is deleted. Would you still like to continue?"
-            label="Continue"
-            onConfirm={() => saver.asking!(true)}
-            onCancel={() => saver.asking!(false)}
-          />
-        )}
+        <NoLogQuestion saver={saver} />
         {(saver.saving || !!busy) && <SavingOverlay progress={saver.saving ? saver.progress : busy === true ? null : busy ?? null} />}
       </Modal>
     </CloseCtx.Provider>

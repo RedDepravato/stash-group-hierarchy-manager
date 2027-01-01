@@ -10,7 +10,9 @@ export const scenesMoved = (n: number, to: string) => some(n, "scene", `moved to
 export const scenesSaved = (n: number) => some(n, "scene", "saved");
 export const groupsSaved = (n: number) => some(n, "group", "saved");
 export const groupsDeleted = (n: number) => some(n, "group", "deleted");
-export const coversDrawn = (n: number) => some(n, "cover", "drawn");
+/** `skipped`: covers that couldn't be read, so they were left alone */
+export const coversDrawn = (n: number, skipped = 0) =>
+  join(some(n, "cover", "drawn"), skipped && `${n ? skipped : amount(skipped, "cover")} skipped because ${skipped === 1 ? "it" : "they"} couldn't be read`);
 
 /** Under what a Delete does with the scenes. */
 export const noGroupLeft = (n: number) => some(n, "scene", "will have no group");
@@ -25,7 +27,7 @@ export function groupMoved(before: Library, after: Library, id: string, into?: s
   return parent ? `${name} moved to ${after.groups[parent].name}` : `${name} is now a main group`;
 }
 
-export const join = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(", ") || null;
+export const join = (...parts: (string | 0 | null | undefined)[]) => parts.filter(Boolean).join(", ") || null;
 
 /** An empty list of a group's scenes. */
 export const noScenes = (sub: boolean, loose = false) => (loose ? "No scenes without a sub-group" : `No scenes in this ${sub ? "sub-group" : "group"}`);

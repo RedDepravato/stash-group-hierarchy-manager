@@ -61,12 +61,18 @@ export async function runAction<T>(ctx: Ctx, action: string, inputs: unknown, fn
   const deleted: Deleted = {};
   const c = ctx.client;
   const logs = await c.logWorks();
-  /** a cover that isn't the plugin's is logged before something replaces it */
+  /** read once per save: what is kept in the log is what was compared */
+  const covers = new Map<string, string | null>();
+  const getCover = async (id: string) => {
+    if (!covers.has(id)) covers.set(id, await c.getCover(id));
+    return covers.get(id)!;
+  };
+  /** a cover that isn't the plugin's is logged before something replaces it (null: it couldn't be read) */
   const keepCover = async (id: string) => {
     const g = before.groups[id];
     if (!logs || !g?.hasCover || (g.coverKey && g.coverKey !== CUSTOM_COVER && !g.coverHash)) return;
-    const cover = await c.getCover(id);
-    if (!cover || imageHash(cover) === g.coverHash) return;
+    const cover = await getCover(id);
+    if (cover && imageHash(cover) === g.coverHash) return;
     const snap = groupSnap(before, g);
     await c.appendLog(JSON.stringify({ ...emptyLog("replaceCover", { id }), groups: [{ id, before: { ...snap, cover }, after: snap }] }));
   };
@@ -83,12 +89,13 @@ export async function runAction<T>(ctx: Ctx, action: string, inputs: unknown, fn
     },
     updateScenes: (e) => c.updateScenes(e),
     deleteScene: (id) => c.deleteScene(id),
-    getCover: (id) => c.getCover(id),
+    getCover,
     sceneFiles: (id) => c.sceneFiles(id),
     groupDetails: (ids) => c.groupDetails(ids),
     setCover: async (id, url) => {
       await keepCover(id);
       await c.setCover(id, url);
+      covers.delete(id);
     },
     saveFilter: (f) => c.saveFilter(f),
     setFilterIds: (ids) => c.setFilterIds(ids),
@@ -162,22 +169,30 @@ function sameLibrary(a: Library, b: Library): boolean {
 export async function syncFilters(client: StashClient, lib: Library): Promise<void> {
   const users = new Set(lib.filters.filter((f) => !f.own).map((f) => f.name));
   const want = new Map(mains(lib).filter((g) => g.subIds.length && !users.has(g.name + FILTER_SUFFIX)).map((g) => [g.id, g.name + FILTER_SUFFIX]));
-  const ids: string[] = [];
   const rename: SavedFilter[] = [];
   const have = new Set<string>();
   const names = new Set(want.values());
+  const ids = new Set(lib.filters.filter((f) => f.own).map((f) => f.id));
+  let written = lib.filterIds;
+  const write = () => client.setFilterIds((written = [...ids]));
   // first what goes, also one whose name another group gets now: Stash has each name once
   for (const f of lib.filters.filter((x) => x.own)) {
     const name = f.groupId && !have.has(f.groupId) ? want.get(f.groupId) : undefined;
     if (name && (f.name === name || !names.has(f.name))) {
       have.add(f.groupId!);
-      if (f.name === name) ids.push(f.id);
-      else rename.push(f);
-    } else await client.deleteFilter(f.id);
+      if (f.name !== name) rename.push(f);
+    } else {
+      await client.deleteFilter(f.id);
+      ids.delete(f.id);
+    }
   }
-  for (const f of rename) ids.push(await client.saveFilter({ id: f.id, name: want.get(f.groupId!)!, groupId: f.groupId! }));
-  for (const [groupId, name] of want) if (!have.has(groupId)) ids.push(await client.saveFilter({ name, groupId }));
-  if (!lib.filterIds || [...ids].sort().join() !== [...lib.filterIds].sort().join()) await client.setFilterIds(ids);
+  for (const f of rename) await client.saveFilter({ id: f.id, name: want.get(f.groupId!)!, groupId: f.groupId! });
+  for (const [groupId, name] of want)
+    if (!have.has(groupId)) {
+      ids.add(await client.saveFilter({ name, groupId }));
+      await write(); // at once: one that isn't written down counts as the user's
+    }
+  if (!written || [...ids].sort().join() !== [...written].sort().join()) await write();
 }
 
 /** Groups a save created or changed (name, description, parent, picture). */
@@ -193,8 +208,9 @@ export function touched(before: Library, after: Library): Set<string> {
 /** Covers for groups on Stash's default picture (only those in `only`, when given), and redraws of covers the
  *  plugin drew whose name or picture changed. `progress`: one step per cover (Draw covers).
  *  `redraw`: also every cover the plugin drew ("drawn"), or every cover but the custom ones ("all"). A cover the plugin drew and
- *  the user replaced in Stash is theirs: it stays, and from then on it counts as one from elsewhere. Returns how many it drew. */
-export async function drawCovers(ctx: Ctx, lib: Library, only?: Set<string>, progress = false, redraw?: Redraw): Promise<number> {
+ *  the user replaced in Stash is theirs: it stays, and from then on it counts as one from elsewhere. Returns how many it drew.
+ *  `skipped`: "all" leaves a cover that may be the user's and can't be read. */
+export async function drawCovers(ctx: Ctx, lib: Library, only?: Set<string>, progress = false, redraw?: Redraw, skipped?: (id: string) => void): Promise<number> {
   const todo = Object.values(lib.groups).filter((g) => {
     if (g.coverKey === CUSTOM_COVER && g.hasCover) return false;
     const stale = g.coverKey !== null && g.coverKey !== coverKey(lib, g);
@@ -213,6 +229,10 @@ export async function drawCovers(ctx: Ctx, lib: Library, only?: Set<string>, pro
         continue;
       }
     }
+    if (redraw === "all" && g.hasCover && (!g.coverKey || g.coverHash) && !(await ctx.client.getCover(g.id))) {
+      skipped?.(g.id);
+      continue;
+    }
     const url = await ctx.drawCover({ name: shortName(lib, g), picture: pictureOf(lib, g) });
     await ctx.client.setCover(g.id, url);
     await ctx.client.updateGroup(g.id, { coverKey: coverKey(lib, g), coverHash: imageHash(url) });
@@ -221,11 +241,19 @@ export async function drawCovers(ctx: Ctx, lib: Library, only?: Set<string>, pro
   return n;
 }
 
+/** A cover the plugin drew that the user has replaced in Stash since. */
+export async function isReplaced(client: Pick<StashClient, "getCover">, g: Group): Promise<boolean> {
+  if (!g.hasCover || !g.coverHash) return false;
+  const now = await client.getCover(g.id);
+  return !!now && imageHash(now) !== g.coverHash;
+}
+
 export type Redraw = "drawn" | "all";
 
 /** Settings: a cover for every group still on Stash's default picture. The Re-draw all cover images button also redraws. */
-export function drawAllCovers(ctx: Ctx, redraw?: Redraw): Promise<SaveResult & { value: number }> {
-  return runAction(ctx, "drawCovers", redraw ? { redraw } : null, async (lib, c) => {
+export async function drawAllCovers(ctx: Ctx, redraw?: Redraw): Promise<SaveResult & { value: number; skipped: number }> {
+  let skipped = 0;
+  const r = await runAction(ctx, "drawCovers", redraw ? { redraw } : null, async (lib, c) => {
     // main groups without a picture first get colours spread apart (a name hash alone gives near-twins)
     const spread = spreadPictures(lib);
     const groups = { ...lib.groups };
@@ -233,8 +261,9 @@ export function drawAllCovers(ctx: Ctx, redraw?: Redraw): Promise<SaveResult & {
       await c.client.updateGroup(id, { picture });
       groups[id] = { ...groups[id], picture };
     }
-    return drawCovers({ ...ctx, client: c.client }, { ...lib, groups }, undefined, true, redraw);
+    return drawCovers({ ...ctx, client: c.client }, { ...lib, groups }, undefined, true, redraw, () => skipped++);
   });
+  return { ...r, skipped };
 }
 
 const ref = (lib: Library, id: string | null): Ref | null => (id && lib.groups[id] ? { id, name: lib.groups[id].name } : null);

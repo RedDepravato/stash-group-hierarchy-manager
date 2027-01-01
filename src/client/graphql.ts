@@ -108,7 +108,7 @@ export class GraphqlClient implements StashClient {
     const i: Record<string, unknown> = {};
     if (w.name !== undefined) i.name = w.name;
     if (w.description !== undefined) i.synopsis = w.description;
-    if (w.parentId !== undefined) i.containing_groups = w.parentId ? [{ group_id: w.parentId }, ...(w.others ?? []).map((p) => ({ group_id: p.id, description: p.description }))] : [];
+    if (w.parentId !== undefined) i.containing_groups = w.parentId ? [{ group_id: w.parentId, ...(w.parentText ? { description: w.parentText } : {}) }, ...(w.others ?? []).map((p) => ({ group_id: p.id, description: p.description }))] : [];
     const partial: Record<string, string> = {};
     const remove: string[] = [];
     if (w.picture !== undefined) {

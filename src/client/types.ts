@@ -6,6 +6,8 @@ export interface GroupWrite {
   name?: string;
   description?: string;
   parentId?: string | null;
+  /** with parentId: the text of that link */
+  parentText?: string;
   /** with parentId: the other main groups it stays in */
   others?: Parent[];
   picture?: OwnPicture | null;

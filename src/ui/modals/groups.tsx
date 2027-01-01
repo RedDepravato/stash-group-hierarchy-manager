@@ -8,9 +8,10 @@ import { ClashError, mergeError } from "../../model/rules";
 import { mergePlan, wasInSeveral, type MergePlan } from "../../model/merge";
 import { afterDelete, createGroup, deleteGroups, editGroups, groupsInScope, mergeGroups, moveGroup, TO_MAIN, type GroupEdit, type OnClash, type ScenesTo } from "../../actions/groups";
 import { CUSTOM_COVER, defaultPicture, freeColour, pictureOf, resolve, samePicture, shadeOf } from "../../actions/picture";
+import { isReplaced } from "../../actions/run";
 import { CloseButton, GmModal, useLibrary, useSaver } from "../components/GmModal";
 import { PluginApi } from "../../shim/api";
-import { currentSettings } from "../stash";
+import { client, currentSettings } from "../stash";
 import { CoverFields, coverEdit, CoverPreview, coverReady, GroupForm, type CoverValue, type GroupFormValue } from "../components/GroupForm";
 import { PillSelect } from "../components/PillSelect";
 import { groupMoved, groupsDeleted, groupsSaved, noGroupLeft } from "../../model/messages";
@@ -116,7 +117,22 @@ interface Row extends GroupFormValue {
 }
 
 /** A cover the plugin didn't draw: a custom image, or set elsewhere. */
-const uploaded = (g: Group) => (g.hasCover && (!g.coverKey || g.coverKey === CUSTOM_COVER) ? g.coverUrl : null);
+const byKey = (g: Group) => (g.hasCover && (!g.coverKey || g.coverKey === CUSTOM_COVER) ? g.coverUrl : null);
+
+/** `uploaded`: the group's cover when the plugin didn't draw it. One that replaced a drawn cover in Stash is only known after
+ *  `look`, which reads the image, so it runs before a group's cover fields open. */
+function useUploaded(covers: boolean) {
+  const [found, setFound] = useState<string[]>([]);
+  const uploaded = (g: Group) => (found.includes(g.id) ? g.coverUrl : byKey(g));
+  /** true: it is the user's */
+  const look = async (g: Group): Promise<boolean> => {
+    if (!covers || uploaded(g)) return !!uploaded(g);
+    const mine = await isReplaced(client, g).catch(() => false);
+    if (mine) setFound((f) => [...f, g.id]);
+    return mine;
+  };
+  return { uploaded, look };
+}
 
 export const MassEditGroupsModal: React.FC<Done & { mainId?: string }> = ({ onHide, onSaved, mainId }) => {
   const { lib, error } = useLibrary();
@@ -125,6 +141,7 @@ export const MassEditGroupsModal: React.FC<Done & { mainId?: string }> = ({ onHi
   const [open, setOpen] = useState<string | null>(null);
   const [rowError, setRowError] = useState<{ id: string; text: string } | null>(null);
   const covers = currentSettings()?.covers === true;
+  const { uploaded, look } = useUploaded(covers);
   const order = useMemo(() => (lib ? groupsInScope(lib, mainId) : []), [lib, mainId]);
   useEffect(() => {
     if (!lib) return;
@@ -138,6 +155,11 @@ export const MassEditGroupsModal: React.FC<Done & { mainId?: string }> = ({ onHi
   const set = (id: string, p: Partial<Row>) => {
     if (rowError?.id === id) setRowError(null);
     setRows((r) => ({ ...r, [id]: { ...r[id], ...p } }));
+  };
+  const toggle = async (g: Group) => {
+    if (open === g.id) return setOpen(null);
+    if (!uploaded(g) && (await look(g))) set(g.id, { custom: true });
+    setOpen(g.id);
   };
   /** a main group's picture as edited here, for its sub-groups */
   const baseOf = (g: Group): Picture => (g.parentId ? now(lib!.groups[g.parentId]) : defaultPicture(g.name));
@@ -224,7 +246,7 @@ export const MassEditGroupsModal: React.FC<Done & { mainId?: string }> = ({ onHi
                   <tr id={`gm-row-${id}`} className={g.parentId ? "gm-sub-row" : "gm-main-row"}>
                     {covers && (
                       <td>
-                        <Button size="sm" variant="secondary" className="gm-swatch" aria-label={`Cover of ${g.name}`} style={{ background: picture.colour }} onClick={() => setOpen(open === id ? null : id)}>
+                        <Button size="sm" variant="secondary" className="gm-swatch" aria-label={`Cover of ${g.name}`} style={{ background: picture.colour }} onClick={() => toggle(g)}>
                           {redrawn ? <CoverPreview className="" name={r.name.trim() || g.name} picture={picture} cover={image} /> : g.coverUrl ? <img src={g.coverUrl} alt="" /> : "\u00a0"}
                         </Button>
                       </td>
@@ -274,12 +296,20 @@ export const EditGroupModal: React.FC<Done & Among & { groupId: string }> = ({ o
   const saver = useSaver();
   const [groupId, setGroupId] = useState(first);
   const [v, setV] = useState<GroupFormValue | null>(null);
-  const saved = (l: Library, x: Group): GroupFormValue => ({ name: shortName(l, x), description: x.description, picture: x.picture, custom: !!uploaded(x) });
   const g = lib?.groups[groupId];
-  useEffect(() => {
-    if (lib && g && !v) setV(saved(lib, g));
-  }, [lib]);
   const covers = currentSettings()?.covers === true;
+  const { uploaded, look } = useUploaded(covers);
+  const asked = useRef(first);
+  const show = async (l: Library, id: string) => {
+    asked.current = id;
+    const x = l.groups[id], custom = await look(x);
+    if (asked.current !== id) return; // another one was picked meanwhile
+    setGroupId(id);
+    setV({ name: shortName(l, x), description: x.description, picture: x.picture, custom });
+  };
+  useEffect(() => {
+    if (lib && g && !v) show(lib, groupId);
+  }, [lib]);
   const current = g ? uploaded(g) : null;
   const base = lib && g?.parentId ? pictureOf(lib, lib.groups[g.parentId]) : defaultPicture(g?.name ?? "");
   const edit: GroupEdit = { id: groupId };
@@ -325,10 +355,7 @@ export const EditGroupModal: React.FC<Done & Among & { groupId: string }> = ({ o
           among={among}
           value={groupId}
           dirty={Object.keys(edit).length > 1}
-          onChange={(id) => {
-            setGroupId(id);
-            setV(saved(lib, lib.groups[id]));
-          }}
+          onChange={(id) => show(lib, id)}
         />
       )}
       {lib && v && (

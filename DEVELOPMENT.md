@@ -21,7 +21,7 @@ To try a change in your own Stash, put the `plugin/` folder in Stash's plugins f
 - A group can be in several main groups in Stash. The plugin shows it under the one its name starts with, and a move only changes that one.
 
 ## Change log
-Without `python3` nothing is logged, and deleting or merging asks first. Otherwise every save adds one line to `log/changes.jsonl` in the plugin's folder, with everything it changed before and after. There is no undo button, but you can use this file to undo a change by hand.
+Without `python3` nothing is logged, and deleting, merging or replacing every cover asks first. Otherwise every save adds one line to `log/changes.jsonl` in the plugin's folder, with everything it changed before and after. There is no undo button, but you can use this file to undo a change by hand.
 
 ```json
 {"time": "2026-01-01T12:00:00Z", "action": "mergeGroups", "inputs": {"aId": "100", "bId": "94"},
@@ -32,7 +32,7 @@ Without `python3` nothing is logged, and deleting or merging asks first. Otherwi
 - `"before": null` means it was created, and `"after": null` means it was deleted.
 - `details` has everything else Stash kept of a deleted group: dates, rating, people, studio, tags, URLs, back image and custom fields.
 - `parents` is there for a group in several main groups, and `index` is the scene's number in the group.
-- `replaceCover` lines hold a cover of your own, from just before something replaced it.
+- `replaceCover` lines hold a cover of your own, from just before something replaced it. `"cover": null` means it couldn't be read.
 - A `deleteScene` line has the path of every deleted file, but the files themselves are gone.
 - `error` is only there if something failed on the way.
 - A deleted group gets a new id if you create it again, so use the names when undoing. Start with the newest line.

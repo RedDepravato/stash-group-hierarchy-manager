@@ -30,11 +30,11 @@ const logged = <T extends { cover?: string | null; picture?: OwnPicture | null }
 });
 
 /** An uploaded full cover (string), or back to a drawn one (null) for a group whose cover the plugin didn't draw. */
-async function writeCover(lib: Library, c: Ctx, id: string, cover: string | null): Promise<void> {
+async function writeCover(c: Ctx, id: string, cover: string | null): Promise<void> {
   if (cover !== null) {
     await c.client.setCover(id, cover);
     await c.client.updateGroup(id, { coverKey: CUSTOM_COVER, coverHash: null });
-  } else if (!lib.groups[id]?.coverKey || lib.groups[id].coverKey === CUSTOM_COVER) await c.client.updateGroup(id, { coverKey: REDRAW, coverHash: null });
+  } else await c.client.updateGroup(id, { coverKey: REDRAW, coverHash: null });
 }
 /** A cover key no picture has: the next save's cover pass redraws it. */
 const REDRAW = "redraw";
@@ -42,7 +42,7 @@ const REDRAW = "redraw";
 export async function createGroup(ctx: Ctx, input: NewGroup): Promise<SaveResult & { value: string }> {
   return runAction(ctx, "createGroup", logged(input), async (lib, c) => {
     const id = await addGroup(lib, c, input);
-    if (input.cover) await writeCover(lib, c, id, input.cover);
+    if (input.cover) await writeCover(c, id, input.cover);
     return id;
   });
 }
@@ -95,7 +95,7 @@ export async function editGroups(ctx: Ctx, edits: GroupEdit[], action = "editGro
       if (e?.description !== undefined && e.description !== g.description) write.description = e.description;
       if (e?.picture !== undefined && !samePicture(e.picture, g.picture)) write.picture = e.picture;
       if (Object.keys(write).length) await c.client.updateGroup(id, write);
-      if (e?.cover !== undefined) await writeCover(lib, c, id, e.cover);
+      if (e?.cover !== undefined) await writeCover(c, id, e.cover);
     }
   });
 }
@@ -131,9 +131,13 @@ export async function moveGroup(ctx: Ctx, input: MoveGroup): Promise<SaveResult>
   });
 }
 
+/** The text Stash keeps with a group's place in a main group. */
+const linkText = (g: Group, parentId: string | null): string => g.parents.find((p) => p.id === parentId)?.description ?? "";
+
 /** Out of `from` and into `to`: a group in several main groups stays in the others. Up to a main group (null): out of all of them. */
-const parentsAfter = (g: Group, from: string | null, to: string | null): Pick<GroupWrite, "parentId" | "others"> => ({
+const parentsAfter = (g: Group, from: string | null, to: string | null): Pick<GroupWrite, "parentId" | "parentText" | "others"> => ({
   parentId: to,
+  parentText: linkText(g, to),
   ...(to ? { others: g.parents.filter((p) => p.id !== from && p.id !== to) } : {}),
 });
 
@@ -153,11 +157,15 @@ async function mergeInto(lib: Library, c: Ctx, aId: string, bId: string, scenes?
   const deep = plan.gone.map((id) => lib.groups[id]).find((g) => g.id !== b.id && g.subIds.length);
   if (deep) throw new RuleError(`"${deep.name}" has sub-groups of its own`);
   const edits = mergeScenes(lib, plan, scenes); // checks the corrections: before any write
-  for (const s of plan.moved) await c.client.updateGroup(s.id, { ...parentsAfter(s, b.id, a.id), name: fullName(a.name, shortName(lib, s)) });
+  for (const s of plan.moved) await c.client.updateGroup(s.id, { ...parentsAfter(s, b.id, a.id), parentText: linkText(s, a.id) || linkText(s, b.id), name: fullName(a.name, shortName(lib, s)) });
   // in b too, but shown under another main group: its name and place there stay
   for (const s of Object.values(lib.groups))
-    if (s.parentId && s.parentId !== b.id && !plan.gone.includes(s.id) && s.id !== a.id && s.parents.some((p) => p.id === b.id))
-      await c.client.updateGroup(s.id, { parentId: s.parentId, others: s.parents.filter((p) => p.id !== s.parentId && p.id !== b.id && p.id !== a.id).concat(s.parentId === a.id ? [] : { id: a.id, description: "" }) });
+    if (s.parentId && s.parentId !== b.id && !plan.gone.includes(s.id) && s.id !== a.id && s.parents.some((p) => p.id === b.id)) {
+      const text = linkText(s, a.id) || linkText(s, b.id);
+      const others = s.parents.filter((p) => p.id !== s.parentId && p.id !== b.id && p.id !== a.id);
+      if (s.parentId === a.id) await c.client.updateGroup(s.id, { parentId: a.id, parentText: text, others });
+      else await c.client.updateGroup(s.id, { parentId: s.parentId, parentText: linkText(s, s.parentId), others: [...others, { id: a.id, description: text }] });
+    }
   if (edits.length) await c.client.updateScenes(keepNumbers(lib, edits));
   await c.client.deleteGroups(plan.gone);
 }

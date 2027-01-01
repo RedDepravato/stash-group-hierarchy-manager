@@ -63,7 +63,7 @@ export class Stash {
   }
   /** moves python3 away (and back), which the change log needs */
   python(there: boolean) {
-    docker("exec", this.at.container, "sh", "-c", there ? "[ ! -e /python3.off ] || mv /python3.off /usr/bin/python3" : "mv /usr/bin/python3 /python3.off");
+    docker("exec", this.at.container, "sh", "-c", there ? "mv /python3.off /usr/bin/python3 && python3 --version" : "mv /usr/bin/python3 /python3.off");
   }
   files(): string[] {
     return docker("exec", this.at.container, "ls", "/videos").split("\n");
