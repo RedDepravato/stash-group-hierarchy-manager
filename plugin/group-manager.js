@@ -5704,6 +5704,90 @@
     return v;
   }
 
+  // src/ui/components/SubsList.tsx
+  var EDGE = 8;
+  var SubsList = ({ toggle, children }) => {
+    const box = useRef(null);
+    const list = useRef(null);
+    const open = useRef(false);
+    const place = (wide) => {
+      const el2 = list.current;
+      const more = el2.lastElementChild;
+      const pills = [...el2.children].slice(0, -1);
+      const show = (n) => {
+        pills.forEach((p, i) => p.hidden = i >= n);
+        more.hidden = n === pills.length;
+        const rest = pills.length - n;
+        more.textContent = `Show ${rest} remaining ${rest === 1 ? "sub-group" : "sub-groups"}`;
+        return el2.offsetHeight;
+      };
+      el2.removeAttribute("style");
+      const at = box.current.getBoundingClientRect();
+      const nav = document.querySelector(".top-nav")?.getBoundingClientRect();
+      const low2 = nav && nav.top > window.innerHeight / 2;
+      const top = (nav && !low2 ? Math.max(nav.bottom, 0) : 0) + EDGE;
+      const bottom = (low2 ? nav.top : window.innerHeight) - EDGE;
+      const page = document.documentElement.clientWidth;
+      const room = bottom - top, widest = page - 2 * EDGE;
+      let width = Math.min(el2.offsetWidth, widest);
+      el2.style.width = `${width}px`;
+      const left = at.left - width >= EDGE || at.right + width > page - EDGE;
+      let height = show(pills.length);
+      if (height > room && wide) {
+        while (height > room && width < widest) {
+          width = Math.min(width + 32, widest);
+          el2.style.width = `${width}px`;
+          height = el2.offsetHeight;
+        }
+      } else if (height > room) {
+        let fits = 1, not = pills.length;
+        while (not - fits > 1) {
+          const n = fits + not >> 1;
+          if (show(n) > room) not = n;
+          else fits = n;
+        }
+        height = show(fits);
+      }
+      height = Math.min(height, room);
+      el2.style.maxHeight = `${room}px`;
+      const up = wide || at.bottom + height > bottom;
+      const y = up ? Math.max(bottom - height, top) : at.bottom;
+      let x = at.right - width;
+      if (up) x = left ? at.left - width : at.right;
+      el2.style.left = `${Math.max(EDGE, Math.min(x, page - EDGE - width)) - at.left}px`;
+      el2.style.top = `${y - at.top}px`;
+    };
+    const enter = () => {
+      if (open.current) return;
+      open.current = true;
+      place(false);
+    };
+    return /* @__PURE__ */ react_default.createElement(
+      "div",
+      {
+        ref: box,
+        className: "gm-main-more",
+        onMouseEnter: enter,
+        onFocus: enter,
+        onMouseLeave: () => open.current = box.current.contains(document.activeElement),
+        onBlur: (e) => open.current = box.current.contains(e.relatedTarget) || box.current.matches(":hover")
+      },
+      toggle,
+      /* @__PURE__ */ react_default.createElement("div", { ref: list, className: "gm-finder gm-main-subs" }, children, /* @__PURE__ */ react_default.createElement(
+        "button",
+        {
+          type: "button",
+          className: "gm-chip gm-chip-more",
+          onClick: (e) => {
+            const next = list.current.querySelector("[hidden]");
+            place(true);
+            if (e.detail === 0) next?.focus({ preventScroll: true });
+          }
+        }
+      ))
+    );
+  };
+
   // src/ui/sizes.ts
   var KEYS = { groups: "gm-size-groups", scenes: "gm-size-scenes" };
   var NORMAL = 1;
@@ -5783,7 +5867,6 @@
     }
   ));
   var WIDTHS = ["11.5rem", "16rem", "21rem", "26.5rem"];
-  var TOP_SUBS = 10;
   var MainTiles = ({ all, mains: mains2, size, q }) => {
     const { Link } = PluginApi.libraries.ReactRouterDOM;
     const found = (m) => q ? subsOf2(all, m.id).filter((s) => shortName(m.name, s.name).toLocaleLowerCase().includes(q)) : [];
@@ -5791,12 +5874,16 @@
     if (!list.length && q) return /* @__PURE__ */ react_default.createElement("p", { className: "gm-no-scenes" }, "No groups");
     return /* @__PURE__ */ react_default.createElement("div", { className: "gm-mains", style: { "--gm-size": WIDTHS[size] } }, list.map((m) => {
       const n = subsOf2(all, m.id).length;
-      const subs = topSubs(subsOf2(all, m.id));
-      const more = n - subs.length;
-      return /* @__PURE__ */ react_default.createElement("div", { key: m.id, className: "gm-main card group-card" }, /* @__PURE__ */ react_default.createElement(Link, { to: pageUrl(m.id), className: "gm-main-link" }, m.front_image_path && /* @__PURE__ */ react_default.createElement("img", { src: m.front_image_path, alt: "" })), /* @__PURE__ */ react_default.createElement("div", { className: "gm-main-text" }, /* @__PURE__ */ react_default.createElement(Link, { to: pageUrl(m.id), className: "gm-main-link" }, /* @__PURE__ */ react_default.createElement("b", null, m.name), /* @__PURE__ */ react_default.createElement("span", null, m.scene_count, " ", m.scene_count === 1 ? "scene" : "scenes", ` \u2022 ${n === 0 ? "No sub-groups" : `${n} ${n === 1 ? "sub-group" : "sub-groups"}`}`)), n > 0 && /* @__PURE__ */ react_default.createElement("div", { className: "gm-main-more" }, /* @__PURE__ */ react_default.createElement("button", { type: "button", className: "btn btn-secondary btn-sm gm-main-caret", "aria-label": `Sub-groups of ${m.name}` }, /* @__PURE__ */ react_default.createElement(FontAwesomeIcon, { icon: PluginApi.libraries.FontAwesomeSolid.faCaretDown })), /* @__PURE__ */ react_default.createElement("div", { className: "gm-finder gm-main-subs" }, subs.map((s) => /* @__PURE__ */ react_default.createElement(Link, { key: s.id, to: pageUrl(s.id), className: "gm-chip" }, shortName(m.name, s.name))), more > 0 && /* @__PURE__ */ react_default.createElement(Link, { to: pageUrl(m.id), className: "gm-chip gm-chip-more" }, "+", more, " more ", more === 1 ? "sub-group" : "sub-groups")))), q && found(m).length > 0 && /* @__PURE__ */ react_default.createElement("div", { className: "gm-finder gm-found" }, found(m).map((s) => /* @__PURE__ */ react_default.createElement(Link, { key: s.id, to: pageUrl(s.id), className: "gm-chip" }, shortName(m.name, s.name)))));
+      return /* @__PURE__ */ react_default.createElement("div", { key: m.id, className: "gm-main card group-card" }, /* @__PURE__ */ react_default.createElement(Link, { to: pageUrl(m.id), className: "gm-main-link" }, m.front_image_path && /* @__PURE__ */ react_default.createElement("img", { src: m.front_image_path, alt: "" })), /* @__PURE__ */ react_default.createElement("div", { className: "gm-main-text" }, /* @__PURE__ */ react_default.createElement(Link, { to: pageUrl(m.id), className: "gm-main-link" }, /* @__PURE__ */ react_default.createElement("b", null, m.name), /* @__PURE__ */ react_default.createElement("span", null, m.scene_count, " ", m.scene_count === 1 ? "scene" : "scenes", ` \u2022 ${n === 0 ? "No sub-groups" : `${n} ${n === 1 ? "sub-group" : "sub-groups"}`}`)), n > 0 && /* @__PURE__ */ react_default.createElement(
+        SubsList,
+        {
+          toggle: /* @__PURE__ */ react_default.createElement("button", { type: "button", className: "btn btn-secondary btn-sm gm-main-caret", "aria-label": `Sub-groups of ${m.name}` }, /* @__PURE__ */ react_default.createElement(FontAwesomeIcon, { icon: PluginApi.libraries.FontAwesomeSolid.faCaretDown }))
+        },
+        topSubs(subsOf2(all, m.id)).map((s) => /* @__PURE__ */ react_default.createElement(Link, { key: s.id, to: pageUrl(s.id), className: "gm-chip" }, shortName(m.name, s.name)))
+      )), q && found(m).length > 0 && /* @__PURE__ */ react_default.createElement("div", { className: "gm-finder gm-found" }, found(m).map((s) => /* @__PURE__ */ react_default.createElement(Link, { key: s.id, to: pageUrl(s.id), className: "gm-chip" }, shortName(m.name, s.name)))));
     }));
   };
-  var topSubs = (subs) => [...subs].sort((a, b) => b.scene_count - a.scene_count || by(a, b)).slice(0, TOP_SUBS);
+  var topSubs = (subs) => [...subs].sort((a, b) => b.scene_count - a.scene_count || by(a, b));
   var refocus = null;
   var focusPill = (host) => {
     if (!refocus || Date.now() > refocus.until || document.activeElement !== document.body) return;

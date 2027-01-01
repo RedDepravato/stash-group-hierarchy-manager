@@ -7,6 +7,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { PluginApi } from "../shim/api";
 import { LOOSE, PAGE, pageUrl, parsePage, pickSub, resolvePage, shortName, type PageGroup } from "../actions/page";
 import { ActionsMenu, GroupActionsMenu, Mount, POPPER } from "./menus";
+import { SubsList } from "./components/SubsList";
 import { SetupModal } from "./modals/setup";
 import { compare } from "../model/names";
 import { noScenes } from "../model/messages";
@@ -119,8 +120,6 @@ const SizeSlider: React.FC<{ size: number; onChange: (size: number) => void }> =
 /** The least width of a main group's card per size, they grow to fill the row. */
 const WIDTHS = ["11.5rem", "16rem", "21rem", "26.5rem"];
 
-const TOP_SUBS = 10;
-
 const MainTiles: React.FC<{ all: G[]; mains: G[]; size: number; q: string }> = ({ all, mains, size, q }) => {
   const { Link } = PluginApi.libraries.ReactRouterDOM;
   const found = (m: G) => (q ? subsOf(all, m.id).filter((s) => shortName(m.name, s.name).toLocaleLowerCase().includes(q)) : []);
@@ -130,8 +129,6 @@ const MainTiles: React.FC<{ all: G[]; mains: G[]; size: number; q: string }> = (
     <div className="gm-mains" style={{ "--gm-size": WIDTHS[size] } as React.CSSProperties}>
       {list.map((m) => {
         const n = subsOf(all, m.id).length;
-        const subs = topSubs(subsOf(all, m.id));
-        const more = n - subs.length;
         return (
           <div key={m.id} className="gm-main card group-card">
             <Link to={pageUrl(m.id)} className="gm-main-link">
@@ -146,23 +143,19 @@ const MainTiles: React.FC<{ all: G[]; mains: G[]; size: number; q: string }> = (
                 </span>
               </Link>
               {n > 0 && (
-                <div className="gm-main-more">
-                  <button type="button" className="btn btn-secondary btn-sm gm-main-caret" aria-label={`Sub-groups of ${m.name}`}>
-                    <FontAwesomeIcon icon={PluginApi.libraries.FontAwesomeSolid.faCaretDown} />
-                  </button>
-              <div className="gm-finder gm-main-subs">
-                {subs.map((s) => (
-                  <Link key={s.id} to={pageUrl(s.id)} className="gm-chip">
-                    {shortName(m.name, s.name)}
-                  </Link>
-                ))}
-                {more > 0 && (
-                  <Link to={pageUrl(m.id)} className="gm-chip gm-chip-more">
-                    +{more} more {more === 1 ? "sub-group" : "sub-groups"}
-                  </Link>
-                )}
-              </div>
-                </div>
+                <SubsList
+                  toggle={
+                    <button type="button" className="btn btn-secondary btn-sm gm-main-caret" aria-label={`Sub-groups of ${m.name}`}>
+                      <FontAwesomeIcon icon={PluginApi.libraries.FontAwesomeSolid.faCaretDown} />
+                    </button>
+                  }
+                >
+                  {topSubs(subsOf(all, m.id)).map((s) => (
+                    <Link key={s.id} to={pageUrl(s.id)} className="gm-chip">
+                      {shortName(m.name, s.name)}
+                    </Link>
+                  ))}
+                </SubsList>
               )}
             </div>
             {q && found(m).length > 0 && (
@@ -181,8 +174,8 @@ const MainTiles: React.FC<{ all: G[]; mains: G[]; size: number; q: string }> = (
   );
 };
 
-/** The sub-groups with the most scenes, ties by name. */
-const topSubs = (subs: G[]) => [...subs].sort((a, b) => b.scene_count - a.scene_count || by(a, b)).slice(0, TOP_SUBS);
+/** The sub-groups with the most scenes first, ties by name. */
+const topSubs = (subs: G[]) => [...subs].sort((a, b) => b.scene_count - a.scene_count || by(a, b));
 
 /** The pill that was picked with the keyboard keeps the focus. */
 let refocus: { pill: string; until: number } | null = null;

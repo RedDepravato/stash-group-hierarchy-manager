@@ -10,9 +10,23 @@ test("Main groups as tiles, with their sub-groups behind the caret", async ({ pa
   await expect(travel).toContainText("27 scenes • 21 sub-groups");
   await expect(page.locator(".gm-main", { hasText: "Gaming" })).toContainText("2 scenes • No sub-groups");
   await travel.locator(".gm-main-caret").hover();
-  await expect(travel.getByText("+11 more sub-groups")).toBeVisible();
+  await expect(travel.locator(".gm-main-subs a:visible")).toHaveCount(21);
   await travel.locator(".gm-main-text > .gm-main-link").click();
   await expectAt(page, stash, "Travel");
+});
+
+test("The caret's list shows what fits, and the rest after a click", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 300 });
+  await page.goto("/group-manager");
+  const travel = page.locator(".gm-main", { hasText: "Travel" });
+  await travel.locator(".gm-main-caret").hover();
+  const pills = travel.locator(".gm-main-subs a:visible");
+  const more = travel.getByRole("button", { name: /^Show \d+ remaining sub-groups$/ });
+  await expect(more).toBeVisible();
+  expect(await pills.count()).toBeLessThan(21);
+  await more.click();
+  await expect(pills).toHaveCount(21);
+  await expect(more).toBeHidden();
 });
 
 test("Chips pick sub-groups, and the address keeps them", async ({ page, stash }) => {

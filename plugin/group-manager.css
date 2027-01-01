@@ -233,11 +233,12 @@ div.gm-video { aspect-ratio: 16 / 9; }
 .gm-main-text span { font-size: 0.85rem; opacity: 0.75; }
 .gm-main-more { position: relative; }
 .gm-main-caret { padding: 0.1rem 0.5rem; }
-.gm-finder.gm-main-subs { display: none; position: absolute; right: 0; top: 100%; z-index: 20; width: 16rem; margin: 0; padding: 0.5rem; gap: 0.25rem;
+.gm-finder.gm-main-subs { display: none; position: absolute; z-index: 20; width: 16rem; overflow-y: auto; margin: 0; padding: 0.5rem; gap: 0.25rem;
   background: #394b59; border-radius: 0.25rem; box-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.5); }
 .gm-main-more:hover .gm-main-subs, .gm-main-more:focus-within .gm-main-subs { display: flex; }
 .gm-main-subs a.gm-chip { font-size: 0.8rem; padding: 0.05rem 0.5rem; }
-.gm-main-subs a.gm-chip-more { border-style: dashed; opacity: 0.8; }
+.gm-main-subs .gm-chip-more { border-style: dashed; background: none; color: inherit; font-size: 0.8rem; padding: 0.05rem 0.5rem; opacity: 0.8; }
+.gm-main-subs .gm-chip-more:hover { background: var(--primary); color: #fff; opacity: 1; }
 .gm-finder { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0 0 0.75rem; }
 .gm-finder a.gm-chip { color: inherit; text-decoration: none; font-size: 0.95rem; padding: 0.15rem 0.7rem; }
 .gm-finder a.gm-chip:hover, .gm-finder a.gm-chip-on { background: var(--primary); color: #fff; border-color: var(--primary); }
