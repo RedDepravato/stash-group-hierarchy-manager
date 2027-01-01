@@ -117,10 +117,9 @@ export async function menu(page: Page, button: "Actions" | "Group Actions" | "Su
   return dialog(page);
 }
 
-/** The settings window, from the arrow beside Group Hierarchy in the top menu. */
+/** The settings window, from the cog on the start page. */
 export async function openSettings(page: Page): Promise<Locator> {
-  await page.locator("#gm-nav-more:visible").click();
-  await page.locator(".gm-menu.show").getByText("Settings", { exact: true }).click();
+  await page.locator(".gm-page-bar").getByRole("button", { name: "Settings", exact: true }).click();
   return dialog(page);
 }
 

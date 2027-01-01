@@ -36,7 +36,7 @@ If you don't use the official Docker image, Stash also needs `python3`. The plug
 - Deleting a group never deletes its scenes. You choose where they go.
 - **Delete** in the review window is different. It deletes the scene and its video file, and always asks first.
 - There is no undo button, but every change is saved in a [change log](DEVELOPMENT.md#change-log).
-- You find the settings with the arrow beside **Group Hierarchy** in the top menu.
+- You find the settings with the cog on the **Group Hierarchy** page.
 
 ## Development
 See [DEVELOPMENT.md](DEVELOPMENT.md).

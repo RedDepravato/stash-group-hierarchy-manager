@@ -218,16 +218,6 @@ div.gm-video { aspect-ratio: 16 / 9; }
 .gm-stash-redraw .progress { flex: 1; max-width: 20rem; }
 .gm-gate-spinner { margin-left: 0.5rem; }
 
-/* the arrow: after the text in a wide menu, else beside the icon above it. It takes little room: Stash's menu is full at 1300px */
-.gm-nav { position: relative; }
-.gm-nav-more.btn.btn-primary { display: flex; align-items: center; justify-content: center; width: 24px; height: 2.2rem; padding: 0; }
-.gm-nav-more.btn::after { display: none !important; }
-.gm-nav .dropdown-menu.gm-menu { min-width: 7rem; }
-.gm-nav > .dropdown { position: absolute; top: 1rem; right: 0.25rem; z-index: 1; }
-@media (min-width: 1200px) {
-  .gm-nav > a.btn { padding-right: 22px !important; }
-  .gm-nav > .dropdown { top: 50%; right: 5px; transform: translateY(-50%); }
-}
 .gm-page { padding: 0.5rem 1rem; }
 .gm-page-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; }
 .gm-about { max-width: 60rem; margin-bottom: 0.75rem; white-space: pre-line; opacity: 0.8; }

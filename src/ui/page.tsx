@@ -2,11 +2,10 @@
 // the scenes are Stash's own scene list (sorting, filters, pagination), with the group as a fixed filter.
 import React, { useEffect, useState } from "react";
 import { setCardSubs, useCardSubs } from "./cardSubs";
-import { Dropdown } from "react-bootstrap";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { PluginApi } from "../shim/api";
 import { LOOSE, PAGE, pageUrl, parsePage, pickSub, resolvePage, shortName, type PageGroup } from "../actions/page";
-import { ActionsMenu, GroupActionsMenu, Mount, POPPER } from "./menus";
+import { ActionsMenu, GroupActionsMenu, Mount } from "./menus";
 import { SubsList } from "./components/SubsList";
 import { SetupModal } from "./modals/setup";
 import { useCards } from "./useCards";
@@ -102,7 +101,12 @@ export const GroupManagerPage: React.FC = () => {
         {main ? (
           <ActionsMenu main={main} sub={names.length === 1 ? names[0] : null} subs={subsOf(all, main.id).map((g) => g.id)} several={picked.length > 1 ? picked : []} loose={loose} />
         ) : (
-          !at && <GroupActionsMenu />
+          !at && (
+            <>
+              <SettingsButton />
+              <GroupActionsMenu />
+            </>
+          )
         )}
       </div>
       {about && <p className="gm-about">{about}</p>}
@@ -138,6 +142,19 @@ const SizeSlider: React.FC<{ size: number; onChange: (size: number) => void }> =
     />
   </div>
 );
+
+const SettingsButton: React.FC = () => {
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  return (
+    <>
+      <button type="button" className="btn btn-info gm-entry gm-cog" title="Settings" aria-label="Settings" onClick={() => setOpen(true)}>
+        <FontAwesomeIcon icon={PluginApi.libraries.FontAwesomeSolid.faGear} />
+      </button>
+      {open && <SetupModal onHide={close} onDone={close} />}
+    </>
+  );
+};
 
 /** The least width of a main group's card per size, they grow to fill the row. */
 const WIDTHS = ["11.5rem", "16rem", "21rem", "26.5rem"];
@@ -302,15 +319,11 @@ const Scenes: React.FC<{ groups: G[]; without: G[] }> = ({ groups, without }) =>
   return <FilteredSceneList filterHook={hook} alterQuery view={SCENES_VIEW} />;
 };
 
-/** "Group Hierarchy" in Stash's top menu, after Groups, while the setting is on. The arrow beside it: Settings. */
+/** "Group Hierarchy" in Stash's top menu, after Groups, while the setting is on. */
 export const MenuItem: React.FC = () => {
   const s = useSettings();
   const { NavLink } = PluginApi.libraries.ReactRouterDOM;
-  const [open, setOpen] = useState(false);
-  const close = () => setOpen(false);
-  // the window stays when saving it takes the menu item away
-  const settings = open && <SetupModal onHide={close} onDone={close} />;
-  if (s?.menuItem === false) return <>{settings}</>;
+  if (s?.menuItem === false) return null;
   return (
     <div className="col-4 col-sm-3 col-md-2 col-lg-auto nav-link gm-nav">
       <NavLink
@@ -321,17 +334,6 @@ export const MenuItem: React.FC = () => {
         <FontAwesomeIcon icon={PluginApi.libraries.FontAwesomeSolid.faLayerGroup} className="fa-icon nav-menu-icon d-block d-xl-inline mb-2 mb-xl-0" />
         <span>Group Hierarchy</span>
       </NavLink>
-      <Dropdown onSelect={() => setOpen(true)}>
-        <Dropdown.Toggle id="gm-nav-more" className="minimal gm-nav-more" aria-label="Group Hierarchy menu">
-          <FontAwesomeIcon icon={PluginApi.libraries.FontAwesomeSolid.faCaretDown} />
-        </Dropdown.Toggle>
-        <Dropdown.Menu className="gm-menu bg-secondary text-white" popperConfig={POPPER}>
-          <Dropdown.Item eventKey="settings" className="text-white">
-            Settings
-          </Dropdown.Item>
-        </Dropdown.Menu>
-      </Dropdown>
-      {settings}
     </div>
   );
 };

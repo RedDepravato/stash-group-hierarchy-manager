@@ -5651,7 +5651,7 @@
         busy: busy || null,
         footer: /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Button, { variant: "secondary", onClick: () => answer(false) }, "No thanks"), /* @__PURE__ */ react_default.createElement(Button, { onClick: () => answer(true) }, "Draw covers"))
       },
-      /* @__PURE__ */ react_default.createElement("p", null, "We recommend turning this on now. The plugin will draw a cover for each group, based on name, icon and colour. Your own covers are kept. Sub-groups get the same colour as their main group. The first time can take a while, but after that only new and changed groups get a new cover. You can always change this later in Settings, with the arrow beside Group Hierarchy in the top menu, or in Stash under ", /* @__PURE__ */ react_default.createElement("i", null, "Settings \u2192 Plugins \u2192 Group Hierarchy Manager"), "."),
+      /* @__PURE__ */ react_default.createElement("p", null, "We recommend turning this on now. The plugin will draw a cover for each group, based on name, icon and colour. Your own covers are kept. Sub-groups get the same colour as their main group. The first time can take a while, but after that only new and changed groups get a new cover. You can always change this later with the cog on the Group Hierarchy page, or in Stash under ", /* @__PURE__ */ react_default.createElement("i", null, "Settings \u2192 Plugins \u2192 Group Hierarchy Manager"), "."),
       /* @__PURE__ */ react_default.createElement("p", { className: "gm-example-caption" }, "Example of drawn group covers with this plugin's tree hierarchy:"),
       /* @__PURE__ */ react_default.createElement("div", { className: "gm-example-box" }, /* @__PURE__ */ react_default.createElement(Example, null)),
       err && /* @__PURE__ */ react_default.createElement(Alert, { variant: "danger" }, err)
@@ -6021,7 +6021,7 @@
     } }), !at && withSubs.length > 0 && /* @__PURE__ */ react_default.createElement("label", { className: "gm-show-subs" }, /* @__PURE__ */ react_default.createElement("input", { type: "checkbox", checked: withSubs.every((id) => isOpen(open, id)), onChange: (e) => {
       openCards(e.target.checked ? "all" : []);
       setPeek(e.target.checked ? "all" : []);
-    } }), " Show sub-groups"), !at && /* @__PURE__ */ react_default.createElement(SizeSlider, { size, onChange: setSize }), main ? /* @__PURE__ */ react_default.createElement(ActionsMenu, { main, sub: names.length === 1 ? names[0] : null, subs: subsOf2(all, main.id).map((g) => g.id), several: picked.length > 1 ? picked : [], loose }) : !at && /* @__PURE__ */ react_default.createElement(GroupActionsMenu, null)), about && /* @__PURE__ */ react_default.createElement("p", { className: "gm-about" }, about), at && !main && /* @__PURE__ */ react_default.createElement("p", null, "No group with id ", at.id, "."), main ? /* @__PURE__ */ react_default.createElement(GroupView, { all, main, picked: loose ? [LOOSE] : picked }) : !at && /* @__PURE__ */ react_default.createElement(MainTiles, { all, mains: mains2, size, q: words, open, peek, onToggle: (id, searching) => searching ? setPeek(toggleCard(peek, id, withSubs)) : openCards(toggleCard(open, id, withSubs)) }));
+    } }), " Show sub-groups"), !at && /* @__PURE__ */ react_default.createElement(SizeSlider, { size, onChange: setSize }), main ? /* @__PURE__ */ react_default.createElement(ActionsMenu, { main, sub: names.length === 1 ? names[0] : null, subs: subsOf2(all, main.id).map((g) => g.id), several: picked.length > 1 ? picked : [], loose }) : !at && /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(SettingsButton, null), /* @__PURE__ */ react_default.createElement(GroupActionsMenu, null))), about && /* @__PURE__ */ react_default.createElement("p", { className: "gm-about" }, about), at && !main && /* @__PURE__ */ react_default.createElement("p", null, "No group with id ", at.id, "."), main ? /* @__PURE__ */ react_default.createElement(GroupView, { all, main, picked: loose ? [LOOSE] : picked }) : !at && /* @__PURE__ */ react_default.createElement(MainTiles, { all, mains: mains2, size, q: words, open, peek, onToggle: (id, searching) => searching ? setPeek(toggleCard(peek, id, withSubs)) : openCards(toggleCard(open, id, withSubs)) }));
   };
   var MAIN_ONLY = "Scenes in main group only";
   var keepSize = (e) => {
@@ -6043,6 +6043,11 @@
       }
     }
   ));
+  var SettingsButton = () => {
+    const [open, setOpen] = useState(false);
+    const close = () => setOpen(false);
+    return /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement("button", { type: "button", className: "btn btn-info gm-entry gm-cog", title: "Settings", "aria-label": "Settings", onClick: () => setOpen(true) }, /* @__PURE__ */ react_default.createElement(FontAwesomeIcon, { icon: PluginApi.libraries.FontAwesomeSolid.faGear })), open && /* @__PURE__ */ react_default.createElement(SetupModal, { onHide: close, onDone: close }));
+  };
   var WIDTHS = ["11.5rem", "16rem", "21rem", "26.5rem"];
   var MainTiles = ({ all, mains: mains2, size, q, open, peek, onToggle }) => {
     const { Link } = PluginApi.libraries.ReactRouterDOM;
@@ -6130,10 +6135,7 @@
   var MenuItem = () => {
     const s = useSettings();
     const { NavLink } = PluginApi.libraries.ReactRouterDOM;
-    const [open, setOpen] = useState(false);
-    const close = () => setOpen(false);
-    const settings2 = open && /* @__PURE__ */ react_default.createElement(SetupModal, { onHide: close, onDone: close });
-    if (s?.menuItem === false) return /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, settings2);
+    if (s?.menuItem === false) return null;
     return /* @__PURE__ */ react_default.createElement("div", { className: "col-4 col-sm-3 col-md-2 col-lg-auto nav-link gm-nav" }, /* @__PURE__ */ react_default.createElement(
       NavLink,
       {
@@ -6143,7 +6145,7 @@
       },
       /* @__PURE__ */ react_default.createElement(FontAwesomeIcon, { icon: PluginApi.libraries.FontAwesomeSolid.faLayerGroup, className: "fa-icon nav-menu-icon d-block d-xl-inline mb-2 mb-xl-0" }),
       /* @__PURE__ */ react_default.createElement("span", null, "Group Hierarchy")
-    ), /* @__PURE__ */ react_default.createElement(Dropdown, { onSelect: () => setOpen(true) }, /* @__PURE__ */ react_default.createElement(Dropdown.Toggle, { id: "gm-nav-more", className: "minimal gm-nav-more", "aria-label": "Group Hierarchy menu" }, /* @__PURE__ */ react_default.createElement(FontAwesomeIcon, { icon: PluginApi.libraries.FontAwesomeSolid.faCaretDown })), /* @__PURE__ */ react_default.createElement(Dropdown.Menu, { className: "gm-menu bg-secondary text-white", popperConfig: POPPER }, /* @__PURE__ */ react_default.createElement(Dropdown.Item, { eventKey: "settings", className: "text-white" }, "Settings"))), settings2);
+    ));
   };
   var CardSubs = ({ scene: scene2 }) => {
     const v = useCardSubs();
