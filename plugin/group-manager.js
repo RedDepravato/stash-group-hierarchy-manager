@@ -19,47 +19,16 @@
   // src/shim/fontawesome.ts
   var { FontAwesomeIcon } = PluginApi.libraries.ReactFontAwesome;
 
-  // src/actions/page.ts
-  var PAGE = "/group-manager";
-  var LOOSE = "none";
-  function parsePage(pathname) {
-    const m = pathname.match(/^\/group-manager\/([^/]+)(?:\/([^/]*))?\/?$/);
-    if (!m) return null;
-    const subs = (m[2] ? decodeURIComponent(m[2]).split(",") : []).filter(Boolean);
-    return { id: decodeURIComponent(m[1]), subs: [...new Set(subs)] };
-  }
-  var pageUrl = (id, subs = []) => !id ? PAGE : subs.length ? `${PAGE}/${encodeURIComponent(id)}/${subs.map(encodeURIComponent).join(",")}` : `${PAGE}/${encodeURIComponent(id)}`;
-  function resolvePage(groups, at) {
-    const by2 = new Map(groups.map((g2) => [g2.id, g2]));
-    let g = by2.get(at.id);
-    if (!g) return null;
-    const seen = /* @__PURE__ */ new Set();
-    while (g.containing_groups.length && !seen.has(g.id)) {
-      seen.add(g.id);
-      const up = by2.get(g.containing_groups[0].group.id);
-      if (!up) break;
-      g = up;
-    }
-    const main = g.id;
-    if (at.id === main && at.subs.join() === LOOSE && groups.some((x) => x.containing_groups.some((c) => c.group.id === main))) return { main, subs: [], loose: true };
-    const own = (id) => by2.get(id)?.containing_groups.some((c) => c.group.id === main) ?? false;
-    const subs = [...main === at.id ? [] : [at.id], ...at.subs].filter(own);
-    return { main, subs: [...new Set(subs)] };
-  }
-  function pickSub(picked, id, shift) {
-    if (id === null) return [];
-    if (!shift || id === LOOSE || picked.includes(LOOSE)) return picked.length === 1 && picked[0] === id ? [] : [id];
-    return picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id];
-  }
-  var shortName = (main, name) => name.startsWith(main + "/") ? name.slice(main.length + 1) : name;
-
   // src/model/names.ts
   var SEP = "/";
-  function shortName2(lib, g) {
+  function shortName(lib, g) {
     const parent = g.parentId ? lib.groups[g.parentId] : null;
     if (!parent) return g.name;
     const prefix = parent.name + SEP;
     return g.name.startsWith(prefix) ? g.name.slice(prefix.length) : g.name;
+  }
+  function mainParent(name, parents) {
+    return parents.find((p) => p.name && name.startsWith(p.name + SEP)) ?? parents[0] ?? null;
   }
   function fullName(mainName, short) {
     return mainName ? mainName + SEP + short : short;
@@ -76,12 +45,12 @@
   function findSibling(lib, parentId, short, exceptId) {
     for (const g of Object.values(lib.groups)) {
       if (g.id === exceptId || g.parentId !== parentId) continue;
-      if (same(shortName2(lib, g), short)) return g;
+      if (same(shortName(lib, g), short)) return g;
     }
     return null;
   }
   function nameClashes(lib, renames) {
-    const finalShort = (g) => (renames[g.id] ?? shortName2(lib, g)).trim();
+    const finalShort = (g) => (renames[g.id] ?? shortName(lib, g)).trim();
     const out = [];
     for (const id of Object.keys(renames)) {
       const g = lib.groups[id];
@@ -108,11 +77,46 @@
     return subsOf(lib, g.parentId ?? g.id).map((s) => s.id).filter((s) => s !== id);
   }
   function sortByName(list, lib) {
-    return [...list].sort((a, b) => compare(shortName2(lib, a), shortName2(lib, b)));
+    return [...list].sort((a, b) => compare(shortName(lib, a), shortName(lib, b)));
   }
   function sceneLabel(s) {
     return s.title || s.file;
   }
+
+  // src/actions/page.ts
+  var PAGE = "/group-manager";
+  var LOOSE = "none";
+  var parentOf = (g) => mainParent(g.name, g.containing_groups.map((c) => c.group))?.id;
+  function parsePage(pathname) {
+    const m = pathname.match(/^\/group-manager\/([^/]+)(?:\/([^/]*))?\/?$/);
+    if (!m) return null;
+    const subs = (m[2] ? decodeURIComponent(m[2]).split(",") : []).filter(Boolean);
+    return { id: decodeURIComponent(m[1]), subs: [...new Set(subs)] };
+  }
+  var pageUrl = (id, subs = []) => !id ? PAGE : subs.length ? `${PAGE}/${encodeURIComponent(id)}/${subs.map(encodeURIComponent).join(",")}` : `${PAGE}/${encodeURIComponent(id)}`;
+  function resolvePage(groups, at) {
+    const by2 = new Map(groups.map((g2) => [g2.id, g2]));
+    let g = by2.get(at.id);
+    if (!g) return null;
+    const seen = /* @__PURE__ */ new Set();
+    while (g.containing_groups.length && !seen.has(g.id)) {
+      seen.add(g.id);
+      const up = by2.get(parentOf(g));
+      if (!up) break;
+      g = up;
+    }
+    const main = g.id;
+    if (at.id === main && at.subs.join() === LOOSE && groups.some((x) => parentOf(x) === main)) return { main, subs: [], loose: true };
+    const own = (id) => by2.has(id) && parentOf(by2.get(id)) === main;
+    const subs = [...main === at.id ? [] : [at.id], ...at.subs].filter(own);
+    return { main, subs: [...new Set(subs)] };
+  }
+  function pickSub(picked, id, shift) {
+    if (id === null) return [];
+    if (!shift || id === LOOSE || picked.includes(LOOSE)) return picked.length === 1 && picked[0] === id ? [] : [id];
+    return picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id];
+  }
+  var shortName2 = (main, name) => name.startsWith(main + "/") ? name.slice(main.length + 1) : name;
 
   // src/model/marks.ts
   var within = (id, from, parent) => from === null || id === from || parent(id) === from;
@@ -183,6 +187,71 @@
     if (!g) throw new RuleError("Group not found");
     return g;
   }
+
+  // src/model/merge.ts
+  var groupsAfter = (groupIds, into) => [...new Set(groupIds.map((id) => into[id] ?? id))];
+  function mergePlan(lib, fromId, intoId) {
+    const target = need(lib, intoId);
+    const into = { [fromId]: intoId };
+    const gone = [fromId], moved = [], merged = [];
+    for (const s of subsOf(lib, fromId)) {
+      const twin = findSibling(lib, intoId, shortName(lib, s));
+      if (twin) {
+        into[s.id] = twin.id;
+        gone.unshift(s.id);
+        merged.push(s);
+      } else moved.push(s);
+    }
+    const subs = target.parentId ? [] : [...subsOf(lib, intoId).filter((s) => s.id !== fromId), ...moved].map((s) => ({ id: s.id, name: shortName(lib, s) })).sort((x, y) => compare(x.name, y.name));
+    const duplicates = [];
+    for (const sc of Object.values(lib.scenes)) {
+      const after = groupsAfter(sc.groupIds, into);
+      const subIds = subs.map((s) => s.id).filter((id) => after.includes(id));
+      if (subIds.length > 1) duplicates.push({ sceneId: sc.id, subIds });
+    }
+    return { into, gone, moved, merged, subs, duplicates };
+  }
+  function wasInSeveral(lib, plan, fromId, intoId, d) {
+    const side = (main) => new Set(lib.scenes[d.sceneId].groupIds.filter((id) => lib.groups[id]?.parentId === main).map((id) => plan.into[id] ?? id)).size;
+    return Math.max(side(fromId), side(intoId)) === d.subIds.length;
+  }
+  function keepNumbers(lib, edits) {
+    return edits.map((e) => {
+      const s = lib.scenes[e.id];
+      const added = e.groupIds.filter((g) => !s.groupIds.includes(g));
+      const numbers = s.groupIds.filter((g) => !e.groupIds.includes(g)).flatMap((g) => s.indexes?.[g] ?? []);
+      return added.length === 1 && numbers.length === 1 ? { ...e, indexes: { [added[0]]: numbers[0] } } : e;
+    });
+  }
+  function mergeScenes(lib, plan, fixes = {}) {
+    const subIds = plan.subs.map((s) => s.id);
+    for (const [id, want] of Object.entries(fixes)) {
+      if (!lib.scenes[id]) throw new RuleError("Scene not found");
+      if (want.some((w) => !subIds.includes(w))) throw new RuleError("Sub-group not found");
+    }
+    const edits = [];
+    for (const sc of Object.values(lib.scenes)) {
+      let ids2 = groupsAfter(sc.groupIds, plan.into);
+      const want = fixes[sc.id];
+      if (want) ids2 = [.../* @__PURE__ */ new Set([...ids2.filter((id) => !subIds.includes(id) || want.includes(id)), ...want])];
+      if (ids2.join() !== sc.groupIds.join()) edits.push({ id: sc.id, groupIds: ids2 });
+    }
+    return edits;
+  }
+
+  // src/model/hash.ts
+  function hash(s) {
+    let a = 3735928559, b = 1103547991;
+    for (let i = 0; i < s.length; i++) {
+      const c = s.charCodeAt(i);
+      a = Math.imul(a ^ c, 2654435761);
+      b = Math.imul(b ^ c, 1597334677);
+    }
+    a = Math.imul(a ^ a >>> 16, 2246822507) ^ Math.imul(b ^ b >>> 13, 3266489909);
+    b = Math.imul(b ^ b >>> 16, 2246822507) ^ Math.imul(a ^ a >>> 13, 3266489909);
+    return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+  }
+  var imageHash = (dataUrl2) => `${hash(dataUrl2.slice(dataUrl2.indexOf(",") + 1))}:${dataUrl2.length - dataUrl2.indexOf(",")}`;
 
   // src/actions/picture.ts
   var DEFAULT_ICON = "faLayerGroup";
@@ -277,7 +346,7 @@
   }
   function coverKey(lib, g) {
     const p = pictureOf(lib, g);
-    return [shortName2(lib, g), iconLabel(p.icon), p.colour].join("|");
+    return [shortName(lib, g), iconLabel(p.icon), p.colour].join("|");
   }
 
   // src/actions/run.ts
@@ -287,29 +356,50 @@
     });
     step("Saving", 0, 4);
     const before = await ctx.client.loadLibrary();
-    const deletedCovers = {};
+    const deleted = {};
     const c = ctx.client;
+    const logs = await c.logWorks();
+    const keepCover = async (id) => {
+      const g = before.groups[id];
+      if (!logs || !g?.hasCover || g.coverKey && g.coverKey !== CUSTOM_COVER && !g.coverHash) return;
+      const cover = await c.getCover(id);
+      if (!cover || imageHash(cover) === g.coverHash) return;
+      const snap = groupSnap(before, g);
+      await c.appendLog(JSON.stringify({ ...emptyLog("replaceCover", { id }), groups: [{ id, before: { ...snap, cover }, after: snap }] }));
+    };
     const rec = {
       loadLibrary: () => c.loadLibrary(),
       createGroup: (g) => c.createGroup(g),
       updateGroup: (id, g) => c.updateGroup(id, g),
       deleteGroups: async (ids2) => {
-        for (const id of ids2) deletedCovers[id] = await c.getCover(id);
+        if (logs && ids2.length) {
+          const details = await c.groupDetails(ids2);
+          for (const id of ids2) deleted[id] = { cover: await c.getCover(id), details: details[id] };
+        }
         await c.deleteGroups(ids2);
       },
       updateScenes: (e) => c.updateScenes(e),
       deleteScene: (id) => c.deleteScene(id),
       getCover: (id) => c.getCover(id),
-      setCover: (id, url) => c.setCover(id, url),
+      sceneFiles: (id) => c.sceneFiles(id),
+      groupDetails: (ids2) => c.groupDetails(ids2),
+      setCover: async (id, url) => {
+        await keepCover(id);
+        await c.setCover(id, url);
+      },
       saveFilter: (f) => c.saveFilter(f),
+      setFilterIds: (ids2) => c.setFilterIds(ids2),
       deleteFilter: (id) => c.deleteFilter(id),
       appendLog: (l) => c.appendLog(l),
+      logWorks: () => c.logWorks(),
       getSettings: () => c.getSettings(),
       saveSettings: (s) => c.saveSettings(s),
       getGroupsDefault: () => c.getGroupsDefault(),
       setGroupsDefault: (f) => c.setGroupsDefault(f),
       groupFilters: () => c.groupFilters(),
       saveGroupFilter: (f, id) => c.saveGroupFilter(f, id),
+      getMainFilter: () => c.getMainFilter(),
+      setMainFilter: (m) => c.setMainFilter(m),
       getCoversSeen: () => c.getCoversSeen(),
       setCoversSeen: (s) => c.setCoversSeen(s),
       getMarks: () => c.getMarks(),
@@ -329,20 +419,25 @@
       return { emptied: [], log: emptyLog(action, inputs), library: lib, value };
     }
     if (!error) {
-      step("Filters", 1, 4);
-      await syncFilters(ctx.client, lib);
-      if (ctx.covers) {
-        step("Covers", 2, 4);
-        await drawCovers(ctx, lib, touched(before, lib));
+      try {
+        step("Filters", 1, 4);
+        await syncFilters(rec, lib);
+        if (ctx.covers) {
+          step("Covers", 2, 4);
+          await drawCovers(inner, lib, touched(before, lib));
+        }
+      } catch (e) {
+        error = e;
       }
       lib = await ctx.client.loadLibrary();
     }
     step("Change log", 3, 4);
-    const log = diff(before, lib, deletedCovers);
+    const log = diff(before, lib, deleted);
     log.action = action;
     log.inputs = inputs;
     if (error) log.error = error instanceof Error ? error.message : String(error);
-    await ctx.client.appendLog(JSON.stringify(log));
+    const logged2 = logs && await c.appendLog(JSON.stringify(log)).then(() => true, () => false);
+    if (!logged2) ctx.unlogged?.(logs);
     if (error) throw error;
     const emptied = Object.keys(lib.groups).filter((id) => before.groups[id] && isEmpty(lib, id) && !isEmpty(before, id));
     step("Done", 4, 4);
@@ -355,20 +450,23 @@
     return JSON.stringify(a) === JSON.stringify(b);
   }
   async function syncFilters(client2, lib) {
-    const want = mains(lib).filter((g) => g.subIds.length);
-    for (const g of want) {
-      const name = g.name + FILTER_SUFFIX;
-      const cur = lib.filters.find((f) => f.groupId === g.id) ?? lib.filters.find((f) => f.name === name);
-      if (cur && cur.name === name && cur.groupId === g.id) continue;
-      await client2.saveFilter({ id: cur?.id, name, groupId: g.id });
+    const users = new Set(lib.filters.filter((f) => !f.own).map((f) => f.name));
+    const want = new Map(mains(lib).filter((g) => g.subIds.length && !users.has(g.name + FILTER_SUFFIX)).map((g) => [g.id, g.name + FILTER_SUFFIX]));
+    const ids2 = [];
+    const rename = [];
+    const have = /* @__PURE__ */ new Set();
+    const names = new Set(want.values());
+    for (const f of lib.filters.filter((x) => x.own)) {
+      const name = f.groupId && !have.has(f.groupId) ? want.get(f.groupId) : void 0;
+      if (name && (f.name === name || !names.has(f.name))) {
+        have.add(f.groupId);
+        if (f.name === name) ids2.push(f.id);
+        else rename.push(f);
+      } else await client2.deleteFilter(f.id);
     }
-    const keep = new Set(want.map((g) => g.id));
-    const taken = new Set(want.map((g) => g.name + FILTER_SUFFIX));
-    for (const f of lib.filters) {
-      if (f.groupId && keep.has(f.groupId)) continue;
-      if (!f.groupId && taken.has(f.name)) continue;
-      await client2.deleteFilter(f.id);
-    }
+    for (const f of rename) ids2.push(await client2.saveFilter({ id: f.id, name: want.get(f.groupId), groupId: f.groupId }));
+    for (const [groupId, name] of want) if (!have.has(groupId)) ids2.push(await client2.saveFilter({ name, groupId }));
+    if (!lib.filterIds || [...ids2].sort().join() !== [...lib.filterIds].sort().join()) await client2.setFilterIds(ids2);
   }
   function touched(before, after) {
     const out = /* @__PURE__ */ new Set();
@@ -385,11 +483,21 @@
       return redraw === "all" || redraw === "drawn" && g.coverKey !== null || stale || !g.hasCover && (!only || only.has(g.id));
     });
     let n = 0;
+    let i = 0;
     for (const g of todo) {
-      if (progress) ctx.step?.(`Covers ${n + 1} of ${todo.length}`, n, todo.length);
-      const url = await ctx.drawCover({ name: shortName2(lib, g), picture: pictureOf(lib, g) });
+      if (progress) ctx.step?.(`Covers ${i + 1} of ${todo.length}`, i, todo.length);
+      i++;
+      if (redraw !== "all" && g.hasCover && g.coverHash) {
+        const now = await ctx.client.getCover(g.id);
+        if (!now) continue;
+        if (imageHash(now) !== g.coverHash) {
+          await ctx.client.updateGroup(g.id, { coverKey: null, coverHash: null });
+          continue;
+        }
+      }
+      const url = await ctx.drawCover({ name: shortName(lib, g), picture: pictureOf(lib, g) });
       await ctx.client.setCover(g.id, url);
-      await ctx.client.updateGroup(g.id, { coverKey: coverKey(lib, g) });
+      await ctx.client.updateGroup(g.id, { coverKey: coverKey(lib, g), coverHash: imageHash(url) });
       n++;
     }
     return n;
@@ -407,24 +515,25 @@
   }
   var ref = (lib, id) => id && lib.groups[id] ? { id, name: lib.groups[id].name } : null;
   function groupSnap(lib, g) {
-    return { name: g.name, description: g.description, parent: ref(lib, g.parentId), picture: g.picture && { ...g.picture, icon: g.picture.icon && iconLabel(g.picture.icon) } };
+    const parents = g.parents.length > 1 || g.parents.some((p) => p.description) ? { parents: g.parents.map((p) => ({ id: p.id, name: lib.groups[p.id]?.name ?? "?", description: p.description })) } : {};
+    return { name: g.name, description: g.description, parent: ref(lib, g.parentId), ...parents, picture: g.picture && { ...g.picture, icon: g.picture.icon && iconLabel(g.picture.icon) } };
   }
   function sceneSnap(lib, s) {
     const st = s.studioId ? lib.studios[s.studioId] : null;
     return {
       title: s.title,
       studio: st ? { id: st.id, name: st.name } : null,
-      groups: s.groupIds.map((id) => ({ id, name: lib.groups[id]?.name ?? "?" }))
+      groups: s.groupIds.map((id) => ({ id, name: lib.groups[id]?.name ?? "?", ...s.indexes?.[id] !== void 0 ? { index: s.indexes[id] } : {} }))
     };
   }
-  function diff(before, after, deletedCovers = {}) {
+  function diff(before, after, deleted = {}) {
     const log = emptyLog("", null);
     const ids2 = /* @__PURE__ */ new Set([...Object.keys(before.groups), ...Object.keys(after.groups)]);
     for (const id of ids2) {
       const b = before.groups[id] ? groupSnap(before, before.groups[id]) : null;
       const a = after.groups[id] ? groupSnap(after, after.groups[id]) : null;
       if (JSON.stringify(a) === JSON.stringify(b)) continue;
-      if (b && !a) b.cover = deletedCovers[id] ?? null;
+      if (b && !a) Object.assign(b, deleted[id] ?? { cover: null });
       log.groups.push({ id, before: b, after: a });
     }
     for (const id of Object.keys(after.scenes)) {
@@ -444,49 +553,6 @@
     return log;
   }
 
-  // src/model/merge.ts
-  var groupsAfter = (groupIds, into) => [...new Set(groupIds.map((id) => into[id] ?? id))];
-  function mergePlan(lib, fromId, intoId) {
-    const target = need(lib, intoId);
-    const into = { [fromId]: intoId };
-    const gone = [fromId], moved = [], merged = [];
-    for (const s of subsOf(lib, fromId)) {
-      const twin = findSibling(lib, intoId, shortName2(lib, s));
-      if (twin) {
-        into[s.id] = twin.id;
-        gone.unshift(s.id);
-        merged.push(s);
-      } else moved.push(s);
-    }
-    const subs = target.parentId ? [] : [...subsOf(lib, intoId).filter((s) => s.id !== fromId), ...moved].map((s) => ({ id: s.id, name: shortName2(lib, s) })).sort((x, y) => compare(x.name, y.name));
-    const duplicates = [];
-    for (const sc of Object.values(lib.scenes)) {
-      const after = groupsAfter(sc.groupIds, into);
-      const subIds = subs.map((s) => s.id).filter((id) => after.includes(id));
-      if (subIds.length > 1) duplicates.push({ sceneId: sc.id, subIds });
-    }
-    return { into, gone, moved, merged, subs, duplicates };
-  }
-  function wasInSeveral(lib, plan, fromId, intoId, d) {
-    const side = (main) => new Set(lib.scenes[d.sceneId].groupIds.filter((id) => lib.groups[id]?.parentId === main).map((id) => plan.into[id] ?? id)).size;
-    return Math.max(side(fromId), side(intoId)) === d.subIds.length;
-  }
-  function mergeScenes(lib, plan, fixes = {}) {
-    const subIds = plan.subs.map((s) => s.id);
-    for (const [id, want] of Object.entries(fixes)) {
-      if (!lib.scenes[id]) throw new RuleError("Scene not found");
-      if (want.some((w) => !subIds.includes(w))) throw new RuleError("Sub-group not found");
-    }
-    const edits = [];
-    for (const sc of Object.values(lib.scenes)) {
-      let ids2 = groupsAfter(sc.groupIds, plan.into);
-      const want = fixes[sc.id];
-      if (want) ids2 = [.../* @__PURE__ */ new Set([...ids2.filter((id) => !subIds.includes(id) || want.includes(id)), ...want])];
-      if (ids2.join() !== sc.groupIds.join()) edits.push({ id: sc.id, groupIds: ids2 });
-    }
-    return edits;
-  }
-
   // src/actions/groups.ts
   var typed = (name) => {
     const err = checkTypedName(name);
@@ -501,8 +567,8 @@
   async function writeCover(lib, c, id, cover) {
     if (cover !== null) {
       await c.client.setCover(id, cover);
-      await c.client.updateGroup(id, { coverKey: CUSTOM_COVER });
-    } else if (!lib.groups[id]?.coverKey || lib.groups[id].coverKey === CUSTOM_COVER) await c.client.updateGroup(id, { coverKey: REDRAW });
+      await c.client.updateGroup(id, { coverKey: CUSTOM_COVER, coverHash: null });
+    } else if (!lib.groups[id]?.coverKey || lib.groups[id].coverKey === CUSTOM_COVER) await c.client.updateGroup(id, { coverKey: REDRAW, coverHash: null });
   }
   var REDRAW = "redraw";
   async function createGroup(ctx, input) {
@@ -530,9 +596,9 @@
       const short = {};
       for (const e of edits) {
         const g = need(lib, e.id);
-        short[g.id] = e.name !== void 0 ? typed(e.name) : shortName2(lib, g);
+        short[g.id] = e.name !== void 0 ? typed(e.name) : shortName(lib, g);
       }
-      const finalShort = (id) => short[id] ?? shortName2(lib, lib.groups[id]);
+      const finalShort = (id) => short[id] ?? shortName(lib, lib.groups[id]);
       const renamed = Object.fromEntries(edits.filter((e) => e.name !== void 0).map((e) => [e.id, short[e.id]]));
       const clash = nameClashes(lib, renamed)[0];
       if (clash) throw new ClashError(clash.withId, clash.name, clash.forId);
@@ -556,7 +622,7 @@
       const g = need(lib, input.id);
       checkParent(lib, g, input.parentId);
       if (g.parentId === input.parentId) throw new RuleError("The group is already there");
-      const short = typeof input.onClash === "object" ? typed(input.onClash.rename) : shortName2(lib, g);
+      const short = typeof input.onClash === "object" ? typed(input.onClash.rename) : shortName(lib, g);
       const sib = findSibling(lib, input.parentId, short, g.id);
       if (sib) {
         if (input.onClash !== "merge") throw new ClashError(sib.id, short);
@@ -564,9 +630,13 @@
         return;
       }
       const parentName = input.parentId ? lib.groups[input.parentId].name : null;
-      await c.client.updateGroup(g.id, { parentId: input.parentId, name: fullName(parentName, short) });
+      await c.client.updateGroup(g.id, { ...parentsAfter(g, g.parentId, input.parentId), name: fullName(parentName, short) });
     });
   }
+  var parentsAfter = (g, from, to) => ({
+    parentId: to,
+    ...to ? { others: g.parents.filter((p) => p.id !== from && p.id !== to) } : {}
+  });
   async function mergeGroups(ctx, input) {
     return runAction(ctx, "mergeGroups", input, (lib, c) => mergeInto(lib, c, input.aId, input.bId, input.scenes));
   }
@@ -576,9 +646,14 @@
     const err = mergeError(lib, b.id, a.id);
     if (err) throw new RuleError(err);
     const plan = mergePlan(lib, b.id, a.id);
+    const deep = plan.gone.map((id) => lib.groups[id]).find((g) => g.id !== b.id && g.subIds.length);
+    if (deep) throw new RuleError(`"${deep.name}" has sub-groups of its own`);
     const edits = mergeScenes(lib, plan, scenes);
-    for (const s of plan.moved) await c.client.updateGroup(s.id, { parentId: a.id, name: fullName(a.name, shortName2(lib, s)) });
-    if (edits.length) await c.client.updateScenes(edits);
+    for (const s of plan.moved) await c.client.updateGroup(s.id, { ...parentsAfter(s, b.id, a.id), name: fullName(a.name, shortName(lib, s)) });
+    for (const s of Object.values(lib.groups))
+      if (s.parentId && s.parentId !== b.id && !plan.gone.includes(s.id) && s.id !== a.id && s.parents.some((p) => p.id === b.id))
+        await c.client.updateGroup(s.id, { parentId: s.parentId, others: s.parents.filter((p) => p.id !== s.parentId && p.id !== b.id && p.id !== a.id).concat(s.parentId === a.id ? [] : { id: a.id, description: "" }) });
+    if (edits.length) await c.client.updateScenes(keepNumbers(lib, edits));
     await c.client.deleteGroups(plan.gone);
   }
   var TO_MAIN = "main";
@@ -597,7 +672,7 @@
         const g = need(lib, id);
         if (scenesTo === void 0 && !isEmpty(lib, id)) throw new RuleError(`"${g.name}" isn't empty`);
         const left = subsOf(lib, id).find((s) => !gone.has(s.id));
-        if (left) throw new RuleError(`"${g.name}" still has "${shortName2(lib, left)}"`);
+        if (left) throw new RuleError(`"${g.name}" still has "${shortName(lib, left)}"`);
       }
       if (scenesTo && scenesTo !== TO_MAIN) {
         need(lib, scenesTo);
@@ -647,7 +722,7 @@
       else throw new RuleError("Pick a group");
       if (picks.some((p) => p.from === to && lib.groups[to].parentId)) throw new RuleError("Pick another group");
       const writes = hereEdits(lib, to, picks);
-      if (writes.length) await c.client.updateScenes(writes);
+      if (writes.length) await c.client.updateScenes(keepNumbers(lib, writes));
       return to;
     });
   }
@@ -667,7 +742,7 @@
       need(lib, input.toId);
       for (const p of input.picks) scene(lib, p.sceneId);
       const edits = hereEdits(lib, input.toId, input.picks);
-      if (edits.length) await c.client.updateScenes(edits);
+      if (edits.length) await c.client.updateScenes(keepNumbers(lib, edits));
     });
     try {
       await ctx.client.setMarks(liveMarks(movedMarks(await ctx.client.getMarks(), input.picks), r.library.scenes, parentsIn(r.library)));
@@ -677,7 +752,7 @@
   }
   async function deleteScene(ctx, lib, sceneId) {
     const s = scene(lib, sceneId);
-    const was = { sceneId, title: s.title, file: s.file, groups: s.groupIds.map((id) => lib.groups[id]?.name ?? id) };
+    const was = { sceneId, title: s.title, file: s.file, files: await ctx.client.sceneFiles(sceneId), groups: s.groupIds.map((id) => lib.groups[id]?.name ?? id) };
     return runAction(ctx, "deleteScene", was, async (_lib, c) => {
       await c.client.deleteScene(sceneId);
     });
@@ -718,35 +793,15 @@
   var coversDrawn = (n) => some(n, "cover", "drawn");
   var noGroupLeft = (n) => some(n, "scene", "will have no group");
   function groupMoved(before, after, id, into) {
-    const name = shortName2(before, before.groups[id]);
+    const name = shortName(before, before.groups[id]);
     if (into) return `${name} merged into ${after.groups[into].name}`;
     const parent = after.groups[id].parentId;
-    const now = shortName2(after, after.groups[id]);
+    const now = shortName(after, after.groups[id]);
     if (now !== name) return parent ? `${name} moved to ${after.groups[parent].name} as ${now}` : `${name} is now a main group, ${now}`;
     return parent ? `${name} moved to ${after.groups[parent].name}` : `${name} is now a main group`;
   }
   var join = (...parts) => parts.filter(Boolean).join(", ") || null;
   var noScenes = (sub, loose = false) => loose ? "No scenes without a sub-group" : `No scenes in this ${sub ? "sub-group" : "group"}`;
-
-  // src/ui/toast.ts
-  var SHOWN = 4e3;
-  var el = null;
-  var timer = 0;
-  var hide = () => {
-    el?.remove();
-    el = null;
-  };
-  function toast(text, failed = false) {
-    hide();
-    clearTimeout(timer);
-    el = document.createElement("div");
-    el.className = `gm-toast${failed ? " gm-toast-failed" : ""}`;
-    el.setAttribute("role", failed ? "alert" : "status");
-    el.textContent = text;
-    el.onclick = hide;
-    document.body.appendChild(el);
-    timer = window.setTimeout(hide, SHOWN);
-  }
 
   // src/shim/apollo.ts
   var { gql } = PluginApi.libraries.Apollo;
@@ -754,17 +809,31 @@
   // src/client/graphql.ts
   var PLUGIN_ID = "group-manager";
   var LOAD = `{
-  findGroups(filter: { per_page: -1 }) { groups { id name synopsis custom_fields front_image_path containing_groups { group { id } } sub_groups { group { id } } } }
+  findGroups(filter: { per_page: -1 }) { groups { id name synopsis custom_fields front_image_path containing_groups { group { id name } description } sub_groups { group { id } } } }
   findScenes(filter: { per_page: -1 }) { scenes { id title files { basename } studio { id } groups { group { id } scene_index } } }
   findStudios(filter: { per_page: -1, sort: "name" }) { studios { id name } }
-  findSavedFilters(mode: SCENES) { id name object_filter }
+  findSavedFilters(mode: SCENES) { id name find_filter { q sort } object_filter }
+  configuration { ui }
 }`;
+  function isPluginFilter(f) {
+    const g = f.object_filter?.groups, v = g?.value;
+    return Object.keys(f.object_filter ?? {}).length === 1 && g?.modifier === "INCLUDES" && v?.items?.length === 1 && v.depth === -1 && !v.excluded?.length && !f.find_filter?.q;
+  }
+  var looksMade = (f) => f.find_filter?.sort === "studio" && f.name === f.object_filter.groups.value.items[0].label + FILTER_SUFFIX;
+  function parsed(v) {
+    try {
+      return typeof v === "string" && v ? JSON.parse(v) : null;
+    } catch {
+      return null;
+    }
+  }
   var str = (v) => typeof v === "string" && v ? v : null;
   var GraphqlClient = class {
     constructor(exec2) {
       this.exec = exec2;
       /** scene -> group -> scene_index, so a save keeps the numbering a scene has in its groups */
       this.index = {};
+      this.logged = false;
     }
     async loadLibrary() {
       const d = await this.exec(LOAD);
@@ -776,10 +845,12 @@
           id: g.id,
           name: g.name,
           description: g.synopsis ?? "",
-          parentId: g.containing_groups[0]?.group.id ?? null,
+          parentId: mainParent(g.name, g.containing_groups.map((c) => c.group))?.id ?? null,
+          parents: g.containing_groups.map((c) => ({ id: c.group.id, description: c.description ?? "" })),
           subIds: g.sub_groups.map((s) => s.group.id),
           picture: icon || colour ? { icon, colour, ...colour && cf.gm_shade ? { shade: true } : {} } : null,
           coverKey: str(cf.gm_cover),
+          coverHash: str(cf.gm_cover_hash),
           hasCover: !!g.front_image_path && !g.front_image_path.includes("default=true"),
           coverUrl: g.front_image_path
         };
@@ -792,20 +863,25 @@
           title: s.title ?? "",
           file: s.files[0]?.basename ?? "",
           studioId: s.studio?.id ?? null,
-          groupIds: s.groups.map((x) => x.group.id)
+          groupIds: s.groups.map((x) => x.group.id),
+          ...s.files.length > 1 ? { files: s.files.length } : {}
         };
-        this.index[s.id] = Object.fromEntries(s.groups.map((x) => [x.group.id, x.scene_index]));
+        const index = {};
+        for (const x of s.groups) if (x.scene_index !== null) index[x.group.id] = x.scene_index;
+        this.index[s.id] = index;
+        if (Object.keys(index).length) scenes[s.id].indexes = index;
       }
       const studios = {};
       for (const s of d.findStudios.studios) studios[s.id] = { id: s.id, name: s.name };
-      const filters = d.findSavedFilters.filter((f) => f.name.endsWith(FILTER_SUFFIX)).map((f) => ({ id: f.id, name: f.name, groupId: f.object_filter?.groups?.value?.items?.[0]?.id ?? null }));
-      return { groups, scenes, studios, filters };
+      const filterIds = parsed(d.configuration?.ui?.groupManagerFilters) ?? void 0;
+      const filters = d.findSavedFilters.filter((f) => f.name.endsWith(FILTER_SUFFIX)).map((f) => ({ id: f.id, name: f.name, groupId: f.object_filter?.groups?.value?.items?.[0]?.id ?? null, own: isPluginFilter(f) && (filterIds ? filterIds.includes(f.id) : looksMade(f)) }));
+      return { groups, scenes, studios, filters, ...filterIds ? { filterIds } : {} };
     }
     fields(w) {
       const i = {};
       if (w.name !== void 0) i.name = w.name;
       if (w.description !== void 0) i.synopsis = w.description;
-      if (w.parentId !== void 0) i.containing_groups = w.parentId ? [{ group_id: w.parentId }] : [];
+      if (w.parentId !== void 0) i.containing_groups = w.parentId ? [{ group_id: w.parentId }, ...(w.others ?? []).map((p) => ({ group_id: p.id, description: p.description }))] : [];
       const partial = {};
       const remove = [];
       if (w.picture !== void 0) {
@@ -815,9 +891,9 @@
           else remove.push(k);
         }
       }
-      if (w.coverKey !== void 0) {
-        if (w.coverKey) partial.gm_cover = w.coverKey;
-        else remove.push("gm_cover");
+      for (const [k, v] of [["gm_cover", w.coverKey], ["gm_cover_hash", w.coverHash]]) {
+        if (v) partial[k] = v;
+        else if (v === null) remove.push(k);
       }
       if (Object.keys(partial).length || remove.length) i.custom_fields = { partial, remove };
       return i;
@@ -842,20 +918,36 @@
         const i = { id: e.id };
         if (e.title !== void 0) i.title = e.title;
         if (e.studioId !== void 0) i.studio_id = e.studioId;
-        if (e.groupIds !== void 0) i.groups = e.groupIds.map((g) => ({ group_id: g, scene_index: this.index[e.id]?.[g] ?? null }));
+        if (e.groupIds !== void 0) i.groups = e.groupIds.map((g) => ({ group_id: g, scene_index: this.index[e.id]?.[g] ?? e.indexes?.[g] ?? null }));
         return i;
       });
       for (let k = 0; k < input.length; k += 50) {
         await this.exec("mutation($i: [SceneUpdateInput!]!) { scenesUpdate(input: $i) { id } }", { i: input.slice(k, k + 50) });
       }
     }
+    async sceneFiles(id) {
+      const d = await this.exec("query($id: ID!) { findScene(id: $id) { files { path } } }", { id });
+      return (d.findScene?.files ?? []).map((f) => f.path);
+    }
+    async groupDetails(ids2) {
+      const d = await this.exec(
+        "query($ids: [ID!]) { findGroups(ids: $ids, filter: { per_page: -1 }) { groups { id aliases duration date rating100 director urls studio { id name } tags { id name } custom_fields back_image_path } } }",
+        { ids: ids2 }
+      );
+      const out = {};
+      for (const { id, back_image_path, ...rest } of d.findGroups.groups) out[id] = { ...rest, back_image: await this.image(back_image_path) };
+      return out;
+    }
     async getCover(id) {
       const d = await this.exec("query($id: ID!) { findGroup(id: $id) { front_image_path } }", { id });
-      const url = d.findGroup?.front_image_path ?? null;
+      return this.image(d.findGroup?.front_image_path ?? null);
+    }
+    async image(url) {
       if (!url || url.includes("default=true")) return null;
-      const r = await fetch(url, { credentials: "same-origin" });
-      if (!r.ok) return null;
+      const r = await fetch(url, { credentials: "same-origin" }).catch(() => null);
+      if (!r?.ok) return null;
       const blob = await r.blob();
+      if (!blob.type.startsWith("image/")) return null;
       return new Promise((res) => {
         const fr = new FileReader();
         fr.onload = () => res(String(fr.result));
@@ -875,7 +967,11 @@
         object_filter: { groups: { modifier: "INCLUDES", value: { depth: -1, excluded: [], items: [{ id: f.groupId, label: f.name.slice(0, -FILTER_SUFFIX.length) }] } } },
         ui_options: { display_mode: 0, zoom_index: 1 }
       };
-      await this.exec("mutation($i: SaveFilterInput!) { saveFilter(input: $i) { id } }", { i });
+      const d = await this.exec("mutation($i: SaveFilterInput!) { saveFilter(input: $i) { id } }", { i });
+      return d.saveFilter.id;
+    }
+    async setFilterIds(ids2) {
+      await this.exec('mutation($v: Any) { configureUISetting(key: "groupManagerFilters", value: $v) }', { v: JSON.stringify(ids2) });
     }
     async deleteFilter(id) {
       await this.exec("mutation($i: DestroyFilterInput!) { destroySavedFilter(input: $i) }", { i: { id } });
@@ -906,21 +1002,36 @@
     async setCoversSeen(seen) {
       await this.exec('mutation($v: Any) { configureUISetting(key: "groupManagerCovers", value: $v) }', { v: seen });
     }
-    // as text: Stash changes the keys of maps in its UI settings
     async getMarks() {
       const d = await this.exec("{ configuration { ui } }");
-      const t = d.configuration?.ui?.groupManagerMarks;
-      return typeof t === "string" && t ? JSON.parse(t) : [];
+      return parsed(d.configuration?.ui?.groupManagerMarks) ?? [];
     }
     async setMarks(batches) {
       await this.exec('mutation($v: Any) { configureUISetting(key: "groupManagerMarks", value: $v) }', { v: JSON.stringify(batches) });
     }
     async groupFilters() {
-      const d = await this.exec("{ findSavedFilters(mode: GROUPS) { id name } }");
+      const d = await this.exec("{ findSavedFilters(mode: GROUPS) { id name find_filter { q sort } object_filter } }");
       return d.findSavedFilters;
     }
     async saveGroupFilter(f, id) {
-      await this.exec("mutation($i: SaveFilterInput!) { saveFilter(input: $i) { id } }", { i: { ...id ? { id } : {}, ...f } });
+      const d = await this.exec("mutation($i: SaveFilterInput!) { saveFilter(input: $i) { id } }", { i: { ...id ? { id } : {}, ...f } });
+      return d.saveFilter.id;
+    }
+    async getMainFilter() {
+      const d = await this.exec("{ configuration { ui } }");
+      return parsed(d.configuration?.ui?.groupManagerMainFilter);
+    }
+    async setMainFilter(m) {
+      await this.exec('mutation($v: Any) { configureUISetting(key: "groupManagerMainFilter", value: $v) }', { v: JSON.stringify(m) });
+    }
+    async logWorks() {
+      if (this.logged) return true;
+      try {
+        await this.exec("mutation($p: ID!, $a: Map) { runPluginOperation(plugin_id: $p, args: $a) }", { p: PLUGIN_ID, a: { check: true } });
+        this.logged = true;
+      } catch {
+      }
+      return this.logged;
     }
     async appendLog(line) {
       await this.exec("mutation($p: ID!, $a: Map) { runPluginOperation(plugin_id: $p, args: $a) }", { p: PLUGIN_ID, a: { line } });
@@ -1071,8 +1182,24 @@
     }, []);
     return settings;
   }
+  var TOLD = "gm-log-told";
+  var NO_LOG = "Changes are not logged, because the change log needs python3";
+  var note = null;
+  function takeNote() {
+    const n = note;
+    note = null;
+    return n;
+  }
+  function unlogged(failed) {
+    if (failed) note = "Saved, but not logged";
+    else if (!localStorage.getItem(TOLD)) {
+      localStorage.setItem(TOLD, "1");
+      note = NO_LOG;
+    }
+  }
+  var screenshot = (sceneId) => `scene/${sceneId}/screenshot`;
   function makeCtx(step) {
-    return { client, drawCover, step, covers: settings?.covers === true };
+    return { client, drawCover, step, unlogged, covers: settings?.covers === true };
   }
   async function refreshStash() {
     await apollo().resetStore();
@@ -1097,17 +1224,46 @@
     const marks = await client.getMarks();
     const ids2 = [...new Set(marks.flatMap((b) => b.sceneIds))].map(Number);
     if (!ids2.length) return 0;
-    const d = await exec("query($ids: [Int!]) { findScenes(scene_ids: $ids, filter: { per_page: -1 }) { scenes { id groups { group { id containing_groups { group { id } } } } } } }", { ids: ids2 });
+    const d = await exec("query($ids: [Int!]) { findScenes(scene_ids: $ids, filter: { per_page: -1 }) { scenes { id groups { group { id name containing_groups { group { id name } } } } } } }", { ids: ids2 });
     const scenes = {}, parents = {};
     for (const s of d.findScenes.scenes) {
       scenes[s.id] = { groupIds: s.groups.map((g) => g.group.id) };
-      for (const { group: g } of s.groups) if (g.containing_groups[0]) parents[g.id] = g.containing_groups[0].group.id;
+      for (const { group: g } of s.groups) {
+        const p = parentOf(g);
+        if (p) parents[g.id] = p;
+      }
     }
     return new Set(liveMarks(marks, scenes, (id) => parents[id]).flatMap((b) => b.sceneIds)).size;
   }
   function errorText(e) {
     if (e instanceof Error) return e.message.replace(/^GraphQL error: /, "");
     return String(e);
+  }
+
+  // src/ui/toast.ts
+  var SHOWN = 4e3;
+  var LONGER = 1e4;
+  var el = null;
+  var timer = 0;
+  var hide = () => {
+    el?.remove();
+    el = null;
+  };
+  function toastSaved(text) {
+    const note2 = takeNote();
+    const all = [text, note2].filter(Boolean).join(". ");
+    if (all) toast(all, false, note2 ? LONGER : SHOWN);
+  }
+  function toast(text, failed = false, ms = SHOWN) {
+    hide();
+    clearTimeout(timer);
+    el = document.createElement("div");
+    el.className = `gm-toast${failed ? " gm-toast-failed" : ""}`;
+    el.setAttribute("role", failed ? "alert" : "status");
+    el.textContent = text;
+    el.onclick = hide;
+    document.body.appendChild(el);
+    timer = window.setTimeout(hide, ms);
   }
 
   // src/ui/components/ConfirmModal.tsx
@@ -1157,7 +1313,7 @@
   function bestPick(lib, picks, search) {
     const q = low(search);
     if (!q) return null;
-    const hit = picks.find((p) => low(p.group.name) === q) ?? picks.find((p) => low(shortName2(lib, p.group)) === q) ?? picks.find((p) => low(p.group.name).includes(q));
+    const hit = picks.find((p) => low(p.group.name) === q) ?? picks.find((p) => low(shortName(lib, p.group)) === q) ?? picks.find((p) => low(p.group.name).includes(q));
     return hit?.key ?? null;
   }
 
@@ -1346,7 +1502,7 @@
       return entry(
         key,
         cls,
-        /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, cls === "gm-gs-sub" ? shortName2(lib, g) : g.name, count2(g.id), mark?.(g.id) && /* @__PURE__ */ react_default.createElement("span", { className: "gm-gs-mark" }, mark(g.id)), why && /* @__PURE__ */ react_default.createElement("span", { className: "gm-gs-mark" }, " (", why, ")")),
+        /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, cls === "gm-gs-sub" ? shortName(lib, g) : g.name, count2(g.id), mark?.(g.id) && /* @__PURE__ */ react_default.createElement("span", { className: "gm-gs-mark" }, mark(g.id)), why && /* @__PURE__ */ react_default.createElement("span", { className: "gm-gs-mark" }, " (", why, ")")),
         g.id === value
       );
     };
@@ -1376,7 +1532,7 @@
     const cls = (id) => mark[id] === "add" ? "text-success" : mark[id] === "remove" ? "text-danger gm-struck" : "";
     const sign = (id) => mark[id] === "add" ? "+ " : mark[id] === "remove" ? "\u2212 " : "";
     const x = (id) => onRemove && mark[id] !== "remove" && /* @__PURE__ */ react_default.createElement(Button, { variant: "link", size: "sm", className: "gm-x text-danger", "aria-label": `Remove ${lib.groups[id].name}`, onClick: () => onRemove(id) }, "\xD7");
-    return /* @__PURE__ */ react_default.createElement("div", { className: "gm-tree" }, rows.map(({ main, self, subs }) => /* @__PURE__ */ react_default.createElement("div", { key: main.id, className: "gm-tree-main" }, /* @__PURE__ */ react_default.createElement("div", { className: self ? cls(main.id) : "text-muted" }, self && sign(main.id), /* @__PURE__ */ react_default.createElement("b", null, main.name), self && x(main.id)), subs.map((s) => /* @__PURE__ */ react_default.createElement("div", { key: s.id, className: `gm-tree-sub ${cls(s.id)}` }, sign(s.id), shortName2(lib, s), x(s.id))))), onRemoveAll && ids2.some((id) => mark[id] !== "remove") && /* @__PURE__ */ react_default.createElement(Button, { variant: "link", size: "sm", className: "text-danger p-0", onClick: onRemoveAll }, "Remove all"));
+    return /* @__PURE__ */ react_default.createElement("div", { className: "gm-tree" }, rows.map(({ main, self, subs }) => /* @__PURE__ */ react_default.createElement("div", { key: main.id, className: "gm-tree-main" }, /* @__PURE__ */ react_default.createElement("div", { className: self ? cls(main.id) : "text-muted" }, self && sign(main.id), /* @__PURE__ */ react_default.createElement("b", null, main.name), self && x(main.id)), subs.map((s) => /* @__PURE__ */ react_default.createElement("div", { key: s.id, className: `gm-tree-sub ${cls(s.id)}` }, sign(s.id), shortName(lib, s), x(s.id))))), onRemoveAll && ids2.some((id) => mark[id] !== "remove") && /* @__PURE__ */ react_default.createElement(Button, { variant: "link", size: "sm", className: "text-danger p-0", onClick: onRemoveAll }, "Remove all"));
   };
   var NewChip = ({ onCreate, existing, onPick, editing, setEditing }) => {
     const [name, setName] = useState("");
@@ -1443,7 +1599,7 @@
   var keepFocus = (e) => e.preventDefault();
   var Tile = ({ lib, m, subs, on, pick, onCreate, onPickNew }) => {
     const [adding, setAdding] = useState(false);
-    return /* @__PURE__ */ react_default.createElement("div", { className: "gm-tile" }, /* @__PURE__ */ react_default.createElement("div", { className: "gm-tile-top" }, /* @__PURE__ */ react_default.createElement("button", { type: "button", className: `gm-tile-head ${on(m.id)}`, "aria-pressed": !!on(m.id), onMouseDown: keepFocus, onClick: () => pick(m.id) }, m.coverUrl && /* @__PURE__ */ react_default.createElement("img", { src: m.coverUrl, alt: "" }), /* @__PURE__ */ react_default.createElement("span", null, m.name)), onCreate && /* @__PURE__ */ react_default.createElement(Button, { size: "sm", variant: "secondary", className: "gm-tile-add", title: "New sub-group", onClick: () => setAdding(true) }, "+")), /* @__PURE__ */ react_default.createElement("div", { className: "gm-tile-subs" }, subs.map((s) => /* @__PURE__ */ react_default.createElement("button", { type: "button", key: s.id, className: `gm-chip ${on(s.id)}`, "aria-pressed": !!on(s.id), onMouseDown: keepFocus, onClick: () => pick(s.id) }, shortName2(lib, s))), onCreate && /* @__PURE__ */ react_default.createElement(
+    return /* @__PURE__ */ react_default.createElement("div", { className: "gm-tile" }, /* @__PURE__ */ react_default.createElement("div", { className: "gm-tile-top" }, /* @__PURE__ */ react_default.createElement("button", { type: "button", className: `gm-tile-head ${on(m.id)}`, "aria-pressed": !!on(m.id), onMouseDown: keepFocus, onClick: () => pick(m.id) }, m.coverUrl && /* @__PURE__ */ react_default.createElement("img", { src: m.coverUrl, alt: "" }), /* @__PURE__ */ react_default.createElement("span", null, m.name)), onCreate && /* @__PURE__ */ react_default.createElement(Button, { size: "sm", variant: "secondary", className: "gm-tile-add", title: "New sub-group", onClick: () => setAdding(true) }, "+")), /* @__PURE__ */ react_default.createElement("div", { className: "gm-tile-subs" }, subs.map((s) => /* @__PURE__ */ react_default.createElement("button", { type: "button", key: s.id, className: `gm-chip ${on(s.id)}`, "aria-pressed": !!on(s.id), onMouseDown: keepFocus, onClick: () => pick(s.id) }, shortName(lib, s))), onCreate && /* @__PURE__ */ react_default.createElement(
       NewChip,
       {
         onCreate: (name) => onCreate(m.id, name),
@@ -1460,10 +1616,10 @@
     const box = useRef(null);
     const n = useColumnCount(box);
     const [q, setQ] = useState("");
-    const hit = (g) => shortName2(lib, g).toLocaleLowerCase().includes(q.trim().toLocaleLowerCase());
+    const hit = (g) => shortName(lib, g).toLocaleLowerCase().includes(q.trim().toLocaleLowerCase());
     const subs = (m) => hit(m) ? subsOf(lib, m.id) : subsOf(lib, m.id).filter(hit);
     const list = mains(lib).filter((m) => hit(m) || subs(m).length);
-    const weights = list.map((m) => tileWeight(subs(m).map((s) => shortName2(lib, s)), !!onCreate));
+    const weights = list.map((m) => tileWeight(subs(m).map((s) => shortName(lib, s)), !!onCreate));
     if (onNewMain) weights.push(1);
     const cols = splitColumns(weights, n);
     const tile = (i) => {
@@ -1517,7 +1673,7 @@
   };
   var GroupPreview = ({ left, right, middle, ...p }) => /* @__PURE__ */ react_default.createElement(PreviewTable, { left, right, middle }, (p.fromId || p.intoId) && p.fromId !== p.intoId && /* @__PURE__ */ react_default.createElement(PreviewRows, { ...p }));
   var PreviewRows = ({ lib, fromId, intoId, move, counts }) => {
-    const key = (g) => shortName2(lib, g).toLocaleLowerCase();
+    const key = (g) => shortName(lib, g).toLocaleLowerCase();
     const both = !!fromId && !!intoId;
     const intoSubs = intoId ? subsOf(lib, intoId) : [];
     const fromSubs = !fromId ? [] : !move ? subsOf(lib, fromId) : intoId && intoId !== TOP ? [lib.groups[fromId]] : [];
@@ -1532,7 +1688,7 @@
     const sceneIds2 = {};
     for (const s of Object.values(lib.scenes)) for (const g of s.groupIds) (sceneIds2[g] ?? (sceneIds2[g] = [])).push(s.id);
     const inSub = (g) => sceneIds2[g.id] ?? [];
-    const named = (g) => shortName2(lib, g) + (counts ? ` (${inSub(g).length})` : "");
+    const named = (g) => shortName(lib, g) + (counts ? ` (${inSub(g).length})` : "");
     const grows = (had, after) => !both || after === had ? had : /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, had, " \u2192 ", /* @__PURE__ */ react_default.createElement("span", { className: "text-success" }, after));
     const own = (id, subs) => id && id !== TOP && !subs.some((s) => s.id === id) ? [lib.groups[id], ...subs] : subs;
     const fromAll = own(fromId, fromSubs), intoAll = own(intoId, intoSubs);
@@ -1540,7 +1696,7 @@
     const subRows = rows(
       fromSubs.map((s) => {
         const twin = intoSubs.find((x) => key(x) === key(s));
-        return { k: "g" + s.id, name: named(s), right: twin && (counts ? /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, shortName2(lib, twin), " (", grows(inSub(twin).length, inSubs([twin, s])), ")") : named(twin)), there: !!twin };
+        return { k: "g" + s.id, name: named(s), right: twin && (counts ? /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, shortName(lib, twin), " (", grows(inSub(twin).length, inSubs([twin, s])), ")") : named(twin)), there: !!twin };
       }),
       intoSubs.filter((s) => !fromSubKeys.has(key(s))).map((s) => ({ k: "g" + s.id, name: named(s) }))
     );
@@ -1566,7 +1722,7 @@
     {
       id,
       type: "checkbox",
-      label: /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement("img", { className: "gm-thumb", src: `/scene/${scene2.id}/screenshot`, alt: "", loading: "lazy" }), sceneLabel(scene2)),
+      label: /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement("img", { className: "gm-thumb", src: screenshot(scene2.id), alt: "", loading: "lazy" }), sceneLabel(scene2)),
       disabled,
       checked,
       onChange: onToggle
@@ -1643,21 +1799,30 @@
     const [progress, setProgress] = useState(null);
     const [error, setError] = useState(null);
     const [emptied, setEmptied] = useState(null);
-    const run = async (fn, done, say, fail) => {
+    const [asking, setAsking] = useState(null);
+    const run = async (fn, done, say, fail, destroys) => {
       setSaving(true);
       setError(null);
       setProgress(null);
+      if (destroys && !await client.logWorks()) {
+        setSaving(false);
+        const ok = await new Promise((res) => setAsking(() => res));
+        setAsking(null);
+        if (!ok) return;
+        setSaving(true);
+      }
       try {
         const r = await fn(makeCtx((name, d, total) => setProgress({ name, done: d, total })));
         await refreshStash();
         const finish = (last, deleted = 0) => {
           done(last);
           const text = say?.(r);
-          if (text) toast(join(text, groupsDeleted(deleted)));
+          toastSaved(text ? join(text, groupsDeleted(deleted)) : null);
         };
         if (r.emptied.length) setEmptied({ lib: r.library, ids: r.emptied, text: say?.(r) ?? null, then: (r2, deleted) => finish(r2 ?? r, deleted) });
         else finish(r);
       } catch (e) {
+        takeNote();
         if (!fail?.(e)) setError(errorText(e));
       } finally {
         setSaving(false);
@@ -1677,10 +1842,13 @@
         (r2) => {
           setEmptied((cur) => cur && cur.then === then ? null : cur);
           then(r2, ids2.length);
-        }
+        },
+        void 0,
+        void 0,
+        true
       );
     };
-    return { saving, progress, error, setError, emptied, run, deleteEmpty, keepEmpty };
+    return { saving, progress, error, setError, emptied, asking, run, deleteEmpty, keepEmpty };
   }
   var EmptyGroups = ({ saver }) => {
     const e = saver.emptied;
@@ -1712,7 +1880,7 @@
   var GmModal = ({ title, onHide, saver, loading, loadError, footer, size = "lg", className, dirty = false, onClose, busy, children }) => {
     const [ask, setAsk] = useState(false);
     const hide2 = () => {
-      if (saver.saving || busy) return;
+      if (saver.saving || saver.asking || busy) return;
       if (saver.emptied) saver.keepEmpty();
       else if (onClose) onClose();
       else if (dirty) setAsk(true);
@@ -1728,7 +1896,15 @@
       window.addEventListener("click", click, true);
       return () => window.removeEventListener("click", click, true);
     }, []);
-    return /* @__PURE__ */ react_default.createElement(CloseCtx.Provider, { value: { dirty, ask: ask && dirty, setAsk, onHide } }, /* @__PURE__ */ react_default.createElement(Modal, { show: true, onHide: hide2, size, className: `gm-modal ${className ?? ""}`, scrollable: true }, /* @__PURE__ */ react_default.createElement(Modal.Header, { closeButton: !saver.saving && !busy }, /* @__PURE__ */ react_default.createElement(Modal.Title, null, title)), saver.emptied ? /* @__PURE__ */ react_default.createElement(EmptyGroups, { saver }) : /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Modal.Body, null, loadError ? /* @__PURE__ */ react_default.createElement(Alert, { variant: "danger" }, loadError) : loading ? /* @__PURE__ */ react_default.createElement(Spinner, { animation: "border" }) : children, saver.error && /* @__PURE__ */ react_default.createElement(Alert, { variant: "danger", className: "mt-3 mb-0" }, saver.error)), footer && !loading && /* @__PURE__ */ react_default.createElement(Modal.Footer, null, footer)), (saver.saving || !!busy) && /* @__PURE__ */ react_default.createElement(SavingOverlay, { progress: saver.saving ? saver.progress : busy === true ? null : busy ?? null })));
+    return /* @__PURE__ */ react_default.createElement(CloseCtx.Provider, { value: { dirty, ask: ask && dirty, setAsk, onHide } }, /* @__PURE__ */ react_default.createElement(Modal, { show: true, onHide: hide2, size, className: `gm-modal ${className ?? ""}`, scrollable: true }, /* @__PURE__ */ react_default.createElement(Modal.Header, { closeButton: !saver.saving && !busy }, /* @__PURE__ */ react_default.createElement(Modal.Title, null, title)), saver.emptied ? /* @__PURE__ */ react_default.createElement(EmptyGroups, { saver }) : /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Modal.Body, null, loadError ? /* @__PURE__ */ react_default.createElement(Alert, { variant: "danger" }, loadError) : loading ? /* @__PURE__ */ react_default.createElement(Spinner, { animation: "border" }) : children, saver.error && /* @__PURE__ */ react_default.createElement(Alert, { variant: "danger", className: "mt-3 mb-0" }, saver.error)), footer && !loading && /* @__PURE__ */ react_default.createElement(Modal.Footer, null, footer)), saver.asking && /* @__PURE__ */ react_default.createElement(
+      ConfirmModal,
+      {
+        text: "The change log doesn't work, so there will be no record of what is deleted. Would you still like to continue?",
+        label: "Continue",
+        onConfirm: () => saver.asking(true),
+        onCancel: () => saver.asking(false)
+      }
+    ), (saver.saving || !!busy) && /* @__PURE__ */ react_default.createElement(SavingOverlay, { progress: saver.saving ? saver.progress : busy === true ? null : busy ?? null })));
   };
 
   // src/ui/emojis.json
@@ -3973,7 +4149,7 @@
       const r = {};
       for (const id of order) {
         const g = lib.groups[id];
-        r[id] = { id, name: shortName2(lib, g), description: g.description, picture: g.picture, custom: !!uploaded(g) };
+        r[id] = { id, name: shortName(lib, g), description: g.description, picture: g.picture, custom: !!uploaded(g) };
       }
       setRows(r);
     }, [lib, order]);
@@ -3990,7 +4166,7 @@
         const g = lib.groups[id], r = rows[id];
         if (!r) continue;
         const e = { id };
-        if (r.name.trim() !== shortName2(lib, g)) e.name = r.name;
+        if (r.name.trim() !== shortName(lib, g)) e.name = r.name;
         if (r.description !== g.description) e.description = r.description;
         const picture = pictureEdit(g, r, baseOf(g)), cover = coverEdit(r, uploaded(g));
         if (picture !== void 0) e.picture = picture;
@@ -4007,7 +4183,7 @@
       const bad = changed.find((e) => e.id === id)?.name;
       if (bad !== void 0 && badName(bad)) return badName(bad);
       const c = clashes.find((x) => x.forId === id);
-      return c && lib ? `"${shortName2(lib, lib.groups[c.withId])}" already exists` : rowError?.id === id ? rowError.text : null;
+      return c && lib ? `"${shortName(lib, lib.groups[c.withId])}" already exists` : rowError?.id === id ? rowError.text : null;
     };
     const save = () => saver.run(
       (ctx) => editGroups(ctx, changed),
@@ -4072,7 +4248,7 @@
     const saver = useSaver();
     const [groupId, setGroupId] = useState(first);
     const [v, setV] = useState(null);
-    const saved = (l, x) => ({ name: shortName2(l, x), description: x.description, picture: x.picture, custom: !!uploaded(x) });
+    const saved = (l, x) => ({ name: shortName(l, x), description: x.description, picture: x.picture, custom: !!uploaded(x) });
     const g = lib?.groups[groupId];
     useEffect(() => {
       if (lib && g && !v) setV(saved(lib, g));
@@ -4082,7 +4258,7 @@
     const base = lib && g?.parentId ? pictureOf(lib, lib.groups[g.parentId]) : defaultPicture(g?.name ?? "");
     const edit = { id: groupId };
     if (lib && g && v) {
-      if (v.name.trim() !== shortName2(lib, g)) edit.name = v.name;
+      if (v.name.trim() !== shortName(lib, g)) edit.name = v.name;
       if (v.description !== g.description) edit.description = v.description;
       const picture = pictureEdit(g, v, base), cover = coverEdit(v, current2);
       if (picture !== void 0) edit.picture = picture;
@@ -4140,7 +4316,7 @@
       )
     );
   };
-  var parentOf = (lib, from) => lib?.groups[lib.groups[from?.[0] ?? ""]?.parentId ?? ""]?.name;
+  var parentOf2 = (lib, from) => lib?.groups[lib.groups[from?.[0] ?? ""]?.parentId ?? ""]?.name;
   var MoveGroupModal = ({ onHide, onSaved, groupId, from }) => {
     const { lib, error } = useLibrary();
     const saver = useSaver();
@@ -4157,14 +4333,14 @@
     const edited = !!clash && rename !== suggested;
     const taken = lib && g && clash && rename.trim() ? findSibling(lib, parentId ?? null, rename, g.id) : null;
     const openClash = (withId) => {
-      const base = shortName2(lib, g);
+      const base = shortName(lib, g);
       let n = 2;
       while (findSibling(lib, parentId ?? null, `${base} ${n}`, g.id)) n++;
       setClash(withId);
       setRename(`${base} ${n}`);
       setSuggested(`${base} ${n}`);
     };
-    const clashIn = (p) => lib && g ? findSibling(lib, p, shortName2(lib, g), g.id) : null;
+    const clashIn = (p) => lib && g ? findSibling(lib, p, shortName(lib, g), g.id) : null;
     const save = (onClash) => {
       const sib = !onClash && parentId !== void 0 ? clashIn(parentId) : null;
       if (sib) return openClash(sib.id);
@@ -4179,7 +4355,8 @@
           if (!(e instanceof ClashError) || clash) return false;
           openClash(e.withId);
           return true;
-        }
+        },
+        onClash === "merge"
       );
     };
     const renameError = badName(rename) ?? (taken && `"${taken.name}" already exists`);
@@ -4190,7 +4367,7 @@
       GmModal,
       {
         className: "gm-pair",
-        title: groupId && g ? `Move sub-group ${g.name}` : parentOf(lib, from) ? `Move a sub-group in ${parentOf(lib, from)}` : "Move",
+        title: groupId && g ? `Move sub-group ${g.name}` : parentOf2(lib, from) ? `Move a sub-group in ${parentOf2(lib, from)}` : "Move",
         onHide,
         dirty: id !== (groupId ?? null) || !!target,
         saver,
@@ -4229,8 +4406,8 @@
               only: "mains",
               ids: targets,
               counts: true,
-              extra: !g || g.parentId ? { value: TOP, label: `Main group${clashIn(null) ? ` (has ${shortName2(lib, g)})` : ""}` } : void 0,
-              mark: (t) => g && clashIn(t) ? ` (has ${shortName2(lib, g)})` : null
+              extra: !g || g.parentId ? { value: TOP, label: `Main group${clashIn(null) ? ` (has ${shortName(lib, g)})` : ""}` } : void 0,
+              mark: (t) => g && clashIn(t) ? ` (has ${shortName(lib, g)})` : null
             }
           ))
         }
@@ -4274,8 +4451,8 @@
     const twins = (id) => {
       const me = lib && id ? lib.groups[id] : null;
       if (!lib || !me?.parentId) return [];
-      const n = shortName2(lib, me).toLocaleLowerCase();
-      return Object.values(lib.groups).filter((o) => o.id !== me.id && o.parentId && shortName2(lib, o).toLocaleLowerCase() === n).sort((x, y) => compare(x.name, y.name)).map((o) => o.id);
+      const n = shortName(lib, me).toLocaleLowerCase();
+      return Object.values(lib.groups).filter((o) => o.id !== me.id && o.parentId && shortName(lib, o).toLocaleLowerCase() === n).sort((x, y) => compare(x.name, y.name)).map((o) => o.id);
     };
     const onlyTwin = (id) => twins(id).length === 1 ? twins(id)[0] : null;
     useEffect(() => {
@@ -4312,13 +4489,15 @@
         onSaved?.(r.library, { movedTo: a });
         onHide();
       },
-      (r) => `${shortName2(lib, lib.groups[b])} merged into ${r.library.groups[a].name}`
+      (r) => `${shortName(lib, lib.groups[b])} merged into ${r.library.groups[a].name}`,
+      void 0,
+      true
     );
     return /* @__PURE__ */ react_default.createElement(
       GmModal,
       {
         className: "gm-pair",
-        title: plan && lib ? `Merge ${lib.groups[b].name} into ${lib.groups[a].name}` : groupId && own && lib ? `Merge sub-group ${lib.groups[own]?.name}` : parentOf(lib, from) ? `Merge sub-groups in ${parentOf(lib, from)}` : "Merge",
+        title: plan && lib ? `Merge ${lib.groups[b].name} into ${lib.groups[a].name}` : groupId && own && lib ? `Merge sub-group ${lib.groups[own]?.name}` : parentOf2(lib, from) ? `Merge sub-groups in ${parentOf2(lib, from)}` : "Merge",
         onHide,
         dirty: !!plan || Object.keys(fixes).length > 0 || swapped || own !== (groupId ?? null) || other !== onlyTwin(own),
         saver,
@@ -4353,7 +4532,7 @@
     const usable = to === void 0 ? false : to === null || (to === TO_MAIN ? hasMain : !ids2.includes(to));
     const target = usable ? to : hasMain ? TO_MAIN : null;
     const toggle = (g) => {
-      const own = [g.id, ...g.subIds];
+      const own = [g.id, ...subsOf(lib, g.id).map((s) => s.id)];
       setIds(ids2.includes(g.id) ? ids2.filter((id) => !own.includes(id) && id !== g.parentId) : [.../* @__PURE__ */ new Set([...ids2, ...own])]);
     };
     const save = () => saver.run(
@@ -4362,10 +4541,12 @@
         onSaved?.(r.library);
         onHide();
       },
-      () => groupsDeleted(ids2.length)
+      () => groupsDeleted(ids2.length),
+      void 0,
+      true
     );
     const roots = lib ? ids2.map((id) => lib.groups[id]).filter((g) => !g.parentId || !ids2.includes(g.parentId)) : [];
-    const withSubs = roots.some((g) => g.subIds.length);
+    const withSubs = roots.some((g) => subsOf(lib, g.id).length);
     const from = roots.length === 1 ? /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, "from ", /* @__PURE__ */ react_default.createElement("b", null, roots[0].name), " ", withSubs && "and its sub-groups ") : roots.length ? `from ${roots.length} groups ${withSubs ? "and their sub-groups " : ""}` : null;
     const left = lib && ids2.length ? noGroupLeft(afterDelete(lib, ids2, target).filter((s) => !s.groupIds.length).length) : null;
     const moveTo = lib && /* @__PURE__ */ react_default.createElement("div", { className: "gm-delete-to" }, /* @__PURE__ */ react_default.createElement("span", null, "Move scenes ", from, "to"), /* @__PURE__ */ react_default.createElement(
@@ -4398,7 +4579,7 @@
       groupId && moveTo,
       order.length > 0 && lib && /* @__PURE__ */ react_default.createElement(GmTable, { className: `gm-mass${covers ? " gm-covers" : ""}` }, /* @__PURE__ */ react_default.createElement("thead", null, /* @__PURE__ */ react_default.createElement("tr", null, /* @__PURE__ */ react_default.createElement("th", null), covers && /* @__PURE__ */ react_default.createElement("th", null, "Cover"), /* @__PURE__ */ react_default.createElement("th", null, "Name"), /* @__PURE__ */ react_default.createElement("th", null, "Description"))), /* @__PURE__ */ react_default.createElement("tbody", null, order.map((id) => {
         const g = lib.groups[id];
-        return /* @__PURE__ */ react_default.createElement("tr", { key: id, className: g.parentId ? "gm-sub-row" : "gm-main-row", onClick: () => toggle(g) }, /* @__PURE__ */ react_default.createElement("td", null, /* @__PURE__ */ react_default.createElement("input", { type: "checkbox", "aria-label": g.name, checked: ids2.includes(id), onChange: () => toggle(g), onClick: (e) => e.stopPropagation() })), covers && /* @__PURE__ */ react_default.createElement("td", null, /* @__PURE__ */ react_default.createElement("span", { className: "gm-swatch", style: { background: pictureOf(lib, g).colour } }, g.coverUrl && /* @__PURE__ */ react_default.createElement("img", { src: g.coverUrl, alt: "" }))), /* @__PURE__ */ react_default.createElement("td", null, shortName2(lib, g)), /* @__PURE__ */ react_default.createElement("td", null, g.description));
+        return /* @__PURE__ */ react_default.createElement("tr", { key: id, className: g.parentId ? "gm-sub-row" : "gm-main-row", onClick: () => toggle(g) }, /* @__PURE__ */ react_default.createElement("td", null, /* @__PURE__ */ react_default.createElement("input", { type: "checkbox", "aria-label": g.name, checked: ids2.includes(id), onChange: () => toggle(g), onClick: (e) => e.stopPropagation() })), covers && /* @__PURE__ */ react_default.createElement("td", null, /* @__PURE__ */ react_default.createElement("span", { className: "gm-swatch", style: { background: pictureOf(lib, g).colour } }, g.coverUrl && /* @__PURE__ */ react_default.createElement("img", { src: g.coverUrl, alt: "" }))), /* @__PURE__ */ react_default.createElement("td", null, shortName(lib, g)), /* @__PURE__ */ react_default.createElement("td", null, g.description));
       })))
     );
   };
@@ -4476,7 +4657,7 @@
     const found = useMemo(() => from ? sortScenes(lib, scenesIn(lib, from, loose)).filter((id) => !only || only.includes(id)) : [], [lib, from, loose, only]);
     const gone = leaving(lib, to, narrow(picks));
     const main = from && (lib.groups[from].parentId ?? from);
-    const pills = (id) => lib.scenes[id].groupIds.filter((g) => lib.groups[g]?.parentId === main).map((g) => ({ name: shortName2(lib, lib.groups[g]), gone: !!gone[id]?.includes(g) }));
+    const pills = (id) => lib.scenes[id].groupIds.filter((g) => lib.groups[g]?.parentId === main).map((g) => ({ name: shortName(lib, lib.groups[g]), gone: !!gone[id]?.includes(g) }));
     return /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, onFrom && /* @__PURE__ */ react_default.createElement(Form.Group, null, /* @__PURE__ */ react_default.createElement(Form.Label, null, "Group"), /* @__PURE__ */ react_default.createElement(GroupSelect, { lib, value: from, onChange: onFrom, ...groups, counts: true })), from && !found.length && /* @__PURE__ */ react_default.createElement("p", { className: "mb-0" }, noScenes(!!lib.groups[from].parentId, loose)), found.length > 0 && /* @__PURE__ */ react_default.createElement("div", { className: "gm-here-list" }, /* @__PURE__ */ react_default.createElement(SceneList, { lib, ids: found, off, pills, picked: pickedOf(picks, from, found), onChange: (ids2) => onPicks(withPicks(picks, from, found, ids2)) })));
   };
   var ChosenScenes = ({ lib, to, picks, onPicks }) => {
@@ -4546,7 +4727,7 @@
   };
   var MarkTable = ({ lib, groupId, ids: ids2, picked, onChange }) => {
     const [closed, setClosed] = useState([]);
-    const sections = groupsInScope(lib, groupId).map((id) => ({ id, name: shortName2(lib, lib.groups[id]), sub: !!lib.groups[id].parentId, scenes: ids2.filter((s) => lib.scenes[s].groupIds.includes(id)) })).filter((s) => s.scenes.length);
+    const sections = groupsInScope(lib, groupId).map((id) => ({ id, name: shortName(lib, lib.groups[id]), sub: !!lib.groups[id].parentId, scenes: ids2.filter((s) => lib.scenes[s].groupIds.includes(id)) })).filter((s) => s.scenes.length);
     const set2 = (among, on) => onChange([...picked.filter((id) => !among.includes(id)), ...on ? among : []]);
     const all = ids2.length > 0 && picked.length === ids2.length;
     return /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Form.Check, { id: "gm-all", type: "checkbox", label: "All", className: "mb-2", disabled: !ids2.length, checked: all, onChange: () => set2(ids2, !all) }), /* @__PURE__ */ react_default.createElement("div", { className: "gm-mt gm-mark" }, /* @__PURE__ */ react_default.createElement("div", { className: "gm-scene-row gm-mark-head" }, /* @__PURE__ */ react_default.createElement("div", null, "Name"), /* @__PURE__ */ react_default.createElement("div", { className: "gm-scene-group" }, "Sub-group")), sections.map((s) => {
@@ -4776,7 +4957,7 @@
     const groups = (groupIds) => set2(s.id, { ...row, groupIds });
     const put = (i, id) => groups(row.groupIds.map((g, n) => n === i ? id : g));
     const others = (...mine) => [...s.groupIds, ...groupsOf(row)].filter((g) => !mine.includes(g));
-    return /* @__PURE__ */ react_default.createElement("tr", null, /* @__PURE__ */ react_default.createElement("td", { className: "gm-file" }, /* @__PURE__ */ react_default.createElement("div", null, /* @__PURE__ */ react_default.createElement("img", { className: "gm-thumb", src: `/scene/${s.id}/screenshot`, alt: "", loading: "lazy" }), s.file)), /* @__PURE__ */ react_default.createElement("td", null, /* @__PURE__ */ react_default.createElement(Form.Control, { size: "sm", className: "text-input", "aria-label": "Title", value: row.title, onKeyDown: onKey, onChange: (e) => set2(s.id, { ...row, title: e.target.value }) })), /* @__PURE__ */ react_default.createElement("td", null, /* @__PURE__ */ react_default.createElement(StudioSelect, { size: "sm", lib, value: row.studioId, onChange: (studioId) => set2(s.id, { ...row, studioId }) })), /* @__PURE__ */ react_default.createElement("td", { className: "gm-row-groups" }, /* @__PURE__ */ react_default.createElement("div", null, /* @__PURE__ */ react_default.createElement("div", null, row.groupIds.map((id, i) => {
+    return /* @__PURE__ */ react_default.createElement("tr", null, /* @__PURE__ */ react_default.createElement("td", { className: "gm-file" }, /* @__PURE__ */ react_default.createElement("div", null, /* @__PURE__ */ react_default.createElement("img", { className: "gm-thumb", src: screenshot(s.id), alt: "", loading: "lazy" }), s.file)), /* @__PURE__ */ react_default.createElement("td", null, /* @__PURE__ */ react_default.createElement(Form.Control, { size: "sm", className: "text-input", "aria-label": "Title", value: row.title, onKeyDown: onKey, onChange: (e) => set2(s.id, { ...row, title: e.target.value }) })), /* @__PURE__ */ react_default.createElement("td", null, /* @__PURE__ */ react_default.createElement(StudioSelect, { size: "sm", lib, value: row.studioId, onChange: (studioId) => set2(s.id, { ...row, studioId }) })), /* @__PURE__ */ react_default.createElement("td", { className: "gm-row-groups" }, /* @__PURE__ */ react_default.createElement("div", null, /* @__PURE__ */ react_default.createElement("div", null, row.groupIds.map((id, i) => {
       const was = s.groupIds[i];
       const own = was ? { base: was, none: "Remove from this group", noneLabel: `Removed from ${lib.groups[was]?.name}`, onClear: () => put(i, was) } : { onClear: () => groups(row.groupIds.filter((_, n) => n !== i)) };
       return /* @__PURE__ */ react_default.createElement(GroupSelect, { key: was ?? `new-${i}`, lib, value: id, onChange: (x) => put(i, x), exclude: others(was, id), first: was ? nearby(lib, was) : [], ...own });
@@ -5036,7 +5217,10 @@
         (r) => {
           queue?.onLibrary(r.library);
           queue?.onDelete();
-        }
+        },
+        void 0,
+        void 0,
+        true
       );
     };
     const enter = useRef(() => {
@@ -5089,7 +5273,7 @@
     const footer = queue ? /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement("span", { className: "mr-auto gm-queue-status" }, queue.index + 1, " of ", queue.ids.length, counts && ` (${counts})`, saving && /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Spinner, { animation: "border", size: "sm", className: "mx-2" }), /* @__PURE__ */ react_default.createElement("span", { className: "gm-queue-file" }, "saving ", saving.file || sceneLabel(saving)))), /* @__PURE__ */ react_default.createElement(Button, { variant: "danger", onClick: () => setAskDelete(true) }, "Delete"), askDelete && /* @__PURE__ */ react_default.createElement(
       ConfirmModal,
       {
-        text: "Deleting will remove this scene from Stash and delete its video file from disk. Would you still like to delete?",
+        text: `Deleting will remove this scene from Stash and delete ${scene2?.files ? `all ${scene2.files} of its video files` : "its video file"} from disk. Would you still like to delete?`,
         label: "Delete",
         onConfirm: del,
         onCancel: () => setAskDelete(false)
@@ -5199,7 +5383,7 @@
         onHide();
         if (finished.current) onUsed?.();
         const text = scenesSaved(done.saved.size);
-        if (text) toast(text);
+        toastSaved(text);
       })();
       return () => {
         on = false;
@@ -5493,29 +5677,43 @@
     const c = f?.object_filter?.containing_groups;
     return !!f && f.name === MAIN_GROUPS && c?.modifier === "IS_NULL";
   }
+  function looksMade2(f) {
+    const o = f.object_filter ?? {};
+    return Object.keys(o).join() === "containing_groups" && o.containing_groups?.modifier === "IS_NULL" && f.find_filter?.sort === "name" && !f.find_filter.q;
+  }
   async function applyMainGroups(client2, on, replace = false) {
     let changed = false;
     const cur = await client2.getGroupsDefault();
     const saved = (await client2.groupFilters()).filter((f) => f.name === MAIN_GROUPS);
+    const was = await client2.getMainFilter();
+    const own = saved.filter((f) => was ? f.id === was.id : looksMade2(f));
+    const now = { ...was, id: own[0]?.id };
     if (on) {
       if (!cur || replace && !isOurDefault(cur)) {
+        if (cur) {
+          now.before = cur;
+          await client2.setMainFilter(now);
+        }
         await client2.setGroupsDefault(mainGroupsFilter());
         changed = true;
       }
       if (!saved.length) {
-        await client2.saveGroupFilter(mainGroupsFilter());
+        now.id = await client2.saveGroupFilter(mainGroupsFilter());
         changed = true;
       }
     } else {
       if (isOurDefault(cur)) {
-        await client2.setGroupsDefault(null);
+        await client2.setGroupsDefault(was?.before ?? null);
         changed = true;
       }
-      for (const f of saved) {
+      delete now.before;
+      delete now.id;
+      for (const f of own) {
         await client2.deleteFilter(f.id);
         changed = true;
       }
     }
+    if (JSON.stringify(now) !== JSON.stringify(was)) await client2.setMainFilter(now);
     return changed;
   }
   async function coversTurnedOn(client2, s) {
@@ -5970,7 +6168,7 @@
   }
 
   // src/ui/page.tsx
-  var GROUPS = `{ findGroups(filter: { per_page: -1, sort: "name", direction: ASC }) { groups { id name synopsis front_image_path scene_count(depth: -1) containing_groups { group { id } } } } }`;
+  var GROUPS = `{ findGroups(filter: { per_page: -1, sort: "name", direction: ASC }) { groups { id name synopsis front_image_path scene_count(depth: -1) containing_groups { group { id name } } } } }`;
   function useGroups() {
     const { gql: gql2, useQuery } = PluginApi.libraries.Apollo;
     const doc = react_default.useMemo(() => gql2(GROUPS), []);
@@ -5986,7 +6184,7 @@
   }
   var by = (a, b) => compare(a.name, b.name);
   var isMain = (g) => !g.containing_groups.length;
-  var subsOf2 = (all, id) => all.filter((g) => g.containing_groups[0]?.group.id === id).sort(by);
+  var subsOf2 = (all, id) => all.filter((g) => parentOf(g) === id).sort(by);
   var GroupManagerPage = () => {
     const { useLocation, useHistory, Link } = PluginApi.libraries.ReactRouterDOM;
     const { pathname, search } = useLocation();
@@ -6015,7 +6213,7 @@
       saveOpen(v);
     };
     const about = names.length === 1 ? names[0].synopsis : names.length || loose ? null : main?.synopsis;
-    return /* @__PURE__ */ react_default.createElement("div", { className: "gm-page", onInput: keepSize }, /* @__PURE__ */ react_default.createElement("div", { className: "gm-page-bar" }, main && /* @__PURE__ */ react_default.createElement("h2", null, /* @__PURE__ */ react_default.createElement(Link, { to: PAGE }, "All groups"), " \u203A ", picked.length || loose ? /* @__PURE__ */ react_default.createElement(Link, { to: pageUrl(main.id) }, main.name) : main.name, names.length > 0 && /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, " \u203A ", names.map((g) => shortName(main.name, g.name)).join(", ")), loose && /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, " \u203A ", MAIN_ONLY)), !at && /* @__PURE__ */ react_default.createElement("input", { type: "search", className: "form-control text-input gm-search", placeholder: "Search", "aria-label": "Search groups", value: q, onChange: (e) => {
+    return /* @__PURE__ */ react_default.createElement("div", { className: "gm-page", onInput: keepSize }, /* @__PURE__ */ react_default.createElement("div", { className: "gm-page-bar" }, main && /* @__PURE__ */ react_default.createElement("h2", null, /* @__PURE__ */ react_default.createElement(Link, { to: PAGE }, "All groups"), " \u203A ", picked.length || loose ? /* @__PURE__ */ react_default.createElement(Link, { to: pageUrl(main.id) }, main.name) : main.name, names.length > 0 && /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, " \u203A ", names.map((g) => shortName2(main.name, g.name)).join(", ")), loose && /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, " \u203A ", MAIN_ONLY)), !at && /* @__PURE__ */ react_default.createElement("input", { type: "search", className: "form-control text-input gm-search", placeholder: "Search", "aria-label": "Search groups", value: q, onChange: (e) => {
       setQ(e.target.value);
       setPeek([]);
     } }), !at && withSubs.length > 0 && /* @__PURE__ */ react_default.createElement("label", { className: "gm-show-subs" }, /* @__PURE__ */ react_default.createElement("input", { type: "checkbox", checked: withSubs.every((id) => isOpen(open, id)), onChange: (e) => {
@@ -6051,7 +6249,7 @@
   var WIDTHS = ["11.5rem", "16rem", "21rem", "26.5rem"];
   var MainTiles = ({ all, mains: mains2, size, q, open, peek, onToggle }) => {
     const { Link } = PluginApi.libraries.ReactRouterDOM;
-    const found = (m) => q ? subsOf2(all, m.id).filter((s) => shortName(m.name, s.name).toLocaleLowerCase().includes(q)) : [];
+    const found = (m) => q ? subsOf2(all, m.id).filter((s) => shortName2(m.name, s.name).toLocaleLowerCase().includes(q)) : [];
     const list = mains2.filter((m) => !q || m.name.toLocaleLowerCase().includes(q) || found(m).length);
     const { ref: ref2, clicked } = useCards();
     return /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, !list.length && q && /* @__PURE__ */ react_default.createElement("p", { className: "gm-no-scenes" }, "No groups"), /* @__PURE__ */ react_default.createElement("div", { ref: ref2, className: "gm-mains", style: { "--gm-size": WIDTHS[size] } }, list.map((m) => {
@@ -6059,7 +6257,7 @@
       const n = subs.length;
       const hits = found(m);
       const full = n > 0 && isOpen(hits.length ? peek : open, m.id);
-      const pills = (gs) => gs.map((s) => /* @__PURE__ */ react_default.createElement(Link, { key: s.id, to: pageUrl(s.id), className: "gm-chip" }, shortName(m.name, s.name)));
+      const pills = (gs) => gs.map((s) => /* @__PURE__ */ react_default.createElement(Link, { key: s.id, to: pageUrl(s.id), className: "gm-chip" }, shortName2(m.name, s.name)));
       return /* @__PURE__ */ react_default.createElement("div", { key: m.id, "data-id": m.id, className: "gm-main card group-card" }, /* @__PURE__ */ react_default.createElement("div", { className: "gm-main-head" }, /* @__PURE__ */ react_default.createElement(Link, { to: pageUrl(m.id), className: "gm-main-link" }, m.front_image_path && /* @__PURE__ */ react_default.createElement("img", { src: m.front_image_path, alt: "" })), /* @__PURE__ */ react_default.createElement("div", { className: "gm-main-text" }, /* @__PURE__ */ react_default.createElement(Link, { to: pageUrl(m.id), className: "gm-main-link" }, /* @__PURE__ */ react_default.createElement("b", null, m.name), /* @__PURE__ */ react_default.createElement("span", null, m.scene_count, " ", m.scene_count === 1 ? "scene" : "scenes", ` \u2022 ${n === 0 ? "No sub-groups" : `${n} ${n === 1 ? "sub-group" : "sub-groups"}`}`)), n > 0 && /* @__PURE__ */ react_default.createElement(
         SubsList,
         {
@@ -6097,7 +6295,7 @@
     const shown2 = picked.length && !loose ? all.filter((g) => picked.includes(g.id)) : [main];
     const named = loose || picked.length === 1 ? [] : subs.filter((s) => !picked.length || picked.includes(s.id));
     useEffect(() => {
-      setCardSubs(named.length ? { main: main.id, subs: new Map(named.map((s) => [s.id, shortName(main.name, s.name)])) } : null);
+      setCardSubs(named.length ? { main: main.id, subs: new Map(named.map((s) => [s.id, shortName2(main.name, s.name)])) } : null);
       return () => setCardSubs(null);
     }, [main.id, named.map((s) => s.id + s.name).join()]);
     const go = (id) => (e) => {
@@ -6105,8 +6303,8 @@
       refocus = e.detail === 0 ? { pill: id ?? "all", until: Date.now() + 3e3 } : null;
       history.push(pageUrl(main.id, pickSub(picked, id, e.shiftKey)));
     };
-    const chip = (id, text, on, title) => /* @__PURE__ */ react_default.createElement("a", { key: id ?? "all", title, "data-pill": id ?? "all", href: pageUrl(main.id, id ? [id] : []), onClick: go(id), onMouseDown: (e) => e.shiftKey && e.preventDefault(), className: on ? "gm-chip gm-chip-on" : "gm-chip" }, text);
-    return /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, subs.length > 0 && /* @__PURE__ */ react_default.createElement(Mount, { selector: ".gm-page .pagination-index-container", className: "gm-band-host", after: true, onPlaced: focusPill }, /* @__PURE__ */ react_default.createElement("div", { className: "gm-finder gm-band" }, chip(null, "All scenes", !picked.length), chip(LOOSE, MAIN_ONLY, loose), /* @__PURE__ */ react_default.createElement("div", { className: "gm-band-break" }), subs.map((s) => chip(s.id, `${shortName(main.name, s.name)} (${s.scene_count})`, picked.includes(s.id), "Shift-click to pick several")))), /* @__PURE__ */ react_default.createElement(Scenes, { key: shown2.map((g) => g.id).join(",") + (loose ? LOOSE : ""), groups: shown2, without: loose ? subs : [] }), (loose ? looseCount === 0 : shown2.every((g) => !g.scene_count)) && /* @__PURE__ */ react_default.createElement("p", { className: "gm-no-scenes" }, picked.length > 1 ? "No scenes in these sub-groups" : noScenes(picked.length > 0, loose)));
+    const chip = (id, text, on, title) => /* @__PURE__ */ react_default.createElement("a", { key: id ?? "all", title, "data-pill": id ?? "all", href: history.createHref({ pathname: pageUrl(main.id, id ? [id] : []) }), onClick: go(id), onMouseDown: (e) => e.shiftKey && e.preventDefault(), className: on ? "gm-chip gm-chip-on" : "gm-chip" }, text);
+    return /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, subs.length > 0 && /* @__PURE__ */ react_default.createElement(Mount, { selector: ".gm-page .pagination-index-container", className: "gm-band-host", after: true, onPlaced: focusPill }, /* @__PURE__ */ react_default.createElement("div", { className: "gm-finder gm-band" }, chip(null, "All scenes", !picked.length), chip(LOOSE, MAIN_ONLY, loose), /* @__PURE__ */ react_default.createElement("div", { className: "gm-band-break" }), subs.map((s) => chip(s.id, `${shortName2(main.name, s.name)} (${s.scene_count})`, picked.includes(s.id), "Shift-click to pick several")))), /* @__PURE__ */ react_default.createElement(Scenes, { key: shown2.map((g) => g.id).join(",") + (loose ? LOOSE : ""), groups: shown2, without: loose ? subs : [] }), (loose ? looseCount === 0 : shown2.every((g) => !g.scene_count)) && /* @__PURE__ */ react_default.createElement("p", { className: "gm-no-scenes" }, picked.length > 1 ? "No scenes in these sub-groups" : noScenes(picked.length > 0, loose)));
   };
   var SCENES_VIEW = "group_manager_scenes";
   var Scenes = ({ groups, without }) => {

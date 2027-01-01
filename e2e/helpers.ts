@@ -61,6 +61,10 @@ export class Stash {
   async mark(group: string, clips: string[]) {
     await markScenes(new GraphqlClient(this.exec), this.lib, this.group(group).id, clips.map((c) => this.scene(c).id));
   }
+  /** moves python3 away (and back), which the change log needs */
+  python(there: boolean) {
+    docker("exec", this.at.container, "sh", "-c", there ? "[ ! -e /python3.off ] || mv /python3.off /usr/bin/python3" : "mv /usr/bin/python3 /python3.off");
+  }
   files(): string[] {
     return docker("exec", this.at.container, "ls", "/videos").split("\n");
   }

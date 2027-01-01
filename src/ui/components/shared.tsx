@@ -2,6 +2,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button, Dropdown, Form, Overlay, Popover, ProgressBar, Spinner, Table } from "react-bootstrap";
 import { pictureOf } from "../../actions/picture";
+import { screenshot } from "../stash";
 import { ConfirmModal } from "./ConfirmModal";
 import type { Group, Library, Scene } from "../../model/types";
 import { checkTypedName, findSibling, mains, sceneLabel, shortName, subsOf } from "../../model/names";
@@ -752,7 +753,7 @@ export const SceneCheck: React.FC<{ id: string; scene: Scene; checked: boolean; 
       type="checkbox"
       label={
         <>
-          <img className="gm-thumb" src={`/scene/${scene.id}/screenshot`} alt="" loading="lazy" />
+          <img className="gm-thumb" src={screenshot(scene.id)} alt="" loading="lazy" />
           {sceneLabel(scene)}
         </>
       }

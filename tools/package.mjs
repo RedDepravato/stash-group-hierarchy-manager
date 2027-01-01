@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { crc32, deflateRawSync } from "node:zlib";
 
-const FILES = ["changelog.py", "group-manager.css", "group-manager.js", "group-manager.yml"];
+const FILES = ["NOTICES.txt", "changelog.py", "group-manager.css", "group-manager.js", "group-manager.yml"];
 const at = (p) => new URL(`../${p}`, import.meta.url);
 
 /** A plain zip, every file with the same fixed date. */

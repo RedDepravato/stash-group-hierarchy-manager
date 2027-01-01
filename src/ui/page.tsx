@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { setCardSubs, useCardSubs } from "./cardSubs";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { PluginApi } from "../shim/api";
-import { LOOSE, PAGE, pageUrl, parsePage, pickSub, resolvePage, shortName, type PageGroup } from "../actions/page";
+import { LOOSE, PAGE, pageUrl, parentOf, parsePage, pickSub, resolvePage, shortName, type PageGroup } from "../actions/page";
 import { ActionsMenu, GroupActionsMenu, Mount } from "./menus";
 import { SubsList } from "./components/SubsList";
 import { SetupModal } from "./modals/setup";
@@ -21,7 +21,7 @@ interface G extends PageGroup {
   scene_count: number;
 }
 
-const GROUPS = `{ findGroups(filter: { per_page: -1, sort: "name", direction: ASC }) { groups { id name synopsis front_image_path scene_count(depth: -1) containing_groups { group { id } } } } }`;
+const GROUPS = `{ findGroups(filter: { per_page: -1, sort: "name", direction: ASC }) { groups { id name synopsis front_image_path scene_count(depth: -1) containing_groups { group { id name } } } } }`;
 
 function useGroups(): G[] | null {
   const { gql, useQuery } = PluginApi.libraries.Apollo;
@@ -42,7 +42,7 @@ function useSceneCount(filter: Record<string, unknown> | null): number | null {
 
 const by = (a: { name: string }, b: { name: string }) => compare(a.name, b.name);
 const isMain = (g: G) => !g.containing_groups.length;
-const subsOf = (all: G[], id: string) => all.filter((g) => g.containing_groups[0]?.group.id === id).sort(by);
+const subsOf = (all: G[], id: string) => all.filter((g) => parentOf(g) === id).sort(by);
 
 export const GroupManagerPage: React.FC = () => {
   const { useLocation, useHistory, Link } = PluginApi.libraries.ReactRouterDOM;
@@ -258,7 +258,7 @@ const GroupView: React.FC<{ all: G[]; main: G; picked: string[] }> = ({ all, mai
     history.push(pageUrl(main.id, pickSub(picked, id, e.shiftKey)));
   };
   const chip = (id: string | null, text: string, on: boolean, title?: string) => (
-    <a key={id ?? "all"} title={title} data-pill={id ?? "all"} href={pageUrl(main.id, id ? [id] : [])} onClick={go(id)} onMouseDown={(e) => e.shiftKey && e.preventDefault()} className={on ? "gm-chip gm-chip-on" : "gm-chip"}>
+    <a key={id ?? "all"} title={title} data-pill={id ?? "all"} href={history.createHref({ pathname: pageUrl(main.id, id ? [id] : []) })} onClick={go(id)} onMouseDown={(e) => e.shiftKey && e.preventDefault()} className={on ? "gm-chip gm-chip-on" : "gm-chip"}>
       {text}
     </a>
   );

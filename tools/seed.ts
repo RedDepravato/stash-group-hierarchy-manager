@@ -63,6 +63,8 @@ export async function seed({ url, container }: Target, { settings = {}, loaded =
     b: configureUISetting(key: "groupManagerCovers", value: ${settings.covers === true})
     c: configureUISetting(key: "lastNoteSeen", value: 99999999)
     d: configureUISetting(key: "groupManagerMarks", value: null)
+    e: configureUISetting(key: "groupManagerFilters", value: null)
+    f: configureUISetting(key: "groupManagerMainFilter", value: null)
   }`);
   await c.deleteGroups(ids(old.findGroups.groups));
   if (old.findStudios.studios.length) await exec("mutation($ids: [ID!]!) { studiosDestroy(ids: $ids) }", { ids: ids(old.findStudios.studios) });

@@ -397,6 +397,7 @@ export const MoveGroupModal: React.FC<Done & { groupId?: string; from?: string[]
         openClash(e.withId);
         return true;
       },
+      onClash === "merge",
     );
   };
   const renameError = badName(rename) ?? (taken && `"${taken.name}" already exists`);
@@ -628,6 +629,8 @@ export const MergeGroupsModal: React.FC<Done & { groupId?: string; from?: string
         onHide();
       },
       (r) => `${shortName(lib!, lib!.groups[b!])} merged into ${r.library.groups[a!].name}`,
+      undefined,
+      true,
     );
   return (
     <GmModal
@@ -703,7 +706,7 @@ export const DeleteGroupsModal: React.FC<Done & Among & { mainId?: string; group
   const usable = to === undefined ? false : to === null || (to === TO_MAIN ? hasMain : !ids.includes(to));
   const target: ScenesTo = usable ? to! : hasMain ? TO_MAIN : null;
   const toggle = (g: Group) => {
-    const own = [g.id, ...g.subIds];
+    const own = [g.id, ...subsOf(lib!, g.id).map((s) => s.id)]; // not one that is shown under another main group
     // a main group can't go without its sub-groups: unticking one keeps the main group too
     setIds(ids.includes(g.id) ? ids.filter((id) => !own.includes(id) && id !== g.parentId) : [...new Set([...ids, ...own])]);
   };
@@ -715,10 +718,12 @@ export const DeleteGroupsModal: React.FC<Done & Among & { mainId?: string; group
         onHide();
       },
       () => groupsDeleted(ids.length),
+      undefined,
+      true,
     );
   // what is deleted, a main group's sub-groups counted with it
   const roots = lib ? ids.map((id) => lib.groups[id]).filter((g) => !g.parentId || !ids.includes(g.parentId)) : [];
-  const withSubs = roots.some((g) => g.subIds.length);
+  const withSubs = roots.some((g) => subsOf(lib!, g.id).length);
   const from =
     roots.length === 1 ? (
       <>

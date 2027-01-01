@@ -7,8 +7,9 @@ import type { Ctx } from "../../client/types";
 import type { SaveResult } from "../../actions/run";
 import { deleteGroups } from "../../actions/groups";
 import { groupsDeleted, join } from "../../model/messages";
-import { toast } from "../toast";
-import { client, errorText, makeCtx, refreshStash } from "../stash";
+import { toastSaved } from "../toast";
+import { ConfirmModal } from "./ConfirmModal";
+import { client, errorText, makeCtx, refreshStash, takeNote } from "../stash";
 import { ConfirmButton, SavingOverlay, type Progress } from "./shared";
 
 /** Loads the library when the modal opens, unless the caller already has it (the queue reuses the last save's). */
@@ -37,8 +38,10 @@ export interface Saver {
   setError: (e: string | null) => void;
   emptied: { lib: Library; ids: string[]; text: string | null; then: (r?: SaveResult, deleted?: number) => void } | null;
   /** Runs a save. `done` closes the window, `say` is the message after it (from the save itself, null: none).
-   *  `fail` gets the error first and returns true when it handled it. */
-  run: <R extends SaveResult>(fn: (ctx: Ctx) => Promise<R>, done: (r: SaveResult) => void, say?: (r: R) => string | null, fail?: (e: unknown) => boolean) => Promise<void>;
+   *  `fail` gets the error first and returns true when it handled it. `destroys`: asks first when the change log doesn't work. */
+  run: <R extends SaveResult>(fn: (ctx: Ctx) => Promise<R>, done: (r: SaveResult) => void, say?: (r: R) => string | null, fail?: (e: unknown) => boolean, destroys?: boolean) => Promise<void>;
+  /** the question is open: the answer */
+  asking: ((ok: boolean) => void) | null;
   deleteEmpty: (ids: string[]) => Promise<void>;
   keepEmpty: () => void;
 }
@@ -49,21 +52,31 @@ export function useSaver(): Saver {
   const [error, setError] = useState<string | null>(null);
   const [emptied, setEmptied] = useState<Saver["emptied"]>(null);
 
-  const run: Saver["run"] = async (fn, done, say, fail) => {
+  const [asking, setAsking] = useState<Saver["asking"]>(null);
+
+  const run: Saver["run"] = async (fn, done, say, fail, destroys) => {
     setSaving(true);
     setError(null);
     setProgress(null);
+    if (destroys && !(await client.logWorks())) {
+      setSaving(false);
+      const ok = await new Promise<boolean>((res) => setAsking(() => res));
+      setAsking(null);
+      if (!ok) return;
+      setSaving(true);
+    }
     try {
       const r = await fn(makeCtx((name, d, total) => setProgress({ name, done: d, total })));
       await refreshStash();
       const finish = (last: SaveResult, deleted = 0) => {
         done(last);
         const text = say?.(r);
-        if (text) toast(join(text, groupsDeleted(deleted))!);
+        toastSaved(text ? join(text, groupsDeleted(deleted)) : null);
       };
       if (r.emptied.length) setEmptied({ lib: r.library, ids: r.emptied, text: say?.(r) ?? null, then: (r2, deleted) => finish(r2 ?? r, deleted) });
       else finish(r);
     } catch (e) {
+      takeNote(); // about a save that failed: the error says enough
       if (!fail?.(e)) setError(errorText(e));
     } finally {
       setSaving(false);
@@ -86,10 +99,13 @@ export function useSaver(): Saver {
         setEmptied((cur) => (cur && cur.then === then ? null : cur));
         then(r2, ids.length);
       },
+      undefined,
+      undefined,
+      true,
     );
   };
 
-  return { saving, progress, error, setError, emptied, run, deleteEmpty, keepEmpty };
+  return { saving, progress, error, setError, emptied, asking, run, deleteEmpty, keepEmpty };
 }
 
 const EmptyGroups: React.FC<{ saver: Saver }> = ({ saver }) => {
@@ -167,7 +183,7 @@ export const GmModal: React.FC<{
 }> = ({ title, onHide, saver, loading, loadError, footer, size = "lg", className, dirty = false, onClose, busy, children }) => {
   const [ask, setAsk] = useState(false);
   const hide = () => {
-    if (saver.saving || busy) return;
+    if (saver.saving || saver.asking || busy) return;
     if (saver.emptied) saver.keepEmpty();
     else if (onClose) onClose();
     else if (dirty) setAsk(true);
@@ -204,6 +220,14 @@ export const GmModal: React.FC<{
             </Modal.Body>
             {footer && !loading && <Modal.Footer>{footer}</Modal.Footer>}
           </>
+        )}
+        {saver.asking && (
+          <ConfirmModal
+            text="The change log doesn't work, so there will be no record of what is deleted. Would you still like to continue?"
+            label="Continue"
+            onConfirm={() => saver.asking!(true)}
+            onCancel={() => saver.asking!(false)}
+          />
         )}
         {(saver.saving || !!busy) && <SavingOverlay progress={saver.saving ? saver.progress : busy === true ? null : busy ?? null} />}
       </Modal>

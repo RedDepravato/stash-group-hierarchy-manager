@@ -1,7 +1,8 @@
 // An in-memory Stash for the tests: the same calls as GraphqlClient, applied to a Library.
-import type { Ctx, GroupWrite, SavedGroupFilter, SceneWrite, Settings, StashClient } from "../src/client/types";
+import type { Ctx, GroupWrite, MainFilter, SavedGroupFilter, SceneWrite, Settings, StashClient } from "../src/client/types";
 import type { Batch } from "../src/model/marks";
-import type { Library } from "../src/model/types";
+import { mainParent } from "../src/model/names";
+import type { Library, Parent } from "../src/model/types";
 
 export class FakeClient implements StashClient {
   lib: Library;
@@ -19,20 +20,22 @@ export class FakeClient implements StashClient {
   }
 
   private setParent(id: string, parentId: string | null) {
+    this.setParents(id, parentId ? [{ id: parentId, description: "" }] : []);
+  }
+
+  private setParents(id: string, parents: Parent[]) {
     const g = this.lib.groups[id];
-    if (g.parentId) {
-      const old = this.lib.groups[g.parentId];
-      old.subIds = old.subIds.filter((x) => x !== id);
-    }
-    g.parentId = parentId;
-    if (parentId) this.lib.groups[parentId].subIds.push(id);
+    for (const p of g.parents) this.lib.groups[p.id].subIds = this.lib.groups[p.id].subIds.filter((x) => x !== id);
+    g.parents = parents;
+    g.parentId = mainParent(g.name, parents.map((p) => this.lib.groups[p.id]))?.id ?? null;
+    for (const p of parents) this.lib.groups[p.id].subIds.push(id);
   }
 
   async createGroup(w: GroupWrite & { name: string }): Promise<string> {
     const id = String(this.next++);
     this.lib.groups[id] = {
-      id, name: w.name, description: w.description ?? "", parentId: null, subIds: [],
-      picture: w.picture ?? null, coverKey: null, hasCover: false, coverUrl: null,
+      id, name: w.name, description: w.description ?? "", parentId: null, parents: [], subIds: [],
+      picture: w.picture ?? null, coverKey: null, coverHash: null, hasCover: false, coverUrl: null,
     };
     if (w.parentId) this.setParent(id, w.parentId);
     return id;
@@ -45,7 +48,8 @@ export class FakeClient implements StashClient {
     if (w.description !== undefined) g.description = w.description;
     if (w.picture !== undefined) g.picture = w.picture;
     if (w.coverKey !== undefined) g.coverKey = w.coverKey;
-    if (w.parentId !== undefined) this.setParent(id, w.parentId);
+    if (w.coverHash !== undefined) g.coverHash = w.coverHash;
+    if (w.parentId !== undefined) this.setParents(id, w.parentId ? [{ id: w.parentId, description: "" }, ...(w.others ?? [])] : []);
   }
 
   async deleteGroups(ids: string[]): Promise<void> {
@@ -53,8 +57,8 @@ export class FakeClient implements StashClient {
       const g = this.lib.groups[id];
       if (!g) throw new Error(`no group ${id}`);
       // Stash: sub-groups of a deleted group become main groups, scenes lose the group
-      for (const s of g.subIds) this.lib.groups[s].parentId = null;
-      if (g.parentId) this.setParent(id, null);
+      for (const s of [...g.subIds]) this.setParents(s, this.lib.groups[s].parents.filter((p) => p.id !== id));
+      this.setParent(id, null);
       delete this.lib.groups[id];
       delete this.covers[id];
       for (const sc of Object.values(this.lib.scenes)) sc.groupIds = sc.groupIds.filter((x) => x !== id);
@@ -74,9 +78,19 @@ export class FakeClient implements StashClient {
       if (e.studioId !== undefined) s.studioId = e.studioId;
       if (e.groupIds !== undefined) {
         for (const g of e.groupIds) if (!this.lib.groups[g]) throw new Error(`no group ${g}`);
+        const index = e.groupIds.flatMap((g) => { const n = s.indexes?.[g] ?? e.indexes?.[g]; return n === undefined ? [] : [[g, n] as const]; });
         s.groupIds = [...e.groupIds];
+        if (index.length) s.indexes = Object.fromEntries(index);
+        else delete s.indexes;
       }
     }
+  }
+
+  async sceneFiles(id: string): Promise<string[]> {
+    return [`/videos/${this.lib.scenes[id].file}`];
+  }
+  async groupDetails(ids: string[]) {
+    return Object.fromEntries(ids.map((id) => [id, { director: `Director ${id}` }]));
   }
 
   async getCover(id: string): Promise<string | null> {
@@ -88,10 +102,18 @@ export class FakeClient implements StashClient {
     this.lib.groups[id].hasCover = true;
   }
 
-  async saveFilter(f: { id?: string; name: string; groupId: string }): Promise<void> {
+  async saveFilter(f: { id?: string; name: string; groupId: string }): Promise<string> {
+    if (this.lib.filters.some((x) => x.name === f.name && x.id !== f.id)) throw new Error(`UNIQUE ${f.name}`);
     const cur = f.id ? this.lib.filters.find((x) => x.id === f.id) : undefined;
-    if (cur) Object.assign(cur, { name: f.name, groupId: f.groupId });
-    else this.lib.filters.push({ id: `f${this.next++}`, name: f.name, groupId: f.groupId });
+    if (cur) return Object.assign(cur, { name: f.name, groupId: f.groupId }).id;
+    const id = `f${this.next++}`;
+    this.lib.filters.push({ id, name: f.name, groupId: f.groupId, own: false });
+    return id;
+  }
+
+  async setFilterIds(ids: string[]) {
+    this.lib.filterIds = ids;
+    for (const f of this.lib.filters) f.own = ids.includes(f.id);
   }
 
   async deleteFilter(id: string): Promise<void> {
@@ -99,7 +121,12 @@ export class FakeClient implements StashClient {
     this.savedGroupFilters = this.savedGroupFilters.filter((f) => f.id !== id);
   }
 
+  logs = true;
+  async logWorks() {
+    return this.logs;
+  }
   async appendLog(line: string): Promise<void> {
+    if (!this.logs) throw new Error("no python3");
     this.log.push(line);
   }
 
@@ -133,12 +160,21 @@ export class FakeClient implements StashClient {
     this.marks = structuredClone(b);
   }
   async groupFilters() {
-    return this.savedGroupFilters.map((f) => ({ id: f.id, name: f.name }));
+    return structuredClone(this.savedGroupFilters);
+  }
+  mainFilter: MainFilter | null = null;
+  async getMainFilter() {
+    return structuredClone(this.mainFilter);
+  }
+  async setMainFilter(m: MainFilter) {
+    this.mainFilter = structuredClone(m);
   }
   async saveGroupFilter(f: SavedGroupFilter, id?: string) {
     const cur = id ? this.savedGroupFilters.find((x) => x.id === id) : undefined;
-    if (cur) Object.assign(cur, f);
-    else this.savedGroupFilters.push({ ...structuredClone(f), id: `gf${this.next++}` });
+    if (cur) return Object.assign(cur, f).id;
+    const made = `gf${this.next++}`;
+    this.savedGroupFilters.push({ ...structuredClone(f), id: made });
+    return made;
   }
 
   // ---- for the tests ----

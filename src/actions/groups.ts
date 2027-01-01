@@ -1,9 +1,9 @@
 // Group functions from the Manage groups / Manage group / Manage sub-group dropdowns.
-import type { Ctx } from "../client/types";
-import type { Library, OwnPicture } from "../model/types";
+import type { Ctx, GroupWrite } from "../client/types";
+import type { Group, Library, OwnPicture } from "../model/types";
 import { checkTypedName, findSibling, fullName, mains, nameClashes, shortName, subsOf } from "../model/names";
 import { checkParent, ClashError, isEmpty, mergeError, need, RuleError } from "../model/rules";
-import { mergePlan, mergeScenes } from "../model/merge";
+import { keepNumbers, mergePlan, mergeScenes } from "../model/merge";
 import { runAction, type SaveResult } from "./run";
 import { CUSTOM_COVER, iconLabel, samePicture } from "./picture";
 
@@ -33,8 +33,8 @@ const logged = <T extends { cover?: string | null; picture?: OwnPicture | null }
 async function writeCover(lib: Library, c: Ctx, id: string, cover: string | null): Promise<void> {
   if (cover !== null) {
     await c.client.setCover(id, cover);
-    await c.client.updateGroup(id, { coverKey: CUSTOM_COVER });
-  } else if (!lib.groups[id]?.coverKey || lib.groups[id].coverKey === CUSTOM_COVER) await c.client.updateGroup(id, { coverKey: REDRAW });
+    await c.client.updateGroup(id, { coverKey: CUSTOM_COVER, coverHash: null });
+  } else if (!lib.groups[id]?.coverKey || lib.groups[id].coverKey === CUSTOM_COVER) await c.client.updateGroup(id, { coverKey: REDRAW, coverHash: null });
 }
 /** A cover key no picture has: the next save's cover pass redraws it. */
 const REDRAW = "redraw";
@@ -127,9 +127,15 @@ export async function moveGroup(ctx: Ctx, input: MoveGroup): Promise<SaveResult>
       return;
     }
     const parentName = input.parentId ? lib.groups[input.parentId].name : null;
-    await c.client.updateGroup(g.id, { parentId: input.parentId, name: fullName(parentName, short) });
+    await c.client.updateGroup(g.id, { ...parentsAfter(g, g.parentId, input.parentId), name: fullName(parentName, short) });
   });
 }
+
+/** Out of `from` and into `to`: a group in several main groups stays in the others. Up to a main group (null): out of all of them. */
+const parentsAfter = (g: Group, from: string | null, to: string | null): Pick<GroupWrite, "parentId" | "others"> => ({
+  parentId: to,
+  ...(to ? { others: g.parents.filter((p) => p.id !== from && p.id !== to) } : {}),
+});
 
 /** Merge B into A: A keeps its name, description and cover, and same-name sub-groups become one. */
 export async function mergeGroups(ctx: Ctx, input: { aId: string; bId: string; scenes?: Record<string, string[]> }): Promise<SaveResult> {
@@ -143,9 +149,16 @@ async function mergeInto(lib: Library, c: Ctx, aId: string, bId: string, scenes?
   const err = mergeError(lib, b.id, a.id);
   if (err) throw new RuleError(err);
   const plan = mergePlan(lib, b.id, a.id);
+  // (b's own sub-groups move to a)
+  const deep = plan.gone.map((id) => lib.groups[id]).find((g) => g.id !== b.id && g.subIds.length);
+  if (deep) throw new RuleError(`"${deep.name}" has sub-groups of its own`);
   const edits = mergeScenes(lib, plan, scenes); // checks the corrections: before any write
-  for (const s of plan.moved) await c.client.updateGroup(s.id, { parentId: a.id, name: fullName(a.name, shortName(lib, s)) });
-  if (edits.length) await c.client.updateScenes(edits);
+  for (const s of plan.moved) await c.client.updateGroup(s.id, { ...parentsAfter(s, b.id, a.id), name: fullName(a.name, shortName(lib, s)) });
+  // in b too, but shown under another main group: its name and place there stay
+  for (const s of Object.values(lib.groups))
+    if (s.parentId && s.parentId !== b.id && !plan.gone.includes(s.id) && s.id !== a.id && s.parents.some((p) => p.id === b.id))
+      await c.client.updateGroup(s.id, { parentId: s.parentId, others: s.parents.filter((p) => p.id !== s.parentId && p.id !== b.id && p.id !== a.id).concat(s.parentId === a.id ? [] : { id: a.id, description: "" }) });
+  if (edits.length) await c.client.updateScenes(keepNumbers(lib, edits));
   await c.client.deleteGroups(plan.gone);
 }
 

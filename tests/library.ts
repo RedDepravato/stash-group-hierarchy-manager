@@ -43,7 +43,7 @@ const SCENES: Record<string, string[]> = {
 export function library(): Library {
   const groups: Record<string, Group> = {};
   for (const [id, name, parent] of GROUPS) {
-    groups[id] = { id, name, description: `About ${name}`, parentId: parent, subIds: [], picture: null, coverKey: null, hasCover: true, coverUrl: null };
+    groups[id] = { id, name, description: `About ${name}`, parentId: parent, parents: parent ? [{ id: parent, description: "" }] : [], subIds: [], picture: null, coverKey: null, coverHash: null, hasCover: true, coverUrl: null };
   }
   for (const [id, , parent] of GROUPS) if (parent) groups[parent].subIds.push(id);
   const scenes: Library["scenes"] = {};
@@ -55,9 +55,9 @@ export function library(): Library {
     scenes,
     studios: { s1: { id: "s1", name: "Studio One" }, s2: { id: "s2", name: "Studio Two" } },
     filters: [
-      { id: "f1", name: "Music – all", groupId: "1" },
-      { id: "f2", name: "Sports – all", groupId: "10" },
-      { id: "f3", name: "Travel – all", groupId: "20" },
+      { id: "f1", name: "Music – all", groupId: "1", own: true },
+      { id: "f2", name: "Sports – all", groupId: "10", own: true },
+      { id: "f3", name: "Travel – all", groupId: "20", own: true },
     ],
   };
 }

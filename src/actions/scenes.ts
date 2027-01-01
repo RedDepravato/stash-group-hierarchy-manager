@@ -2,6 +2,7 @@
 import type { Ctx, SceneWrite, StashClient } from "../client/types";
 import type { Library } from "../model/types";
 import { addMarks, hereEdits, liveMarks, movedMarks, parentsIn, type Pick } from "../model/marks";
+import { keepNumbers } from "../model/merge";
 import { need, RuleError } from "../model/rules";
 import { runAction, type SaveResult } from "./run";
 import { addGroup } from "./groups";
@@ -55,7 +56,7 @@ export async function moveScenes(
     else throw new RuleError("Pick a group");
     if (picks.some((p) => p.from === to && lib.groups[to].parentId)) throw new RuleError("Pick another group");
     const writes = hereEdits(lib, to, picks);
-    if (writes.length) await c.client.updateScenes(writes);
+    if (writes.length) await c.client.updateScenes(keepNumbers(lib, writes));
     return to;
   });
 }
@@ -83,7 +84,7 @@ export async function moveScenesHere(ctx: Ctx, input: { toId: string; picks: Pic
     need(lib, input.toId);
     for (const p of input.picks) scene(lib, p.sceneId);
     const edits = hereEdits(lib, input.toId, input.picks);
-    if (edits.length) await c.client.updateScenes(edits);
+    if (edits.length) await c.client.updateScenes(keepNumbers(lib, edits));
   });
   try {
     await ctx.client.setMarks(liveMarks(movedMarks(await ctx.client.getMarks(), input.picks), r.library.scenes, parentsIn(r.library)));
@@ -93,16 +94,16 @@ export async function moveScenesHere(ctx: Ctx, input: { toId: string; picks: Pic
   return r;
 }
 
-/** Manage group(s) and the queue's Save: replaces the scene's groups, with its title and studio. */
-/** Delete a scene and its video file. The change log keeps what it was (title, file, groups), from the caller's library. */
+/** Delete a scene and its video files. The change log keeps what it was (title, files, groups), from the caller's library. */
 export async function deleteScene(ctx: Ctx, lib: Library, sceneId: string): Promise<SaveResult> {
   const s = scene(lib, sceneId);
-  const was = { sceneId, title: s.title, file: s.file, groups: s.groupIds.map((id) => lib.groups[id]?.name ?? id) };
+  const was = { sceneId, title: s.title, file: s.file, files: await ctx.client.sceneFiles(sceneId), groups: s.groupIds.map((id) => lib.groups[id]?.name ?? id) };
   return runAction(ctx, "deleteScene", was, async (_lib, c) => {
     await c.client.deleteScene(sceneId);
   });
 }
 
+/** Manage group(s) and the queue's Save: replaces the scene's groups, with its title and studio. */
 export async function setSceneGroups(
   ctx: Ctx,
   input: { sceneId: string; groupIds: string[]; title?: string; studioId?: string | null },
@@ -119,7 +120,6 @@ export async function setSceneGroups(
   });
 }
 
-/** The review queue: scenes with no group, newest first, and skipped ones last, in the order they were skipped. */
 /** A group's scenes for its review queue, newest first like the ungrouped queue. withSubs: its sub-groups' scenes too. */
 export function groupScenes(lib: Library, groupId: string, withSubs = false): string[] {
   const ids = new Set([groupId, ...(withSubs ? Object.values(lib.groups).filter((g) => g.parentId === groupId).map((g) => g.id) : [])]);
@@ -135,6 +135,7 @@ export function scenesIn(lib: Library, groupId: string, loose = false): string[]
   return loose ? groupScenes(lib, groupId).filter((id) => !inSub(id)) : groupScenes(lib, groupId, true);
 }
 
+/** The review queue: scenes with no group, newest first, and skipped ones last, in the order they were skipped. */
 export function ungroupedScenes(lib: Library, skipped: string[] = []): string[] {
   const ids = Object.values(lib.scenes)
     .filter((s) => s.groupIds.length === 0)

@@ -13,8 +13,8 @@ import { MoveConfirm } from "../components/MoveConfirm";
 import { PluginApi } from "../../shim/api";
 import { createGroup } from "../../actions/groups";
 import { scenesMoved, scenesSaved } from "../../model/messages";
-import { toast } from "../toast";
-import { errorText, makeCtx, refreshStash } from "../stash";
+import { toastSaved } from "../toast";
+import { errorText, makeCtx, refreshStash, screenshot } from "../stash";
 import { Jobs, type SceneEdit as SceneEditInput } from "../jobs";
 import { NewGroupModal, onEnter, type Done } from "./groups";
 
@@ -67,7 +67,7 @@ const SceneEditRow = React.memo<{ lib: Library; scene: Scene; row: SceneRow; set
     <tr>
       <td className="gm-file">
         <div>
-          <img className="gm-thumb" src={`/scene/${s.id}/screenshot`} alt="" loading="lazy" />
+          <img className="gm-thumb" src={screenshot(s.id)} alt="" loading="lazy" />
           {s.file}
         </div>
       </td>
@@ -506,6 +506,9 @@ export const SceneGroupsModal: React.FC<Done & { sceneId: string; queue?: QueueP
         queue?.onLibrary(r.library);
         queue?.onDelete();
       },
+      undefined,
+      undefined,
+      true,
     );
   };
   // the queue: Enter = Save and next, unless a field or button has the focus
@@ -576,7 +579,7 @@ export const SceneGroupsModal: React.FC<Done & { sceneId: string; queue?: QueueP
       </Button>
       {askDelete && (
         <ConfirmModal
-          text="Deleting will remove this scene from Stash and delete its video file from disk. Would you still like to delete?"
+          text={`Deleting will remove this scene from Stash and delete ${scene?.files ? `all ${scene.files} of its video files` : "its video file"} from disk. Would you still like to delete?`}
           label="Delete"
           onConfirm={del}
           onCancel={() => setAskDelete(false)}
@@ -733,7 +736,7 @@ export const ReviewQueue: React.FC<Done & { title?: string; scope?: string; scen
       onHide();
       if (finished.current) onUsed?.();
       const text = scenesSaved(done.saved.size);
-      if (text) toast(text);
+      toastSaved(text);
     })();
     return () => {
       on = false;

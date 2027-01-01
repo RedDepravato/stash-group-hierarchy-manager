@@ -38,11 +38,12 @@ What it does and how to install it: `README.md`, short and for users only. Build
 - Dropdown menus need `popperConfig={{ strategy: "fixed" }}`, otherwise modals and Stash's headers cut them off. Stash limits `.dropdown-menu` to 300px with its own scrollbar, so a menu with its own scrolling list removes that limit.
 - `patch.after` gets `(props, ref, result)`. Take the result as the last argument.
 - `PluginApi.utils.StashService.getClient()` is Stash's Apollo client. `resetStore()` after a save refreshes the pages behind the modal, but it also breaks queries that are still running. Never call it while a window can be opening.
-- `runPluginOperation(plugin_id: "group-manager", args: {line})` runs `changelog.py` (exec + `interface: raw`, no task needed).
-- A group's parent is `containing_groups`. Setting it to `[]` makes it a main group. `custom_fields` on update takes `{partial, remove}`, on create a plain map.
+- `runPluginOperation(plugin_id: "group-manager", args: {line})` runs `changelog.py` (exec + `interface: raw`, no task needed). It can be missing: `logWorks` is asked before the first write, and a save that `destroys` asks the user.
+- A group's parents are `containing_groups`, in no fixed order. `mainParent` picks the one to show, never `[0]`. Setting it to `[]` makes it a main group. `custom_fields` on update takes `{partial, remove}`, on create a plain map.
 - Default cover: `front_image_path` contains `default=true`.
 - Stash lists a plugin's settings alphabetically by key, so the keys keep the same order as the settings window (names and texts match it too).
 - A page's default filter is the UI setting `defaultFilters.<view>` (`configureUISetting`, the Groups page is `groups`). `configurePlugin` replaces the plugin's whole settings map.
+- Saved filter names are unique per page (`mode`), so a rename can fail on another filter. Only touch filters with `own`.
 - Stash allows duplicate group names. The plugin's clash check is the only guard.
 
 ## Traps

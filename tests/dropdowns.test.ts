@@ -600,6 +600,7 @@ describe("Covers setting", () => {
     await createGroup(ctx, { name: "Nature", parentId: null });
     const id = fake.byName("Nature").id;
     fake.covers[id] = "data:old";
+    fake.lib.groups[id].coverHash = null; // drawn by a version that kept no hash
     await drawAllCovers(ctx, "drawn");
     expect(fake.covers[id]).toMatch(/^data:drawn\/Nature\//);
     expect(fake.covers["30"]).toBe("data:own/30");

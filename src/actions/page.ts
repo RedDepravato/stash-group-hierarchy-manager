@@ -1,5 +1,7 @@
 // The plugin's own page: /group-manager (main groups), /group-manager/<main> (its scenes) and
 // /group-manager/<main>/<sub>,<sub> (the picked sub-groups). A path, not ?sub=: Stash's scene list owns the query string.
+import { mainParent } from "../model/names";
+
 export const PAGE = "/group-manager";
 
 /** In the address instead of sub-groups: the main group's scenes that are in none of them. */
@@ -8,8 +10,11 @@ export const LOOSE = "none";
 export interface PageGroup {
   id: string;
   name: string;
-  containing_groups: { group: { id: string } }[];
+  containing_groups: { group: { id: string; name?: string } }[];
 }
+
+/** The id of the main group it is shown under. */
+export const parentOf = (g: PageGroup): string | undefined => mainParent(g.name, g.containing_groups.map((c) => c.group))?.id;
 
 export interface PageAddress {
   id: string;
@@ -36,13 +41,13 @@ export function resolvePage(groups: PageGroup[], at: PageAddress): { main: strin
   const seen = new Set<string>();
   while (g.containing_groups.length && !seen.has(g.id)) {
     seen.add(g.id);
-    const up = by.get(g.containing_groups[0].group.id);
+    const up = by.get(parentOf(g)!);
     if (!up) break;
     g = up;
   }
   const main = g.id;
-  if (at.id === main && at.subs.join() === LOOSE && groups.some((x) => x.containing_groups.some((c) => c.group.id === main))) return { main, subs: [], loose: true };
-  const own = (id: string) => by.get(id)?.containing_groups.some((c) => c.group.id === main) ?? false;
+  if (at.id === main && at.subs.join() === LOOSE && groups.some((x) => parentOf(x) === main)) return { main, subs: [], loose: true };
+  const own = (id: string) => by.has(id) && parentOf(by.get(id)!) === main;
   const subs = [...(main === at.id ? [] : [at.id]), ...at.subs].filter(own);
   return { main, subs: [...new Set(subs)] };
 }

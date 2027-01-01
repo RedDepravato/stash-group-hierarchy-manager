@@ -5,6 +5,7 @@ import { PluginApi } from "../shim/api";
 import { GraphqlClient, type Exec } from "../client/graphql";
 import { useEffect, useState } from "react";
 import type { Ctx, Settings } from "../client/types";
+import { parentOf, type PageGroup } from "../actions/page";
 import { drawCover } from "./cover";
 
 const apollo = () => PluginApi.utils.StashService.getClient();
@@ -52,8 +53,28 @@ export function useSettings(): Settings | null {
   return settings;
 }
 
+const TOLD = "gm-log-told";
+const NO_LOG = "Changes are not logged, because the change log needs python3";
+let note: string | null = null;
+/** What the message after a save has to say about the change log: once per browser that it doesn't work. */
+export function takeNote(): string | null {
+  const n = note;
+  note = null;
+  return n;
+}
+function unlogged(failed: boolean): void {
+  if (failed) note = "Saved, but not logged";
+  else if (!localStorage.getItem(TOLD)) {
+    localStorage.setItem(TOLD, "1");
+    note = NO_LOG;
+  }
+}
+
+/** Stash can run under a path: this follows its base address. */
+export const screenshot = (sceneId: string) => `scene/${sceneId}/screenshot`;
+
 export function makeCtx(step?: Ctx["step"]): Ctx {
-  return { client, drawCover, step, covers: settings?.covers === true };
+  return { client, drawCover, step, unlogged, covers: settings?.covers === true };
 }
 
 /** The pages behind the modal show the new state. */
@@ -98,12 +119,15 @@ export async function countMarked(): Promise<number> {
   const marks = await client.getMarks();
   const ids = [...new Set(marks.flatMap((b) => b.sceneIds))].map(Number);
   if (!ids.length) return 0;
-  type S = { id: string; groups: { group: { id: string; containing_groups: { group: { id: string } }[] } }[] };
-  const d = await exec("query($ids: [Int!]) { findScenes(scene_ids: $ids, filter: { per_page: -1 }) { scenes { id groups { group { id containing_groups { group { id } } } } } } }", { ids });
+  type S = { id: string; groups: { group: PageGroup }[] };
+  const d = await exec("query($ids: [Int!]) { findScenes(scene_ids: $ids, filter: { per_page: -1 }) { scenes { id groups { group { id name containing_groups { group { id name } } } } } } }", { ids });
   const scenes: Record<string, { groupIds: string[] }> = {}, parents: Record<string, string> = {};
   for (const s of d.findScenes.scenes as S[]) {
     scenes[s.id] = { groupIds: s.groups.map((g) => g.group.id) };
-    for (const { group: g } of s.groups) if (g.containing_groups[0]) parents[g.id] = g.containing_groups[0].group.id;
+    for (const { group: g } of s.groups) {
+      const p = parentOf(g);
+      if (p) parents[g.id] = p;
+    }
   }
   return new Set(liveMarks(marks, scenes, (id) => parents[id]).flatMap((b) => b.sceneIds)).size;
 }

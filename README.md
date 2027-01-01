@@ -29,12 +29,13 @@ Made for Stash v0.32.1.
 
 For updates, use **Check for updates** in the same place.
 
-If you don't use the official Docker image, Stash also needs `python3`. The plugin uses it to write its change log.
+The change log needs `python3`. The official Docker image has it. Without it everything else works, but your changes are not logged.
 
 ## Good to know
 - There are two levels: main groups and sub-groups. A sub-group is a normal Stash group named `Main/Sub`.
 - Deleting a group never deletes its scenes. You choose where they go.
-- **Delete** in the review window is different. It deletes the scene and its video file, and always asks first.
+- **Delete** in the review window is different. It deletes the scene and all its video files, and always asks first.
+- Your own covers and saved filters are kept. Only **Replace every cover** draws over covers you added in Stash.
 - There is no undo button, but every change is saved in a [change log](DEVELOPMENT.md#change-log).
 - You find the settings with the cog on the **Group Hierarchy** page.
 

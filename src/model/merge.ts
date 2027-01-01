@@ -50,6 +50,16 @@ export function wasInSeveral(lib: Library, plan: MergePlan, fromId: string, into
   return Math.max(side(fromId), side(intoId)) === d.subIds.length;
 }
 
+/** A scene that leaves groups for one new one takes its number along, unless it had several. */
+export function keepNumbers<E extends { id: string; groupIds: string[] }>(lib: Library, edits: E[]): (E & { indexes?: Record<string, number> })[] {
+  return edits.map((e) => {
+    const s = lib.scenes[e.id];
+    const added = e.groupIds.filter((g) => !s.groupIds.includes(g));
+    const numbers = s.groupIds.filter((g) => !e.groupIds.includes(g)).flatMap((g) => s.indexes?.[g] ?? []);
+    return added.length === 1 && numbers.length === 1 ? { ...e, indexes: { [added[0]]: numbers[0] } } : e;
+  });
+}
+
 /** Every scene whose groups change. `fixes`: scene -> the merged group's sub-groups it should be in, instead of what the merge gives it. */
 export function mergeScenes(lib: Library, plan: MergePlan, fixes: Record<string, string[]> = {}): { id: string; groupIds: string[] }[] {
   const subIds = plan.subs.map((s) => s.id);

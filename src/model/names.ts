@@ -10,6 +10,11 @@ export function shortName(lib: Library, g: Group): string {
   return g.name.startsWith(prefix) ? g.name.slice(prefix.length) : g.name;
 }
 
+/** The main group a group is shown under: the one its name starts with, as Stash gives several in no fixed order. */
+export function mainParent<P extends { id: string; name?: string }>(name: string, parents: P[]): P | null {
+  return parents.find((p) => p.name && name.startsWith(p.name + SEP)) ?? parents[0] ?? null;
+}
+
 export function fullName(mainName: string | null, short: string): string {
   return mainName ? mainName + SEP + short : short;
 }
