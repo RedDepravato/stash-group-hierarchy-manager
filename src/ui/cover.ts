@@ -7,17 +7,46 @@ import { isSvg, isUpload } from "../actions/picture";
 /** An uploaded icon (SVG code or an image data URL) as an image. SVG is sized from its viewBox when it has no width
  *  and height. Null if it can't be drawn. */
 export function loadIcon(code: string): Promise<HTMLImageElement | null> {
-  if (!isSvg(code)) return img(code);
+  const url = isSvg(code) ? svgUrl(code) : code;
+  return url ? img(url) : Promise.resolve(null);
+}
+
+/** SVG code as an image address, null when it isn't valid. */
+export function svgUrl(code: string): string | null {
   const doc = new DOMParser().parseFromString(code, "image/svg+xml");
   const svg = doc.documentElement;
-  if (svg.nodeName.toLowerCase() !== "svg" || doc.getElementsByTagName("parsererror").length) return Promise.resolve(null);
+  if (svg.nodeName.toLowerCase() !== "svg" || doc.getElementsByTagName("parsererror").length) return null;
   if (!svg.getAttribute("xmlns")) svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
   const vb = (svg.getAttribute("viewBox") ?? "").split(/[\s,]+/).map(Number);
-  const w = parseFloat(svg.getAttribute("width") ?? "") || vb[2] || 512;
-  const h = parseFloat(svg.getAttribute("height") ?? "") || vb[3] || 512;
+  // (a percentage is no size)
+  const size = (k: string, n: number) => (/%/.test(svg.getAttribute(k) ?? "") ? 0 : parseFloat(svg.getAttribute(k) ?? "")) || vb[n] || 512;
+  const w = size("width", 2), h = size("height", 3);
   svg.setAttribute("width", String(w));
   svg.setAttribute("height", String(h));
-  return img("data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(svg)));
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+}
+
+const plain = new Map<string, Promise<boolean>>();
+/** An SVG in one colour: it is drawn white, as a black one can't be seen on a cover. */
+export function isPlain(code: string): Promise<boolean> {
+  let p = plain.get(code);
+  if (!p) plain.set(code, (p = loadIcon(code).then((i) => !!i && oneColour(i)).catch(() => false)));
+  return p;
+}
+function oneColour(image: HTMLImageElement): boolean {
+  const c = document.createElement("canvas");
+  c.width = c.height = 96;
+  const ctx = c.getContext("2d")!;
+  const s = 96 / Math.max(image.naturalWidth, image.naturalHeight);
+  ctx.drawImage(image, 0, 0, image.naturalWidth * s, image.naturalHeight * s);
+  const d = ctx.getImageData(0, 0, 96, 96).data;
+  let first = -1;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] < 200) continue; // an edge: its colour isn't exact
+    if (first < 0) first = i;
+    else if ([0, 1, 2].some((k) => Math.abs(d[i + k] - d[first + k]) > 24)) return false;
+  }
+  return first >= 0;
 }
 
 function img(url: string): Promise<HTMLImageElement | null> {
@@ -78,7 +107,16 @@ export async function drawCanvas(canvas: HTMLCanvasElement, name: string, p: Pic
   if (svg) {
     const s = BOX / Math.max(svg.naturalWidth, svg.naturalHeight);
     const w = svg.naturalWidth * s, h = svg.naturalHeight * s;
-    ctx.drawImage(svg, 350 - w / 2, 360 - h / 2, w, h);
+    if (isSvg(p.icon) && (await isPlain(p.icon))) {
+      const white = document.createElement("canvas");
+      white.width = white.height = BOX;
+      const wc = white.getContext("2d")!;
+      wc.drawImage(svg, (BOX - w) / 2, (BOX - h) / 2, w, h);
+      wc.globalCompositeOperation = "source-in";
+      wc.fillStyle = "#fff";
+      wc.fillRect(0, 0, BOX, BOX);
+      ctx.drawImage(white, 350 - BOX / 2, 360 - BOX / 2);
+    } else ctx.drawImage(svg, 350 - w / 2, 360 - h / 2, w, h);
   } else if (isUpload(p.icon)) {
     // unreadable upload: no icon
   } else if (icon) {

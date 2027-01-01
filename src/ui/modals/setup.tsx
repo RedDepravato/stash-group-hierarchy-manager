@@ -8,7 +8,9 @@ import { drawAllCovers, type Redraw, type SaveResult } from "../../actions/run";
 import { drawCover } from "../cover";
 import type { Settings } from "../../client/types";
 import { applyMainGroups, coversTurnedOn } from "../../actions/settings";
-import { askCovers, client, currentSettings, errorText, loadSettings, refreshStash, storeSettings } from "../stash";
+import { IconSettings } from "../components/Icons";
+import { type IconList } from "../../model/icons";
+import { askCovers, client, currentSettings, errorText, loadIcons, loadSettings, refreshStash, storeIcons, storeSettings } from "../stash";
 import { CloseButton, GmModal, NoLogQuestion, useSaver, type Saver } from "../components/GmModal";
 import { coversDrawn, join } from "../../model/messages";
 import { toast } from "../toast";
@@ -80,11 +82,12 @@ function useApply(onDone: () => void) {
   const saver = useSaver();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const apply = async (v: Record<Key, boolean>) => {
+  const apply = async (v: Record<Key, boolean>, icons?: IconList) => {
     const before = currentSettings();
     setBusy(true);
     setErr(null);
     try {
+      if (icons) await storeIcons(icons);
       await client.setCoversSeen(v.covers);
       await storeSettings({ ...before, ...v });
       // ticked just now: the plugin's default replaces one of the user's own
@@ -98,7 +101,7 @@ function useApply(onDone: () => void) {
     if (v.covers && before?.covers !== true) saver.run((ctx) => drawAllCovers({ ...ctx, covers: true }, "drawn"), () => onDone(), (r) => join("Settings saved", coversDrawn(r.value)));
     else {
       onDone();
-      if (JSON.stringify(initial(before)) !== JSON.stringify(v)) toast("Settings saved");
+      if (icons || JSON.stringify(initial(before)) !== JSON.stringify(v)) toast("Settings saved");
     }
   };
   /** the Re-draw all cover images button: at once, and the window stays open */
@@ -111,10 +114,23 @@ export const SetupModal: React.FC<{ onHide: () => void; onDone: () => void }> = 
   const [v, setV] = useState(opened);
   const [example, setExample] = useState(false);
   const { saver, busy, err, apply, redraw } = useApply(onDone);
+  const [saved, setSaved] = useState<IconList | null>(null);
+  const [icons, setIcons] = useState<IconList | null>(null);
+  const [iconError, setIconError] = useState<string | null>(null);
+  useEffect(() => {
+    loadIcons().then(
+      (l) => {
+        setSaved(l);
+        setIcons(l);
+      },
+      (e) => setIconError(errorText(e)),
+    );
+  }, []);
+  const changed = JSON.stringify(icons) !== JSON.stringify(saved);
   return (
     <GmModal
       title="Group Hierarchy Manager settings"
-      dirty={ITEMS.some((it) => v[it.key] !== opened[it.key])}
+      dirty={changed || ITEMS.some((it) => v[it.key] !== opened[it.key])}
       size="xl"
       onHide={onHide}
       saver={saver}
@@ -122,7 +138,7 @@ export const SetupModal: React.FC<{ onHide: () => void; onDone: () => void }> = 
       footer={
         <>
           <CloseButton />
-          <Button onClick={() => apply(v)}>Save</Button>
+          <Button onClick={() => apply(v, changed && icons ? icons : undefined)}>Save</Button>
         </>
       }
     >
@@ -164,7 +180,8 @@ export const SetupModal: React.FC<{ onHide: () => void; onDone: () => void }> = 
           )}
         </div>
       ))}
-      {err && <Alert variant="danger">{err}</Alert>}
+      {v.covers && icons && <IconSettings value={icons} onChange={(change) => setIcons((l) => change(l!))} />}
+      {(err || iconError) && <Alert variant="danger">{err || iconError}</Alert>}
     </GmModal>
   );
 };

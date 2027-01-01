@@ -1,22 +1,13 @@
 // Name, description and cover: a custom image, or drawn from an icon (or emoji) and a colour.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Form } from "react-bootstrap";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { OwnPicture, Picture } from "../../model/types";
 import { drawCover, faIcon, loadIcon } from "../cover";
 import { isUpload, resolve, shadeOf } from "../../actions/picture";
 import { EmojiPicker } from "./EmojiPicker";
-import { PluginApi } from "../../shim/api";
-
-const ICONS = [
-  "faLayerGroup", "faStar", "faHeart", "faFire", "faBolt", "faCrown", "faGem", "faMask", "faEye", "faLock", "faLink",
-  "faDroplet", "faWater", "faLeaf", "faSun", "faMoon", "faMusic", "faHeadphones", "faMicrophone", "faVideo", "faCamera",
-  "faFilm", "faVrCardboard", "faDumbbell", "faPersonRunning", "faStopwatch", "faHourglassHalf", "faInfinity", "faDice",
-  "faGamepad", "faBaby", "faPerson", "faPersonDress", "faUsers", "faUserSecret", "faHandFist", "faFeather", "faPaw",
-  "faSkull", "faGhost", "faWandMagicSparkles", "faRing", "faBullseye", "faCrosshairs", "faCoins", "faWineBottle",
-  "faCannabis", "faUtensils", "faShirt", "faSocks", "faBed", "faShower", "faCar", "faPlane", "faMountain", "faTree",
-  "faUmbrellaBeach", "faBiohazard",
-];
+import { IconImage } from "./Icons";
+import { iconChoices } from "../../model/icons";
+import { useIcons } from "../stash";
 
 /** What the cover fields edit. */
 export interface CoverValue {
@@ -96,9 +87,11 @@ export const CoverFields: React.FC<{
   /** the other sub-groups' colours: a new shade keeps away from them */
   used?: string[];
 }> = ({ id, value, onChange, base, sub, used }) => {
-  const icons = useMemo(() => ICONS.filter((n) => faIcon(n)), []);
+  const list = useIcons();
   const own = value.picture;
   const shown = resolve(own, base);
+  const first = useRef(shown.icon).current;
+  const icons = useMemo(() => iconChoices(list, [shown.icon, first].filter((i) => faIcon(i) || isUpload(i))).filter((c) => isUpload(c.icon) || faIcon(c.icon)), [list, shown.icon]);
   const set = (p: Partial<OwnPicture>) => {
     const n = { icon: own?.icon ?? null, colour: own?.colour ?? null, shade: own?.shade, ...p };
     onChange({ ...value, picture: n.icon || n.colour ? n : null });
@@ -131,9 +124,9 @@ export const CoverFields: React.FC<{
         <>
           <Form.Label className="mt-3">Icon</Form.Label>
           <div className="gm-icons">
-            {icons.map((n) => (
-              <Button key={n} size="sm" aria-label={n.replace(/^fa/, "")} aria-pressed={shown.icon === n} variant={shown.icon === n ? "primary" : "secondary"} onClick={() => set({ icon: n })}>
-                <FontAwesomeIcon icon={PluginApi.libraries.FontAwesomeSolid[n]} />
+            {icons.map(({ icon: n, label }) => (
+              <Button key={n} size="sm" title={label} aria-label={label} aria-pressed={shown.icon === n} variant={shown.icon === n ? "primary" : "secondary"} onClick={() => set({ icon: n })}>
+                <IconImage icon={n} />
               </Button>
             ))}
             <EmojiPicker value={faIcon(shown.icon) || isUpload(shown.icon) ? null : shown.icon} onPick={(icon) => set({ icon })} />

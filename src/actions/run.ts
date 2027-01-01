@@ -110,6 +110,8 @@ export async function runAction<T>(ctx: Ctx, action: string, inputs: unknown, fn
     saveGroupFilter: (f, id) => c.saveGroupFilter(f, id),
     getMainFilter: () => c.getMainFilter(),
     setMainFilter: (m) => c.setMainFilter(m),
+    getIcons: () => c.getIcons(),
+    setIcons: (l) => c.setIcons(l),
     getCoversSeen: () => c.getCoversSeen(),
     setCoversSeen: (s) => c.setCoversSeen(s),
     getMarks: () => c.getMarks(),

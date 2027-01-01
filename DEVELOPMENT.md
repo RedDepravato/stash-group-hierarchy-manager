@@ -17,6 +17,7 @@ To try a change in your own Stash, put the `plugin/` folder in Stash's plugins f
 - A sub-group is saved as `Main/Sub`, with the main group as its containing group.
 - Each main group with sub-groups gets a saved scene filter called `<Main> – all`. Stash's own UI settings hold the IDs of the filters the plugin made (`groupManagerFilters`, `groupManagerMainFilter`), and only those are changed or deleted. `groupManagerMainFilter` also holds the Groups page default that the plugin replaced.
 - Scenes marked for moving are saved in Stash's own settings, so you see the same list in every browser.
+- Your own icons and the built-in ones you turned off are in Stash's UI settings (`groupManagerIcons`). A group keeps a copy of its icon.
 - Icons and colours are saved in the group's custom fields, `gm_icon`, `gm_colour`, `gm_shade`, `gm_cover` and `gm_cover_hash`. The hash tells a cover the plugin drew from one that was set in Stash later.
 - A group can be in several main groups in Stash. The plugin shows it under the one its name starts with, and a move only changes that one.
 

@@ -406,6 +406,8 @@
       saveGroupFilter: (f, id) => c.saveGroupFilter(f, id),
       getMainFilter: () => c.getMainFilter(),
       setMainFilter: (m) => c.setMainFilter(m),
+      getIcons: () => c.getIcons(),
+      setIcons: (l) => c.setIcons(l),
       getCoversSeen: () => c.getCoversSeen(),
       setCoversSeen: (s) => c.setCoversSeen(s),
       getMarks: () => c.getMarks(),
@@ -837,6 +839,90 @@
   // src/shim/apollo.ts
   var { gql } = PluginApi.libraries.Apollo;
 
+  // src/model/icons.ts
+  var NO_ICONS = { own: [], off: [] };
+  var BUILT_IN = [
+    ["faLayerGroup", "Layers"],
+    ["faStar", "Star"],
+    ["faHeart", "Heart"],
+    ["faFire", "Fire"],
+    ["faBolt", "Bolt"],
+    ["faCrown", "Crown"],
+    ["faGem", "Gem"],
+    ["faVenus", "Female"],
+    ["faMars", "Male"],
+    ["faVenusMars", "Straight"],
+    ["faVenusDouble", "Lesbian"],
+    ["faMarsDouble", "Gay"],
+    ["faTransgender", "Trans"],
+    ["faRainbow", "Rainbow"],
+    ["faPerson", "Man"],
+    ["faPersonDress", "Woman"],
+    ["faUserGroup", "Couple"],
+    ["faUsers", "Group"],
+    ["faUserSecret", "Stranger"],
+    ["faFaceKissWinkHeart", "Kiss"],
+    ["faFaceGrinTongueWink", "Tongue"],
+    ["faPepperHot", "Spicy"],
+    ["faEye", "Eye"],
+    ["faMask", "Mask"],
+    ["faHandcuffs", "Handcuffs"],
+    ["faLock", "Lock"],
+    ["faKey", "Key"],
+    ["faLink", "Chain"],
+    ["faFeather", "Feather"],
+    ["faWandMagic", "Toys"],
+    ["faWandMagicSparkles", "Magic"],
+    ["faMasksTheater", "Roleplay"],
+    ["faUserNurse", "Nurse"],
+    ["faUserTie", "Boss"],
+    ["faUserGraduate", "Student"],
+    ["faHatCowboy", "Cowboy"],
+    ["faGlasses", "Glasses"],
+    ["faShoePrints", "Feet"],
+    ["faSocks", "Socks"],
+    ["faShirt", "Shirt"],
+    ["faRing", "Ring"],
+    ["faBed", "Bed"],
+    ["faCouch", "Couch"],
+    ["faShower", "Shower"],
+    ["faBath", "Bath"],
+    ["faHotTubPerson", "Hot tub"],
+    ["faSpa", "Massage"],
+    ["faPersonSwimming", "Pool"],
+    ["faUmbrellaBeach", "Beach"],
+    ["faMountain", "Mountain"],
+    ["faTree", "Tree"],
+    ["faSun", "Sun"],
+    ["faMoon", "Moon"],
+    ["faCar", "Car"],
+    ["faPlane", "Plane"],
+    ["faDumbbell", "Gym"],
+    ["faPersonRunning", "Running"],
+    ["faChampagneGlasses", "Party"],
+    ["faGamepad", "Games"],
+    ["faMusic", "Music"],
+    ["faHeadphones", "Headphones"],
+    ["faMicrophone", "Microphone"],
+    ["faVideo", "Video"],
+    ["faCamera", "Camera"],
+    ["faImages", "Photos"],
+    ["faFilm", "Film"],
+    ["faVrCardboard", "VR"]
+  ].map(([icon, label]) => ({ icon, label }));
+  function iconChoices(list, kept = []) {
+    const shown2 = [...list.own.map((o) => ({ icon: o.svg, label: o.name })), ...BUILT_IN.filter((b) => !list.off.includes(b.icon) || kept.includes(b.icon))];
+    const gone = [...new Set(kept)].filter((k) => !shown2.some((s) => s.icon === k));
+    return [...gone.map((icon) => ({ icon, label: "Current icon" })), ...shown2];
+  }
+  var addIcons = (list, more) => {
+    const own = [...list.own];
+    for (const m of more) if (!own.some((o) => o.svg === m.svg)) own.push(m);
+    return { ...list, own };
+  };
+  var removeIcon = (list, svg) => ({ ...list, own: list.own.filter((o) => o.svg !== svg) });
+  var toggleIcon = (list, icon) => ({ ...list, off: list.off.includes(icon) ? list.off.filter((x) => x !== icon) : [...list.off, icon] });
+
   // src/client/graphql.ts
   var PLUGIN_ID = "group-manager";
   var LOAD = `{
@@ -1055,6 +1141,13 @@
     async setMainFilter(m) {
       await this.exec('mutation($v: Any) { configureUISetting(key: "groupManagerMainFilter", value: $v) }', { v: JSON.stringify(m) });
     }
+    async getIcons() {
+      const d = await this.exec("{ configuration { ui } }");
+      return { ...NO_ICONS, ...parsed(d.configuration?.ui?.groupManagerIcons) };
+    }
+    async setIcons(l) {
+      await this.exec('mutation($v: Any) { configureUISetting(key: "groupManagerIcons", value: $v) }', { v: JSON.stringify(l) });
+    }
     async logWorks() {
       if (this.logged) return true;
       try {
@@ -1071,17 +1164,41 @@
 
   // src/ui/cover.ts
   function loadIcon(code) {
-    if (!isSvg(code)) return img(code);
+    const url = isSvg(code) ? svgUrl(code) : code;
+    return url ? img(url) : Promise.resolve(null);
+  }
+  function svgUrl(code) {
     const doc = new DOMParser().parseFromString(code, "image/svg+xml");
     const svg = doc.documentElement;
-    if (svg.nodeName.toLowerCase() !== "svg" || doc.getElementsByTagName("parsererror").length) return Promise.resolve(null);
+    if (svg.nodeName.toLowerCase() !== "svg" || doc.getElementsByTagName("parsererror").length) return null;
     if (!svg.getAttribute("xmlns")) svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
     const vb = (svg.getAttribute("viewBox") ?? "").split(/[\s,]+/).map(Number);
-    const w = parseFloat(svg.getAttribute("width") ?? "") || vb[2] || 512;
-    const h = parseFloat(svg.getAttribute("height") ?? "") || vb[3] || 512;
+    const size = (k, n) => (/%/.test(svg.getAttribute(k) ?? "") ? 0 : parseFloat(svg.getAttribute(k) ?? "")) || vb[n] || 512;
+    const w = size("width", 2), h = size("height", 3);
     svg.setAttribute("width", String(w));
     svg.setAttribute("height", String(h));
-    return img("data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(svg)));
+    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+  }
+  var plain = /* @__PURE__ */ new Map();
+  function isPlain(code) {
+    let p = plain.get(code);
+    if (!p) plain.set(code, p = loadIcon(code).then((i) => !!i && oneColour(i)).catch(() => false));
+    return p;
+  }
+  function oneColour(image) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 96;
+    const ctx = c.getContext("2d");
+    const s = 96 / Math.max(image.naturalWidth, image.naturalHeight);
+    ctx.drawImage(image, 0, 0, image.naturalWidth * s, image.naturalHeight * s);
+    const d = ctx.getImageData(0, 0, 96, 96).data;
+    let first = -1;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 200) continue;
+      if (first < 0) first = i;
+      else if ([0, 1, 2].some((k) => Math.abs(d[i + k] - d[first + k]) > 24)) return false;
+    }
+    return first >= 0;
   }
   function img(url) {
     return new Promise((res) => {
@@ -1135,7 +1252,16 @@
     if (svg) {
       const s = BOX / Math.max(svg.naturalWidth, svg.naturalHeight);
       const w = svg.naturalWidth * s, h = svg.naturalHeight * s;
-      ctx.drawImage(svg, 350 - w / 2, 360 - h / 2, w, h);
+      if (isSvg(p.icon) && await isPlain(p.icon)) {
+        const white = document.createElement("canvas");
+        white.width = white.height = BOX;
+        const wc = white.getContext("2d");
+        wc.drawImage(svg, (BOX - w) / 2, (BOX - h) / 2, w, h);
+        wc.globalCompositeOperation = "source-in";
+        wc.fillStyle = "#fff";
+        wc.fillRect(0, 0, BOX, BOX);
+        ctx.drawImage(white, 350 - BOX / 2, 360 - BOX / 2);
+      } else ctx.drawImage(svg, 350 - w / 2, 360 - h / 2, w, h);
     } else if (isUpload(p.icon)) {
     } else if (icon) {
       const [w, h, , , path] = icon;
@@ -1212,6 +1338,30 @@
       };
     }, []);
     return settings;
+  }
+  var icons = NO_ICONS;
+  async function loadIcons() {
+    const l = await client.getIcons();
+    if (JSON.stringify(l) !== JSON.stringify(icons)) icons = l;
+    notify();
+    return icons;
+  }
+  async function storeIcons(l) {
+    await client.setIcons(l);
+    icons = l;
+    notify();
+  }
+  function useIcons() {
+    const [, redraw] = useState(0);
+    useEffect(() => {
+      const l = () => redraw((n) => n + 1);
+      listeners.add(l);
+      loadIcons().catch(() => void 0);
+      return () => {
+        listeners.delete(l);
+      };
+    }, []);
+    return icons;
   }
   var TOLD = "gm-log-told";
   var NO_LOG = "Changes are not logged, because the change log needs python3";
@@ -3869,67 +4019,45 @@
     ), /* @__PURE__ */ react_default.createElement("div", { className: "gm-emoji-list" }, found.map(([e, text]) => /* @__PURE__ */ react_default.createElement("button", { key: e, type: "button", title: text, className: e === value ? "gm-on" : "", onClick: () => pick(e) }, e)))))));
   };
 
+  // src/ui/components/Icons.tsx
+  var OwnImage = ({ code }) => {
+    const [plain2, setPlain] = useState(false);
+    const svg = isSvg(code);
+    useEffect(() => {
+      let live = true;
+      if (svg) isPlain(code).then((p) => live && setPlain(p));
+      return () => {
+        live = false;
+      };
+    }, [code]);
+    return /* @__PURE__ */ react_default.createElement("img", { className: plain2 ? "gm-own-icon gm-plain" : "gm-own-icon", src: (svg ? svgUrl(code) : code) ?? void 0, alt: "" });
+  };
+  var IconImage = ({ icon }) => faIcon(icon) ? /* @__PURE__ */ react_default.createElement(FontAwesomeIcon, { icon: PluginApi.libraries.FontAwesomeSolid[icon] }) : /* @__PURE__ */ react_default.createElement(OwnImage, { code: icon });
+  var MAX_ICON = 1e5;
+  async function readIcon(f) {
+    if (f.size > MAX_ICON) throw new Error(`${f.name} is over 100 KB`);
+    const svg = (await f.text()).trim();
+    if (!isSvg(svg) || !await loadIcon(svg)) throw new Error(`${f.name} is not an SVG image`);
+    return { name: f.name.replace(/\.svg$/i, ""), svg };
+  }
+  var IconSettings = ({ value, onChange }) => {
+    const file = useRef(null);
+    const [errors, setErrors] = useState([]);
+    const read = async (e) => {
+      const files = [...e.target.files ?? []];
+      e.target.value = "";
+      const good = [], bad = [];
+      for (const f of files) await readIcon(f).then((i) => good.push(i), (x) => bad.push(x.message));
+      setErrors(bad);
+      if (good.length) onChange((v) => addIcons(v, good));
+    };
+    return /* @__PURE__ */ react_default.createElement("div", { className: "gm-setting" }, /* @__PURE__ */ react_default.createElement(Form.Label, null, /* @__PURE__ */ react_default.createElement("b", null, "Icons")), /* @__PURE__ */ react_default.createElement("div", { className: "gm-icons" }, value.own.map((o) => /* @__PURE__ */ react_default.createElement("span", { key: o.svg, className: "gm-icon-own", title: o.name }, /* @__PURE__ */ react_default.createElement(IconImage, { icon: o.svg }), /* @__PURE__ */ react_default.createElement("button", { type: "button", "aria-label": `Delete icon ${o.name}`, onClick: () => onChange((v) => removeIcon(v, o.svg)) }, "\xD7"))), BUILT_IN.filter((b) => faIcon(b.icon)).map((b) => {
+      const on = !value.off.includes(b.icon);
+      return /* @__PURE__ */ react_default.createElement(Button, { key: b.icon, size: "sm", variant: "secondary", title: b.label, "aria-label": b.label, "aria-pressed": on, className: on ? "" : "gm-icon-off", onClick: () => onChange((v) => toggleIcon(v, b.icon)) }, /* @__PURE__ */ react_default.createElement(IconImage, { icon: b.icon }));
+    })), /* @__PURE__ */ react_default.createElement("input", { ref: file, type: "file", accept: ".svg,image/svg+xml", multiple: true, hidden: true, onChange: read }), /* @__PURE__ */ react_default.createElement(Button, { size: "sm", variant: "secondary", className: "mt-2", onClick: () => file.current?.click() }, "Upload SVG"), errors.map((t) => /* @__PURE__ */ react_default.createElement("div", { key: t, className: "text-danger small mt-1" }, t)));
+  };
+
   // src/ui/components/GroupForm.tsx
-  var ICONS = [
-    "faLayerGroup",
-    "faStar",
-    "faHeart",
-    "faFire",
-    "faBolt",
-    "faCrown",
-    "faGem",
-    "faMask",
-    "faEye",
-    "faLock",
-    "faLink",
-    "faDroplet",
-    "faWater",
-    "faLeaf",
-    "faSun",
-    "faMoon",
-    "faMusic",
-    "faHeadphones",
-    "faMicrophone",
-    "faVideo",
-    "faCamera",
-    "faFilm",
-    "faVrCardboard",
-    "faDumbbell",
-    "faPersonRunning",
-    "faStopwatch",
-    "faHourglassHalf",
-    "faInfinity",
-    "faDice",
-    "faGamepad",
-    "faBaby",
-    "faPerson",
-    "faPersonDress",
-    "faUsers",
-    "faUserSecret",
-    "faHandFist",
-    "faFeather",
-    "faPaw",
-    "faSkull",
-    "faGhost",
-    "faWandMagicSparkles",
-    "faRing",
-    "faBullseye",
-    "faCrosshairs",
-    "faCoins",
-    "faWineBottle",
-    "faCannabis",
-    "faUtensils",
-    "faShirt",
-    "faSocks",
-    "faBed",
-    "faShower",
-    "faCar",
-    "faPlane",
-    "faMountain",
-    "faTree",
-    "faUmbrellaBeach",
-    "faBiohazard"
-  ];
   var coverEdit = (v, current2) => v.custom ? v.cover : current2 ? null : void 0;
   var coverReady = (v, current2) => !v.custom || !!v.cover || !!current2;
   var MAX_COVER = 1e7;
@@ -3962,9 +4090,11 @@
     ["custom", "Custom"]
   ];
   var CoverFields = ({ id, value, onChange, base, sub, used }) => {
-    const icons = useMemo(() => ICONS.filter((n) => faIcon(n)), []);
+    const list = useIcons();
     const own = value.picture;
     const shown2 = resolve(own, base);
+    const first = useRef(shown2.icon).current;
+    const icons2 = useMemo(() => iconChoices(list, [shown2.icon, first].filter((i) => faIcon(i) || isUpload(i))).filter((c) => isUpload(c.icon) || faIcon(c.icon)), [list, shown2.icon]);
     const set2 = (p) => {
       const n = { icon: own?.icon ?? null, colour: own?.colour ?? null, shade: own?.shade, ...p };
       onChange({ ...value, picture: n.icon || n.colour ? n : null });
@@ -3987,7 +4117,7 @@
         checked: value.custom,
         onChange: () => onChange({ ...value, custom: !value.custom })
       }
-    ), /* @__PURE__ */ react_default.createElement("div", { className: "gm-setting-text" }, "Upload a custom cover image instead of drawing a cover. This image won't be replaced by Group Hierarchy Manager."), value.custom ? /* @__PURE__ */ react_default.createElement("div", { className: "gm-setting-show" }, /* @__PURE__ */ react_default.createElement(UploadImage, { onImage: (cover) => onChange({ ...value, cover }) })) : /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Form.Label, { className: "mt-3" }, "Icon"), /* @__PURE__ */ react_default.createElement("div", { className: "gm-icons" }, icons.map((n) => /* @__PURE__ */ react_default.createElement(Button, { key: n, size: "sm", "aria-label": n.replace(/^fa/, ""), "aria-pressed": shown2.icon === n, variant: shown2.icon === n ? "primary" : "secondary", onClick: () => set2({ icon: n }) }, /* @__PURE__ */ react_default.createElement(FontAwesomeIcon, { icon: PluginApi.libraries.FontAwesomeSolid[n] }))), /* @__PURE__ */ react_default.createElement(EmojiPicker, { value: faIcon(shown2.icon) || isUpload(shown2.icon) ? null : shown2.icon, onPick: (icon) => set2({ icon }) })), /* @__PURE__ */ react_default.createElement(Form.Label, { className: "mt-3" }, "Colour"), sub ? MODES.map(([m, label]) => /* @__PURE__ */ react_default.createElement(Form.Check, { key: m, id: `${id}-colour-${m}`, name: `${id}-colour`, type: "radio", label, checked: mode === m, onChange: () => pick(m) })) : /* @__PURE__ */ react_default.createElement(ColourInput, { value: shown2.colour, onChange: (colour) => set2({ colour }) }), sub && mode === "custom" && /* @__PURE__ */ react_default.createElement("div", { className: "gm-setting-show" }, /* @__PURE__ */ react_default.createElement(ColourInput, { value: shown2.colour, onChange: (colour) => set2({ colour, shade: false }) }))));
+    ), /* @__PURE__ */ react_default.createElement("div", { className: "gm-setting-text" }, "Upload a custom cover image instead of drawing a cover. This image won't be replaced by Group Hierarchy Manager."), value.custom ? /* @__PURE__ */ react_default.createElement("div", { className: "gm-setting-show" }, /* @__PURE__ */ react_default.createElement(UploadImage, { onImage: (cover) => onChange({ ...value, cover }) })) : /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Form.Label, { className: "mt-3" }, "Icon"), /* @__PURE__ */ react_default.createElement("div", { className: "gm-icons" }, icons2.map(({ icon: n, label }) => /* @__PURE__ */ react_default.createElement(Button, { key: n, size: "sm", title: label, "aria-label": label, "aria-pressed": shown2.icon === n, variant: shown2.icon === n ? "primary" : "secondary", onClick: () => set2({ icon: n }) }, /* @__PURE__ */ react_default.createElement(IconImage, { icon: n }))), /* @__PURE__ */ react_default.createElement(EmojiPicker, { value: faIcon(shown2.icon) || isUpload(shown2.icon) ? null : shown2.icon, onPick: (icon) => set2({ icon }) })), /* @__PURE__ */ react_default.createElement(Form.Label, { className: "mt-3" }, "Colour"), sub ? MODES.map(([m, label]) => /* @__PURE__ */ react_default.createElement(Form.Check, { key: m, id: `${id}-colour-${m}`, name: `${id}-colour`, type: "radio", label, checked: mode === m, onChange: () => pick(m) })) : /* @__PURE__ */ react_default.createElement(ColourInput, { value: shown2.colour, onChange: (colour) => set2({ colour }) }), sub && mode === "custom" && /* @__PURE__ */ react_default.createElement("div", { className: "gm-setting-show" }, /* @__PURE__ */ react_default.createElement(ColourInput, { value: shown2.colour, onChange: (colour) => set2({ colour, shade: false }) }))));
   };
   var CoverPreview = ({ name, picture, cover, className = "gm-cover-preview" }) => {
     const [url, setUrl] = useState("");
@@ -5807,11 +5937,12 @@
     const saver = useSaver();
     const [busy, setBusy] = useState(false);
     const [err, setErr] = useState(null);
-    const apply = async (v) => {
+    const apply = async (v, icons2) => {
       const before = currentSettings();
       setBusy(true);
       setErr(null);
       try {
+        if (icons2) await storeIcons(icons2);
         await client.setCoversSeen(v.covers);
         await storeSettings({ ...before, ...v });
         if (await applyMainGroups(client, v.onlyMainGroups, before?.onlyMainGroups === false)) await refreshStash();
@@ -5824,7 +5955,7 @@
       if (v.covers && before?.covers !== true) saver.run((ctx) => drawAllCovers({ ...ctx, covers: true }, "drawn"), () => onDone(), (r) => join("Settings saved", coversDrawn(r.value)));
       else {
         onDone();
-        if (JSON.stringify(initial(before)) !== JSON.stringify(v)) toast("Settings saved");
+        if (icons2 || JSON.stringify(initial(before)) !== JSON.stringify(v)) toast("Settings saved");
       }
     };
     const redraw = (how) => runRedraw(saver, how);
@@ -5835,16 +5966,29 @@
     const [v, setV] = useState(opened);
     const [example, setExample] = useState(false);
     const { saver, busy, err, apply, redraw } = useApply(onDone);
+    const [saved, setSaved] = useState(null);
+    const [icons2, setIcons] = useState(null);
+    const [iconError, setIconError] = useState(null);
+    useEffect(() => {
+      loadIcons().then(
+        (l) => {
+          setSaved(l);
+          setIcons(l);
+        },
+        (e) => setIconError(errorText(e))
+      );
+    }, []);
+    const changed = JSON.stringify(icons2) !== JSON.stringify(saved);
     return /* @__PURE__ */ react_default.createElement(
       GmModal,
       {
         title: "Group Hierarchy Manager settings",
-        dirty: ITEMS.some((it) => v[it.key] !== opened[it.key]),
+        dirty: changed || ITEMS.some((it) => v[it.key] !== opened[it.key]),
         size: "xl",
         onHide,
         saver,
         busy: busy || null,
-        footer: /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(CloseButton, null), /* @__PURE__ */ react_default.createElement(Button, { onClick: () => apply(v) }, "Save"))
+        footer: /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(CloseButton, null), /* @__PURE__ */ react_default.createElement(Button, { onClick: () => apply(v, changed && icons2 ? icons2 : void 0) }, "Save"))
       },
       ITEMS.map((it) => /* @__PURE__ */ react_default.createElement("div", { key: it.key, className: "gm-setting" }, /* @__PURE__ */ react_default.createElement(
         Form.Check,
@@ -5864,7 +6008,8 @@
           other: { label: "Replace every cover", onConfirm: () => redraw("all") }
         }
       )))),
-      err && /* @__PURE__ */ react_default.createElement(Alert, { variant: "danger" }, err)
+      v.covers && icons2 && /* @__PURE__ */ react_default.createElement(IconSettings, { value: icons2, onChange: (change) => setIcons((l) => change(l)) }),
+      (err || iconError) && /* @__PURE__ */ react_default.createElement(Alert, { variant: "danger" }, err || iconError)
     );
   };
   var questionMounted = false;

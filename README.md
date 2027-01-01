@@ -14,7 +14,7 @@ A Stash plugin that organises your groups into main groups and sub-groups, and m
 - **Card size:** a slider for the group cards. The scenes remember their size too.
 - **On a scene's page:** change its groups, move it or mark it, under **Scene Actions**.
 - **Review ungrouped scenes:** go through scenes without a group, one by one, and give each a group.
-- **Group covers:** drawn for you with an icon and a colour, if you want.
+- **Group covers:** drawn for you with an icon and a colour, if you want. You can add your own SVG icons in the settings.
 
 ## Install
 Made for Stash v0.32.1.

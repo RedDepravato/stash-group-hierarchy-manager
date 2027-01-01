@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import type { Ctx, Settings } from "../client/types";
 import { parentOf, type PageGroup } from "../actions/page";
 import { drawCover } from "./cover";
+import { NO_ICONS, type IconList } from "../model/icons";
 
 const apollo = () => PluginApi.utils.StashService.getClient();
 
@@ -51,6 +52,32 @@ export function useSettings(): Settings | null {
     };
   }, []);
   return settings;
+}
+
+/** The icons to choose from, read again each time something that shows them opens. */
+let icons: IconList = NO_ICONS;
+export async function loadIcons(): Promise<IconList> {
+  const l = await client.getIcons();
+  if (JSON.stringify(l) !== JSON.stringify(icons)) icons = l;
+  notify();
+  return icons;
+}
+export async function storeIcons(l: IconList): Promise<void> {
+  await client.setIcons(l);
+  icons = l;
+  notify();
+}
+export function useIcons(): IconList {
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    const l = () => redraw((n) => n + 1);
+    listeners.add(l);
+    loadIcons().catch(() => undefined);
+    return () => {
+      listeners.delete(l);
+    };
+  }, []);
+  return icons;
 }
 
 const TOLD = "gm-log-told";

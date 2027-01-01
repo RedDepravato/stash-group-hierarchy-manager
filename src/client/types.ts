@@ -1,4 +1,5 @@
 // Everything the actions read from and write to Stash. GraphqlClient talks to Stash, tests use FakeClient.
+import type { IconList } from "../model/icons";
 import type { Batch } from "../model/marks";
 import type { Library, OwnPicture, Parent, Picture } from "../model/types";
 
@@ -60,6 +61,9 @@ export interface StashClient {
   saveGroupFilter(f: SavedGroupFilter, id?: string): Promise<string>;
   getMainFilter(): Promise<MainFilter | null>;
   setMainFilter(m: MainFilter): Promise<void>;
+  /** the icons to choose from, as set in the settings window */
+  getIcons(): Promise<IconList>;
+  setIcons(l: IconList): Promise<void>;
   /** the plugin has dealt with the covers setting being on (off: false), see coversTurnedOn */
   getCoversSeen(): Promise<boolean>;
   setCoversSeen(seen: boolean): Promise<void>;

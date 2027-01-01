@@ -1,5 +1,6 @@
 // StashClient over Stash's GraphQL API (v0.32.1), through the Apollo client the Stash UI itself uses.
 import type { GroupWrite, MainFilter, SavedGroupFilter, SceneWrite, Settings, StashClient } from "./types";
+import { NO_ICONS, type IconList } from "../model/icons";
 import type { Batch } from "../model/marks";
 import type { Group, Library } from "../model/types";
 import { mainParent } from "../model/names";
@@ -275,6 +276,15 @@ export class GraphqlClient implements StashClient {
 
   async setMainFilter(m: MainFilter): Promise<void> {
     await this.exec("mutation($v: Any) { configureUISetting(key: \"groupManagerMainFilter\", value: $v) }", { v: JSON.stringify(m) });
+  }
+
+  async getIcons(): Promise<IconList> {
+    const d = await this.exec("{ configuration { ui } }");
+    return { ...NO_ICONS, ...parsed<IconList>(d.configuration?.ui?.groupManagerIcons) };
+  }
+
+  async setIcons(l: IconList): Promise<void> {
+    await this.exec("mutation($v: Any) { configureUISetting(key: \"groupManagerIcons\", value: $v) }", { v: JSON.stringify(l) });
   }
 
   private logged = false;

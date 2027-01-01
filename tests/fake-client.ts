@@ -1,5 +1,6 @@
 // An in-memory Stash for the tests: the same calls as GraphqlClient, applied to a Library.
 import type { Ctx, GroupWrite, MainFilter, SavedGroupFilter, SceneWrite, Settings, StashClient } from "../src/client/types";
+import { NO_ICONS, type IconList } from "../src/model/icons";
 import type { Batch } from "../src/model/marks";
 import { mainParent } from "../src/model/names";
 import type { Library, Parent } from "../src/model/types";
@@ -168,6 +169,13 @@ export class FakeClient implements StashClient {
   }
   async setMainFilter(m: MainFilter) {
     this.mainFilter = structuredClone(m);
+  }
+  icons: IconList = NO_ICONS;
+  async getIcons() {
+    return structuredClone(this.icons);
+  }
+  async setIcons(l: IconList) {
+    this.icons = structuredClone(l);
   }
   async saveGroupFilter(f: SavedGroupFilter, id?: string) {
     const cur = id ? this.savedGroupFilters.find((x) => x.id === id) : undefined;
