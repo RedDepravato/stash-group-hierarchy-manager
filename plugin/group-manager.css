@@ -1,9 +1,23 @@
+/* The colours: from the Sticky theme (its variables) when that is installed, otherwise Stash's own look. */
+:root {
+  --gm-button: var(--control-bg, #117a8b);
+  --gm-button-hover: var(--control-bg-hover, #0c5f6d);
+  --gm-on: var(--pill-active, var(--primary));
+  --gm-on-edge: var(--surface-border, var(--primary));
+  --gm-link: var(--text, var(--primary));
+  --gm-surface: var(--surface-solid, #394b59);
+  --gm-panel: var(--panel-solid, #283640);
+  --gm-head: var(--panel-solid, #1a2128);
+  --gm-lit: var(--control-bg-hover, #44545f);
+  --gm-band: var(--card-bg, #1a232a);
+  --gm-radius: var(--card-radius, 0.25rem);
+}
 /* Group Hierarchy Manager: layout only, colours come from the theme (Bootstrap classes) */
 .gm-scene-button { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.25rem 0 0.75rem; }
 .gm-entry { white-space: nowrap; }
 /* darker than the theme's, so the text can be read */
-.gm-entry.btn.btn-info { background: #117a8b; border-color: #117a8b; color: #fff; }
-.gm-entry.btn.btn-info:hover, .show > .gm-entry.btn.btn-info { background: #0c5f6d; border-color: #0c5f6d; }
+.gm-entry.btn.btn-info { background: var(--gm-button); border-color: transparent; color: var(--text, #fff); }
+.gm-entry.btn.btn-info:hover, .show > .gm-entry.btn.btn-info { background: var(--gm-button-hover); border-color: transparent; }
 .gm-modal .text-danger, .gm-modal .btn-link.text-danger { color: #ffa39e !important; }
 /* Stash caps every dropdown menu at 300px: these only scroll when the window is too low for them */
 .dropdown-menu.gm-menu { max-height: 90vh !important; overflow-x: hidden !important; overflow-y: auto !important; }
@@ -12,7 +26,7 @@
 .gm-nested .dropdown-item { white-space: normal; }
 .gm-menu .dropdown-divider { border-top-color: rgba(255, 255, 255, 0.25); }
 .gm-menu .dropdown-item.disabled { opacity: 0.45; }
-.gm-menu .dropdown-item:hover:not(.disabled), .gm-menu .dropdown-item:focus:not(.disabled) { background: var(--primary); color: #fff; }
+.gm-menu .dropdown-item:hover:not(.disabled), .gm-menu .dropdown-item:focus:not(.disabled) { background: var(--gm-on); color: #fff; }
 
 .gm-modal .modal-content { position: relative; }
 .gm-saving { position: absolute; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; background: rgba(0, 0, 0, 0.55); border-radius: inherit; }
@@ -24,7 +38,7 @@
 .gm-table-box { margin-bottom: 1rem; }
 .gm-table.table { margin: 0; }
 .gm-table td, .gm-table th { vertical-align: middle; }
-.gm-table.table th { border-top: 0; background: #1a2128; }
+.gm-table.table th { border-top: 0; background: var(--gm-head); }
 .gm-table.table th, .gm-table.table td { padding-left: 0.75rem; padding-right: 0.75rem; }
 .gm-mass:not(.gm-covers) .gm-sub-row td:nth-last-child(2) { padding-left: 2rem; }
 .gm-mass th { text-align: left; }
@@ -94,7 +108,7 @@
 .popover.gm-emojis { width: 22rem; max-width: 95vw; }
 .gm-emoji-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.25rem, 1fr)); max-height: 15rem; overflow-y: auto; margin-top: 0.5rem; }
 .gm-emoji-list button { padding: 0; border: 0; border-radius: 0.25rem; background: none; color: inherit; font-size: 1.4rem; line-height: 2.25rem; }
-.gm-emoji-list button:hover, .gm-emoji-list button.gm-on { background: var(--primary); }
+.gm-emoji-list button:hover, .gm-emoji-list button.gm-on { background: var(--gm-on); }
 .gm-colour { width: 4rem; padding: 0.1rem; }
 .gm-cover-preview { width: 192px; aspect-ratio: 16 / 9; border-radius: 0.25rem; }
 
@@ -116,7 +130,7 @@
 .gm-pair .gm-mt-head .gm-mt-arrow { align-self: end; opacity: 1; }
 .gm-swap.btn { padding-left: 0.35rem; padding-right: 0.35rem; }
 /* both headers stay in view: Scenes waits at the bottom edge until its rows come up, then sits under Sub-groups */
-.gm-mt-section { position: sticky; top: 0; bottom: 0; z-index: 1; display: flex; align-items: center; background: #1a2128; }
+.gm-mt-section { position: sticky; top: 0; bottom: 0; z-index: 1; display: flex; align-items: center; background: var(--gm-head); }
 .gm-mt-many { bottom: auto; }
 .gm-mt-toggle { flex: 1; min-width: 0; padding: 0; border: 0; font-weight: bold; text-align: left; color: inherit; background: none; cursor: pointer; }
 .gm-mt-section > input { margin: 0 0 0 0.75rem; }
@@ -158,10 +172,10 @@
 .gm-chip { cursor: pointer; padding: 0.05rem 0.45rem; border-radius: 1rem; font-size: 0.85rem; border: 1px solid rgba(128, 128, 128, 0.5); }
 .gm-tile-top { display: flex; align-items: flex-start; gap: 0.35rem; }
 .gm-tile-top .gm-tile-head { flex: 1; min-width: 0; }
-.gm-tile-add.btn { flex: none; min-width: 26px; min-height: 26px; padding: 0 0.5rem; line-height: 1.5; font-weight: bold; background: #394b59; border: 1px solid rgba(255, 255, 255, 0.25); }
-.gm-tile-add.btn:hover { background: var(--primary); border-color: var(--primary); }
+.gm-tile-add.btn { flex: none; min-width: 26px; min-height: 26px; padding: 0 0.5rem; line-height: 1.5; font-weight: bold; background: var(--gm-surface); border: 1px solid rgba(255, 255, 255, 0.25); }
+.gm-tile-add.btn:hover { background: var(--gm-on); border-color: var(--gm-on-edge); }
 .gm-chip-input { width: 9rem; }
-.gm-on { background: var(--primary); color: #fff; border-color: var(--primary); }
+.gm-on { background: var(--gm-on); color: #fff; border-color: var(--gm-on-edge); }
 
 .gm-scene { display: flex; gap: 1rem; }
 .gm-scene-main { flex: 1; min-width: 0; }
@@ -231,29 +245,29 @@ div.gm-video { aspect-ratio: 16 / 9; }
 /* placed by useCards.ts. gm-moving: after a click on an arrow */
 .gm-main-grow { height: 0; overflow: hidden; visibility: hidden; }
 .gm-main-grow.gm-main-open { visibility: visible; }
-.gm-main-grow > .gm-finder { gap: 0.25rem; margin: 0; padding: 0.6rem 0.75rem 0.75rem; background: rgba(0, 0, 0, 0.2); border-radius: 0 0 0.25rem 0.25rem; }
+.gm-main-grow > .gm-finder { gap: 0.25rem; margin: 0; padding: 0.6rem 0.75rem 0.75rem; background: rgba(0, 0, 0, 0.2); border-radius: 0 0 var(--gm-radius) var(--gm-radius); }
 .gm-main-grow a.gm-chip { font-size: 0.8rem; padding: 0.05rem 0.5rem; overflow-wrap: anywhere; }
-.gm-moving .gm-main { transition: transform 0.15s ease-out; }
+.gm-moving .gm-main.card.group-card { transition: transform 0.15s ease-out; }
 .gm-moving .gm-main-grow { transition: height 0.15s ease-out, visibility 0.15s; }
 @media (prefers-reduced-motion: reduce) { .gm-moving .gm-main, .gm-moving .gm-main-grow { transition: none; } }
 .gm-main.card.group-card:hover { z-index: 10; }
 .gm-main-link, .gm-main-link:hover { color: inherit; text-decoration: none; display: block; }
-.gm-main-link:hover b { color: var(--primary); }
-.gm-main img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: #000; border-radius: 0.25rem 0.25rem 0 0; }
+.gm-main-link:hover b { color: var(--gm-link); }
+.gm-main img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: #000; border-radius: var(--gm-radius) var(--gm-radius) 0 0; }
 .gm-main-text { display: flex; align-items: flex-start; gap: 0.5rem; padding: 0.5rem 0.75rem 0; }
 .gm-main-text > .gm-main-link { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .gm-main-text span { font-size: 0.85rem; opacity: 0.75; }
 .gm-main-more { position: relative; }
 .gm-main-caret { padding: 0.1rem 0.5rem; }
 .gm-finder.gm-main-subs { display: none; position: absolute; z-index: 20; width: 16rem; overflow-y: auto; margin: 0; padding: 0.5rem; gap: 0.25rem;
-  background: #394b59; border-radius: 0.25rem; box-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.5); }
+  background: var(--gm-surface); border-radius: 0.25rem; box-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.5); }
 .gm-main-subs.gm-show { display: flex; }
 .gm-main-subs a.gm-chip { font-size: 0.8rem; padding: 0.05rem 0.5rem; }
 .gm-main-subs .gm-chip-more { border-style: dashed; background: none; color: inherit; font-size: 0.8rem; padding: 0.05rem 0.5rem; opacity: 0.8; }
-.gm-main-subs .gm-chip-more:hover { background: var(--primary); color: #fff; opacity: 1; }
+.gm-main-subs .gm-chip-more:hover { background: var(--gm-on); color: #fff; opacity: 1; }
 .gm-finder { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0 0 0.75rem; }
 .gm-finder a.gm-chip { color: inherit; text-decoration: none; font-size: 0.95rem; padding: 0.15rem 0.7rem; }
-.gm-finder a.gm-chip:hover, .gm-finder a.gm-chip-on { background: var(--primary); color: #fff; border-color: var(--primary); }
+.gm-finder a.gm-chip:hover, .gm-finder a.gm-chip-on { background: var(--gm-on); color: #fff; border-color: var(--gm-on-edge); }
 /* Stash's scene list sidebar is fixed on the left: the page's bar and chips move over with the list */
 @media (min-width: 768px) {
   .gm-page > .gm-page-bar { transition: margin-left 0.1s; }
@@ -271,7 +285,7 @@ div.gm-video { aspect-ratio: 16 / 9; }
 .gm-band-host { margin: 0.25rem 0 0.75rem; }
 /* full bleed: the background runs to the window's edges (under the sidebar when it's open) without widening the page */
 .gm-band-break { flex: 0 0 100%; }
-.gm-finder.gm-band { margin: 0; padding: 0.65rem 0; background: #1a232a; box-shadow: 0 0 0 100vmax #1a232a; clip-path: inset(0 -100vmax); }
+.gm-finder.gm-band { margin: 0; padding: 0.65rem 0; background: var(--gm-band); box-shadow: 0 0 0 100vmax var(--gm-band); clip-path: inset(0 -100vmax); }
 
 /* GroupSelect: one family per main group, its colour down the left, sub-groups indented */
 .gm-gs { width: 100%; }
@@ -282,7 +296,7 @@ div.gm-video { aspect-ratio: 16 / 9; }
 .gm-gs-label > :first-child { overflow: hidden; text-overflow: ellipsis; }
 .gm-gs-label > .gm-gs-mark { flex: none; }
 .gm-gs-dot { width: 0.75rem; height: 0.75rem; border-radius: 50%; flex: none; }
-.gm-gs-menu { width: 24rem; max-width: 90vw; padding: 0.4rem; background: #283640; }
+.gm-gs-menu { width: 24rem; max-width: 90vw; padding: 0.4rem; background: var(--gm-panel); }
 /* Stash caps every dropdown menu at 300px with its own scrollbar: only the list scrolls here */
 .dropdown-menu.gm-gs-menu { max-height: none !important; overflow: visible !important; }
 .gm-gs-search { margin-bottom: 0.4rem; }
@@ -293,9 +307,9 @@ div.gm-video { aspect-ratio: 16 / 9; }
 .gm-gs-main { font-weight: bold; }
 .gm-gs-sub { padding-left: 1.75rem; opacity: 0.9; }
 /* the main group's name stays at the top until its last sub-group is gone. Opaque, also when disabled */
-.gm-gs-head { position: sticky; top: 0; z-index: 1; background: #2e3c46; }
-.gm-gs-on { background: #44545f; }
-.gm-gs-item.gm-gs-cur { background: var(--primary); color: #fff; }
+.gm-gs-head { position: sticky; top: 0; z-index: 1; background: var(--surface-solid, #2e3c46); }
+.gm-gs-on { background: var(--gm-lit); }
+.gm-gs-item.gm-gs-cur { background: var(--gm-on); color: #fff; }
 .gm-gs-item:disabled { opacity: 1; color: rgba(245, 248, 250, 0.45); cursor: default; }
 .gm-gs-mark { font-weight: normal; opacity: 0.6; }
 .gm-gs { position: relative; }
@@ -313,5 +327,8 @@ div.gm-video { aspect-ratio: 16 / 9; }
 .gm-modal .btn, .gm-page .btn, .gm-page .dropdown-item, .gm-scene-button .btn, .gm-menu .dropdown-item, .gm-gs-item, .gm-chip, .gm-main-link, .gm-nav a, .gm-modal .close { cursor: pointer; }
 .gm-modal .btn:disabled, .gm-page .btn:disabled, .gm-menu .dropdown-item.disabled, .gm-gs-item:disabled { cursor: default; }
 .gm-svg-code { font-family: monospace; font-size: 0.8rem; }
+/* Sticky makes every title two lines high: no gap above the sub-groups */
+.gm-page .card-section:has(> .gm-card-subs) .card-section-title { min-height: 0; }
+.gm-page .card-section > .gm-card-subs { margin-top: calc(0.15rem - min(var(--card-row-gap, 0px), 5px)); }
 .gm-card-subs { display: flex; flex-wrap: wrap; gap: 0.25rem; margin: 0.15rem 0 0.35rem; }
 .gm-card-subs .gm-chip { cursor: inherit; font-size: 0.8rem; }

@@ -5,7 +5,7 @@ import { Dropdown } from "react-bootstrap";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { PluginApi } from "../shim/api";
 import type { Library } from "../model/types";
-import { PAGE, pageUrl, shortName } from "../actions/page";
+import { PAGE, pageUrl } from "../actions/page";
 import { groupScenes, markIn, markScene, scenesIn } from "../actions/scenes";
 import { DeleteGroupsModal, EditGroupModal, MassEditGroupsModal, MergeGroupsModal, MoveGroupModal, NewGroupModal } from "./modals/groups";
 import { client, countMarked, countScenes, errorText, looseFilter, sceneIds } from "./stash";
@@ -121,6 +121,9 @@ function useShownIds(filter: Record<string, unknown> | null, q: string): [string
   return [ids, load];
 }
 
+/** A click made by a script, not by the user: the Sticky theme clicks in the sidebar just after the page loads. */
+const byScript = (e?: { isTrusted?: boolean }) => e?.isTrusted === false;
+
 /** Fixed, so headers with overflow: hidden don't clip the menu. */
 export const POPPER = { strategy: "fixed" as const };
 
@@ -133,25 +136,34 @@ const Menu: React.FC<{ id: string; text: string; variant?: string; disabled?: bo
   onSelect,
   onOpen,
   children,
-}) => (
-  <Dropdown title={title} onSelect={onSelect} onToggle={(o: boolean) => o && onOpen?.()}>
-    <Dropdown.Toggle variant={variant} className="gm-entry" id={id} disabled={disabled}>
-      <Label text={text} />
-    </Dropdown.Toggle>
-    <Dropdown.Menu className="gm-menu bg-secondary text-white" popperConfig={POPPER}>
-      {children}
-    </Dropdown.Menu>
-  </Dropdown>
-);
+}) => {
+  const [show, setShow] = useState(false);
+  return (
+    <Dropdown
+      title={title}
+      show={show}
+      onSelect={onSelect}
+      onToggle={(o: boolean, e?: { isTrusted?: boolean }) => {
+        if (!o && byScript(e)) return;
+        if (o) onOpen?.();
+        setShow(o);
+      }}
+    >
+      <Dropdown.Toggle variant={variant} className="gm-entry" id={id} disabled={disabled}>
+        <Label text={text} />
+      </Dropdown.Toggle>
+      <Dropdown.Menu className="gm-menu bg-secondary text-white" popperConfig={POPPER}>
+        {children}
+      </Dropdown.Menu>
+    </Dropdown>
+  );
+};
 
 const Item: React.FC<{ k: string; disabled?: boolean; children: React.ReactNode }> = ({ k, disabled, children }) => (
   <Dropdown.Item eventKey={k} className="text-white" disabled={disabled}>
     {children}
   </Dropdown.Item>
 );
-
-/** A group's name in a menu. */
-const capped = (name: string) => (name.length > 20 ? `${name.slice(0, 19).trimEnd()}…` : name);
 
 const NARROW = window.matchMedia("(max-width: 575px)");
 
@@ -180,8 +192,8 @@ const NestedMenu: React.FC<{ id: string; text: string; onSelect: (k: string | nu
   return (
     <Dropdown
       show={show}
-      onToggle={(o: boolean) => {
-        if (going.current) return;
+      onToggle={(o: boolean, e?: { isTrusted?: boolean }) => {
+        if (going.current || (!o && byScript(e))) return;
         if (o) {
           setAt(null);
           onOpen();
@@ -322,7 +334,7 @@ export const ActionsMenu: React.FC<{ main: { id: string; name: string }; sub: { 
   const groupItems = (
     <>
       <Item k="new">New sub-group</Item>
-      <Item k="edit">{sub ? "Edit sub-group" : "Edit group"} ({capped(shortName(main.name, at.name))})</Item>
+      <Item k="edit">{sub ? "Edit sub-group" : "Edit group"}</Item>
       {!sub && <Item k="mass">Mass-edit groups</Item>}
       <Item k="move" disabled={!subs.length}>{sub ? "Move sub-group" : "Move a sub-group"}</Item>
       <Item k="merge" disabled={!subs.length}>{sub ? "Merge sub-group" : "Merge sub-groups"}</Item>

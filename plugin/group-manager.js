@@ -5326,6 +5326,7 @@
     }, [key]);
     return [ids2, load];
   }
+  var byScript = (e) => e?.isTrusted === false;
   var POPPER = { strategy: "fixed" };
   var Menu = ({
     id,
@@ -5336,9 +5337,25 @@
     onSelect,
     onOpen,
     children
-  }) => /* @__PURE__ */ react_default.createElement(Dropdown, { title, onSelect, onToggle: (o) => o && onOpen?.() }, /* @__PURE__ */ react_default.createElement(Dropdown.Toggle, { variant, className: "gm-entry", id, disabled }, /* @__PURE__ */ react_default.createElement(Label, { text })), /* @__PURE__ */ react_default.createElement(Dropdown.Menu, { className: "gm-menu bg-secondary text-white", popperConfig: POPPER }, children));
+  }) => {
+    const [show, setShow] = useState(false);
+    return /* @__PURE__ */ react_default.createElement(
+      Dropdown,
+      {
+        title,
+        show,
+        onSelect,
+        onToggle: (o, e) => {
+          if (!o && byScript(e)) return;
+          if (o) onOpen?.();
+          setShow(o);
+        }
+      },
+      /* @__PURE__ */ react_default.createElement(Dropdown.Toggle, { variant, className: "gm-entry", id, disabled }, /* @__PURE__ */ react_default.createElement(Label, { text })),
+      /* @__PURE__ */ react_default.createElement(Dropdown.Menu, { className: "gm-menu bg-secondary text-white", popperConfig: POPPER }, children)
+    );
+  };
   var Item = ({ k, disabled, children }) => /* @__PURE__ */ react_default.createElement(Dropdown.Item, { eventKey: k, className: "text-white", disabled }, children);
-  var capped = (name) => name.length > 20 ? `${name.slice(0, 19).trimEnd()}\u2026` : name;
   var NARROW = window.matchMedia("(max-width: 575px)");
   function useNarrow() {
     const [narrow, setNarrow] = useState(NARROW.matches);
@@ -5362,8 +5379,8 @@
       Dropdown,
       {
         show,
-        onToggle: (o) => {
-          if (going.current) return;
+        onToggle: (o, e) => {
+          if (going.current || !o && byScript(e)) return;
           if (o) {
             setAt(null);
             onOpen();
@@ -5444,7 +5461,7 @@
       recountMarked();
       refind();
     };
-    const groupItems = /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Item, { k: "new" }, "New sub-group"), /* @__PURE__ */ react_default.createElement(Item, { k: "edit" }, sub ? "Edit sub-group" : "Edit group", " (", capped(shortName(main.name, at.name)), ")"), !sub && /* @__PURE__ */ react_default.createElement(Item, { k: "mass" }, "Mass-edit groups"), /* @__PURE__ */ react_default.createElement(Item, { k: "move", disabled: !subs.length }, sub ? "Move sub-group" : "Move a sub-group"), /* @__PURE__ */ react_default.createElement(Item, { k: "merge", disabled: !subs.length }, sub ? "Merge sub-group" : "Merge sub-groups"), /* @__PURE__ */ react_default.createElement(Item, { k: "delete" }, sub ? "Delete sub-group" : "Delete groups"));
+    const groupItems = /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Item, { k: "new" }, "New sub-group"), /* @__PURE__ */ react_default.createElement(Item, { k: "edit" }, sub ? "Edit sub-group" : "Edit group"), !sub && /* @__PURE__ */ react_default.createElement(Item, { k: "mass" }, "Mass-edit groups"), /* @__PURE__ */ react_default.createElement(Item, { k: "move", disabled: !subs.length }, sub ? "Move sub-group" : "Move a sub-group"), /* @__PURE__ */ react_default.createElement(Item, { k: "merge", disabled: !subs.length }, sub ? "Merge sub-group" : "Merge sub-groups"), /* @__PURE__ */ react_default.createElement(Item, { k: "delete" }, sub ? "Delete sub-group" : "Delete groups"));
     const sceneItems = /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Item, { k: "scenes", disabled: none2 }, "Mass-edit ", some2(chosen)), /* @__PURE__ */ react_default.createElement(Item, { k: "movescenes", disabled: none2 }, "Move ", some2(chosen)), /* @__PURE__ */ react_default.createElement(Item, { k: "mark", disabled: none2 }, chosen.length ? `Mark ${some2(chosen)} for moving` : "Mark for moving"), /* @__PURE__ */ react_default.createElement(Item, { k: "here" }, "Bring scenes here", marked !== null ? ` (${marked} marked)` : ""), /* @__PURE__ */ react_default.createElement(Dropdown.Divider, null), chosen.length || nothing ? /* @__PURE__ */ react_default.createElement(Item, { k: "reviewall", disabled: nothing }, "Review ", some2(chosen)) : sub ? /* @__PURE__ */ react_default.createElement(Item, { k: "reviewall", disabled: all === 0 }, "Review scenes in sub-group", n(all)) : loose ? /* @__PURE__ */ react_default.createElement(Item, { k: "reviewall", disabled: all === 0 }, "Review scenes without a sub-group", n(all)) : !subs.length ? /* @__PURE__ */ react_default.createElement(Item, { k: "reviewall", disabled: all === 0 }, "Review scenes in group", n(all)) : /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Item, { k: "review", disabled: own === 0 }, "Review scenes in group", n(own)), /* @__PURE__ */ react_default.createElement(Item, { k: "reviewall", disabled: all === 0 }, "Review scenes in group and its sub-groups", n(all))));
     return /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, narrow ? /* @__PURE__ */ react_default.createElement(NestedMenu, { id: "gm-all-actions", text: "Actions", onSelect: select, onOpen: recount, menus: [[groupText, groupItems], [sceneText, sceneItems]] }) : /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Menu, { id: "gm-actions", text: groupText, onSelect: select }, groupItems), /* @__PURE__ */ react_default.createElement(Menu, { id: "gm-view-actions", text: sceneText, onSelect: select, onOpen: recount }, sceneItems)), open === "new" && /* @__PURE__ */ react_default.createElement(NewGroupModal, { parentId: main.id, lockParent: true, onHide: close, onSaved: created }), open === "edit" && /* @__PURE__ */ react_default.createElement(EditGroupModal, { groupId: on.id, among, onHide: close, onSaved: saved }), open === "mass" && /* @__PURE__ */ react_default.createElement(MassEditGroupsModal, { mainId: main.id, onHide: close }), open === "move" && /* @__PURE__ */ react_default.createElement(MoveGroupModal, { groupId: on.sub ? on.id : void 0, from: subs, onHide: close, onSaved: follow }), open === "merge" && /* @__PURE__ */ react_default.createElement(MergeGroupsModal, { groupId: on.sub ? on.id : void 0, from: subs, label: "Sub-group", onHide: close, onSaved: follow }), open === "delete" && /* @__PURE__ */ react_default.createElement(DeleteGroupsModal, { ...on.sub ? { groupId: on.id, among } : { mainId: on.id }, onHide: close, onSaved: saved }), open === "scenes" && /* @__PURE__ */ react_default.createElement(MassEditScenesModal, { ...withTicks }), open === "movescenes" && /* @__PURE__ */ react_default.createElement(MoveScenesModal, { ...withTicks, only, several }), open === "mark" && /* @__PURE__ */ react_default.createElement(MarkScenesModal, { groupId: on.id, among, loose: on.loose, onHide: close }), open === "here" && /* @__PURE__ */ react_default.createElement(MoveHereModal, { ...scenes }), open === "review" && /* @__PURE__ */ react_default.createElement(ReviewQueue, { title: `Review scenes in ${on.name}`, scenes: (l) => groupScenes(l, on.id), ...review }), open === "reviewall" && /* @__PURE__ */ react_default.createElement(ReviewQueue, { title: `Review scenes in ${on.name}${on.sub || use.length ? "" : on.loose ? " without a sub-group" : subs.length ? " and its sub-groups" : ""}`, scenes: scenesOf(on.id, use, on.loose), onUsed: clearTicked, ...review }));
   };
@@ -5821,6 +5838,7 @@
 
   // src/ui/useCards.ts
   var MS = 150;
+  var sizeOf = (el2) => [el2.clientWidth, window.innerHeight, Math.round(el2.getBoundingClientRect().top + window.scrollY)].join();
   function useCards() {
     const ref2 = useRef(null);
     const now = useRef(/* @__PURE__ */ new Map());
@@ -5844,19 +5862,19 @@
           extra: grow?.classList.contains("gm-main-open") ? grow.firstElementChild.getBoundingClientRect().height : 0
         };
       });
-      const key = JSON.stringify([el2.clientWidth, window.innerHeight, cards]);
-      if (key === last.current) return void (click.current = null);
-      last.current = key;
       const at = click.current ? cards.findIndex((c) => c.id === click.current) : -1;
       const keep = new Map(cards.slice(0, at + 1).flatMap((c) => now.current.has(c.id) ? [[c.id, now.current.get(c.id)]] : []));
       const under = parseFloat(getComputedStyle(el2.parentElement).paddingBottom) || 0;
       const bottom = window.innerHeight - (el2.getBoundingClientRect().top + window.scrollY) - under;
+      const key = JSON.stringify([el2.clientWidth, Math.round(bottom), cards]);
+      if (key === last.current) return void (click.current = null);
+      last.current = key;
       const { places, height } = placeCards(cards, widths.length, gapY, bottom, keep);
       if (at >= 0) {
         window.clearTimeout(ending.current);
         ending.current = window.setTimeout(() => el2.classList.remove("gm-moving"), MS + 50);
-      } else if (size.current !== `${el2.clientWidth}x${window.innerHeight}`) el2.classList.remove("gm-moving");
-      size.current = `${el2.clientWidth}x${window.innerHeight}`;
+      } else if (size.current !== sizeOf(el2)) el2.classList.remove("gm-moving");
+      size.current = sizeOf(el2);
       els.forEach((c, i) => {
         c.style.transform = `translate(${places[i].column * (widths[0] + gapX)}px, ${places[i].y}px)`;
         const grow = c.querySelector(".gm-main-grow");
@@ -5872,7 +5890,7 @@
     useEffect(() => {
       let width = ref2.current?.clientWidth ?? 0, narrowed = 0;
       const again = () => {
-        if (!ref2.current || size.current === `${ref2.current.clientWidth}x${window.innerHeight}`) return;
+        if (!ref2.current || size.current === sizeOf(ref2.current)) return;
         const wider = ref2.current.clientWidth - width;
         if (wider > 0 && wider <= 20 && Date.now() - narrowed < 500) return;
         if (wider < 0) narrowed = Date.now();
@@ -5881,6 +5899,7 @@
       };
       const ro = new ResizeObserver(again);
       if (ref2.current) ro.observe(ref2.current);
+      ro.observe(document.body);
       window.addEventListener("resize", again);
       return () => {
         ro.disconnect();

@@ -4,6 +4,8 @@ import { placeCards } from "./masonry";
 
 const MS = 150;
 
+const sizeOf = (el: HTMLElement) => [el.clientWidth, window.innerHeight, Math.round(el.getBoundingClientRect().top + window.scrollY)].join();
+
 export function useCards() {
   const ref = useRef<HTMLDivElement>(null);
   /** the cards' columns now */
@@ -31,20 +33,20 @@ export function useCards() {
         extra: grow?.classList.contains("gm-main-open") ? (grow.firstElementChild as HTMLElement).getBoundingClientRect().height : 0,
       };
     });
-    const key = JSON.stringify([el.clientWidth, window.innerHeight, cards]);
-    if (key === last.current) return void (click.current = null);
-    last.current = key;
     const at = click.current ? cards.findIndex((c) => c.id === click.current) : -1;
     // the clicked card and those before it don't move
     const keep = new Map(cards.slice(0, at + 1).flatMap((c) => (now.current.has(c.id) ? [[c.id, now.current.get(c.id)!] as const] : [])));
     const under = parseFloat(getComputedStyle(el.parentElement!).paddingBottom) || 0;
     const bottom = window.innerHeight - (el.getBoundingClientRect().top + window.scrollY) - under;
+    const key = JSON.stringify([el.clientWidth, Math.round(bottom), cards]);
+    if (key === last.current) return void (click.current = null);
+    last.current = key;
     const { places, height } = placeCards(cards, widths.length, gapY, bottom, keep);
     if (at >= 0) {
       window.clearTimeout(ending.current);
       ending.current = window.setTimeout(() => el.classList.remove("gm-moving"), MS + 50);
-    } else if (size.current !== `${el.clientWidth}x${window.innerHeight}`) el.classList.remove("gm-moving");
-    size.current = `${el.clientWidth}x${window.innerHeight}`;
+    } else if (size.current !== sizeOf(el)) el.classList.remove("gm-moving");
+    size.current = sizeOf(el);
     els.forEach((c, i) => {
       c.style.transform = `translate(${places[i].column * (widths[0] + gapX)}px, ${places[i].y}px)`;
       const grow = c.querySelector<HTMLElement>(".gm-main-grow");
@@ -61,7 +63,7 @@ export function useCards() {
   useEffect(() => {
     let width = ref.current?.clientWidth ?? 0, narrowed = 0;
     const again = () => {
-      if (!ref.current || size.current === `${ref.current.clientWidth}x${window.innerHeight}`) return;
+      if (!ref.current || size.current === sizeOf(ref.current)) return;
       const wider = ref.current.clientWidth - width;
       // a scrollbar came, the cards got lower, and it went again: placing them once more would go on forever
       if (wider > 0 && wider <= 20 && Date.now() - narrowed < 500) return;
@@ -71,6 +73,8 @@ export function useCards() {
     };
     const ro = new ResizeObserver(again);
     if (ref.current) ro.observe(ref.current);
+    // a theme can change the height of the top menu after the page is drawn
+    ro.observe(document.body);
     window.addEventListener("resize", again);
     return () => {
       ro.disconnect();

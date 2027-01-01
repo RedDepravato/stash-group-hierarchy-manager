@@ -15,7 +15,7 @@ test("Actions: pick the menu, go back, then pick an item", async ({ page, stash 
   await expect(items.getByText("Move 1 scene", { exact: true })).toBeVisible();
   await items.getByText("← Back").click();
   await items.getByText("Group Actions").click();
-  await items.getByText("Edit group (Pets)").click();
+  await items.getByText("Edit group", { exact: true }).click();
   await expect(field(page.getByRole("dialog"), "Name")).toHaveValue("Pets");
   await expect(items).toHaveCount(0);
 });
