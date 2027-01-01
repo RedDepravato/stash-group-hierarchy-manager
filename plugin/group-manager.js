@@ -5846,14 +5846,22 @@
     const size = useRef("");
     const last = useRef("");
     const ending = useRef(0);
+    const ro = useRef(null);
+    const watched = useRef(/* @__PURE__ */ new WeakSet());
     const place = () => {
       const el2 = ref2.current;
       if (!el2) return;
       const style = getComputedStyle(el2);
-      const widths = style.gridTemplateColumns.split(" ").map(parseFloat);
-      const gapX = parseFloat(style.columnGap), gapY = parseFloat(style.rowGap);
+      if (style.display !== "grid") return;
+      const columns = style.gridTemplateColumns.split(" ").length;
+      const gapY = parseFloat(style.rowGap);
+      const width = `(100% - ${columns - 1} * var(--gm-gap)) / ${columns}`;
       const els = [...el2.children];
-      els.forEach((c) => c.style.width = `${widths[0]}px`);
+      els.forEach((c) => {
+        c.style.width = `calc(${width})`;
+        const head = c.firstElementChild;
+        if (!watched.current.has(head)) watched.current.add(head), ro.current?.observe(head);
+      });
       const cards = els.map((c) => {
         const grow = c.querySelector(".gm-main-grow");
         return {
@@ -5866,17 +5874,18 @@
       const keep = new Map(cards.slice(0, at + 1).flatMap((c) => now.current.has(c.id) ? [[c.id, now.current.get(c.id)]] : []));
       const under = parseFloat(getComputedStyle(el2.parentElement).paddingBottom) || 0;
       const bottom = window.innerHeight - (el2.getBoundingClientRect().top + window.scrollY) - under;
-      const key = JSON.stringify([el2.clientWidth, Math.round(bottom), cards]);
+      const key = JSON.stringify([el2.clientWidth, columns, Math.round(bottom), cards]);
       if (key === last.current) return void (click.current = null);
       last.current = key;
-      const { places, height } = placeCards(cards, widths.length, gapY, bottom, keep);
+      const { places, height } = placeCards(cards, columns, gapY, bottom, keep);
       if (at >= 0) {
         window.clearTimeout(ending.current);
         ending.current = window.setTimeout(() => el2.classList.remove("gm-moving"), MS + 50);
       } else if (size.current !== sizeOf(el2)) el2.classList.remove("gm-moving");
       size.current = sizeOf(el2);
       els.forEach((c, i) => {
-        c.style.transform = `translate(${places[i].column * (widths[0] + gapX)}px, ${places[i].y}px)`;
+        c.style.left = `calc(${places[i].column} * (${width} + var(--gm-gap)))`;
+        c.style.transform = `translateY(${places[i].y}px)`;
         const grow = c.querySelector(".gm-main-grow");
         if (grow) grow.style.height = `${cards[i].extra}px`;
       });
@@ -5890,19 +5899,22 @@
     useEffect(() => {
       let width = ref2.current?.clientWidth ?? 0, narrowed = 0;
       const again = () => {
-        if (!ref2.current || size.current === sizeOf(ref2.current)) return;
+        if (!ref2.current) return;
         const wider = ref2.current.clientWidth - width;
         if (wider > 0 && wider <= 20 && Date.now() - narrowed < 500) return;
         if (wider < 0) narrowed = Date.now();
         width = ref2.current.clientWidth;
         latest.current();
       };
-      const ro = new ResizeObserver(again);
-      if (ref2.current) ro.observe(ref2.current);
-      ro.observe(document.body);
+      const watch = ro.current = new ResizeObserver(again);
+      if (ref2.current) {
+        watch.observe(ref2.current);
+        for (const c of ref2.current.children) watch.observe(c.firstElementChild);
+      }
+      watch.observe(document.body);
       window.addEventListener("resize", again);
       return () => {
-        ro.disconnect();
+        watch.disconnect();
         window.removeEventListener("resize", again);
         window.clearTimeout(ending.current);
       };
