@@ -21,7 +21,7 @@ const remove = async () => {
 
 async function create({ url, container }: Target) {
   const port = new URL(url).port;
-  await run("run", "-d", "--name", container, "--label", "wud.watch=false", "-p", `127.0.0.1:${port}:9999`, "--entrypoint", "sh", IMAGE, "-c", `mkdir -p /videos ${HOME}/plugins && exec stash`);
+  await run("run", "-d", "--name", container, "-p", `127.0.0.1:${port}:9999`, "--entrypoint", "sh", IMAGE, "-c", `mkdir -p /videos ${HOME}/plugins && exec stash`);
   const exec = connect(url);
   for (let i = 0; ; i++) {
     try {

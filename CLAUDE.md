@@ -1,12 +1,12 @@
 # Group Hierarchy Manager: Stash plugin
 
-What it does and how to install it: `README.md`, short and for users only. Build, what it saves and the change log format: `DEVELOPMENT.md`. Ask the owner before changing what a dropdown does.
+What it does and how to install it: `README.md`, short and for users only. Build, what it saves and the change log format: `DEVELOPMENT.md`. Ask the maintainer before changing what a dropdown does.
 
 ## Text
 - No em dashes or semicolons in the UI and `README.md`.
-- Write like a person: short, direct sentences and normal words. Good example: "If using the native Group page in Stash, this setting will add a filter to remove sub-groups. So you can only navigate to a sub-group via its main group."
-- The repo is public. Never put real group names, addresses, server details or anything from `tools/local/` in tracked files or commit messages. Use neutral example names.
-- **Privacy check before every commit, and over all unpushed commits before a push:** read the file list and the diff. No personal names, emails, addresses, real group names, secrets or stray files such as screenshots. The author is the GitHub noreply address and dates are in UTC (`TZ=UTC git commit`). Something found in an unpushed commit is taken out of the history, not deleted in a new commit.
+- Short, direct sentences and normal words, like the setting texts in `plugin/group-manager.yml`.
+- Tracked files and commit messages use neutral example names. No real library data, no addresses or server details, and nothing from `tools/local/`.
+- **Before every commit, and over all unpushed commits before a push:** read the file list and the diff. No personal data, secrets or stray files such as screenshots. The author is the GitHub noreply address and dates are in UTC (`TZ=UTC git commit`). Something found in an unpushed commit is taken out of the history, not deleted in a new commit.
 
 ## Layout
 - `src/actions/`: one function per dropdown item, no React. Every save goes through `runAction` (`run.ts`), which also syncs filters, draws covers and writes the change log line. New dropdown item = new action + a test in `tests/dropdowns.test.ts`.
@@ -19,9 +19,9 @@ What it does and how to install it: `README.md`, short and for users only. Build
 ## Build and test
 - `npm run build` = typecheck + vitest + esbuild. Commit `plugin/group-manager.js` and `dist/` (what Stash installs from) with the source.
 - Test Stash: a second Stash container called `stash-test` on port 9998, no key. `npm run seed-test` resets it to `tools/demo-library.json`, which the end-to-end tests also use. After a build, run `mutation{reloadPlugins}` on it and do a hard reload in the browser.
-- **End-to-end tests (`e2e/`):** one test per item in each dropdown, because the same item in another dropdown is its own feature. A new item gets its test in the same change, no edge cases. When a change requires changing an existing test, ask the owner first with a yes/no question (`AskUserQuestion`), not in the reply text. Say which test and what changes.
-- **After a change:** `npm run build` (it includes the unit tests), then only the end-to-end tests that are new, changed or about what you changed: `npx playwright test <file> -g "<name>"`. Never run all of them here. That happens in the pull request.
-- **No screenshots** unless the owner asks for one.
+- **End-to-end tests (`e2e/`):** one test per item in each dropdown, because the same item in another dropdown is its own feature. A new item gets its test in the same change, no edge cases. When a change requires changing an existing test, ask the maintainer first with a yes/no question (`AskUserQuestion`), not in the reply text. Say which test and what changes.
+- **After a change:** `npm run build` (it includes the unit tests), then only the end-to-end tests that are new, changed or about what you changed: `npx playwright test <file> -g "<name>"`. The full suite runs in the pull request, never locally.
+- **No screenshots** unless asked for.
 
 ## Stash plugin API (v0.32.1)
 - React, react-bootstrap 1.x (Bootstrap 4), Apollo and Font Awesome 7 come from `window.PluginApi`. `src/shim/` maps the imports to them (esbuild `alias`). Never bundle a second React.
