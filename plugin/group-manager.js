@@ -5338,6 +5338,48 @@
     children
   }) => /* @__PURE__ */ react_default.createElement(Dropdown, { title, onSelect, onToggle: (o) => o && onOpen?.() }, /* @__PURE__ */ react_default.createElement(Dropdown.Toggle, { variant, className: "gm-entry", id, disabled }, /* @__PURE__ */ react_default.createElement(Label, { text })), /* @__PURE__ */ react_default.createElement(Dropdown.Menu, { className: "gm-menu bg-secondary text-white", popperConfig: POPPER }, children));
   var Item = ({ k, disabled, children }) => /* @__PURE__ */ react_default.createElement(Dropdown.Item, { eventKey: k, className: "text-white", disabled }, children);
+  var capped = (name) => name.length > 20 ? `${name.slice(0, 19).trimEnd()}\u2026` : name;
+  var NARROW = window.matchMedia("(max-width: 575px)");
+  function useNarrow() {
+    const [narrow, setNarrow] = useState(NARROW.matches);
+    useEffect(() => {
+      const l = () => setNarrow(NARROW.matches);
+      NARROW.addEventListener("change", l);
+      return () => NARROW.removeEventListener("change", l);
+    }, []);
+    return narrow;
+  }
+  var NestedMenu = ({ id, text, onSelect, onOpen, menus }) => {
+    const [show, setShow] = useState(false);
+    const [at, setAt] = useState(null);
+    const going = useRef(false);
+    const go = (to) => {
+      going.current = true;
+      setTimeout(() => going.current = false);
+      setAt(to);
+    };
+    return /* @__PURE__ */ react_default.createElement(
+      Dropdown,
+      {
+        show,
+        onToggle: (o) => {
+          if (going.current) return;
+          if (o) {
+            setAt(null);
+            onOpen();
+          }
+          setShow(o);
+        },
+        onSelect: (k) => {
+          if (k === "back") go(null);
+          else if (k?.startsWith("menu-")) go(Number(k.slice(5)));
+          else onSelect(k);
+        }
+      },
+      /* @__PURE__ */ react_default.createElement(Dropdown.Toggle, { variant: "info", className: "gm-entry", id }, /* @__PURE__ */ react_default.createElement(Label, { text })),
+      /* @__PURE__ */ react_default.createElement(Dropdown.Menu, { className: "gm-menu gm-nested bg-secondary text-white", popperConfig: POPPER }, at === null ? menus.map(([name], i) => /* @__PURE__ */ react_default.createElement(Item, { key: name, k: `menu-${i}` }, name)) : /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Item, { k: "back" }, "\u2190 Back"), /* @__PURE__ */ react_default.createElement(Dropdown.Divider, null), menus[at][1]))
+    );
+  };
   var GroupActionsMenu = () => {
     const [open, setOpen] = useState(null);
     const [ungrouped, recount] = useCount({ groups: { modifier: "IS_NULL" } });
@@ -5364,6 +5406,7 @@
     const [all, recountAll] = useCount(loose ? looseFilter(main.id, subs) : count2(-1));
     const [marked, recountMarked] = useMarked();
     const ticked = useTicked();
+    const narrow = useNarrow();
     const shown2 = useShown();
     const narrowed = several.length > 0 || !!shown2;
     const place = loose ? looseFilter(main.id, subs) : { groups: { value: several.length ? several : [at.id], modifier: "INCLUDES", depth: -1 } };
@@ -5393,39 +5436,17 @@
     const withTicks = { ...scenes, loose: on.loose, ticked: use, onUsed: clearTicked };
     const none2 = nothing || all === 0;
     const review = { scope: on.name, onHide: close };
-    return /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(
-      Menu,
-      {
-        id: "gm-actions",
-        text: sub ? "Sub-group Actions" : "Group Actions",
-        onSelect: select
-      },
-      /* @__PURE__ */ react_default.createElement(Item, { k: "new" }, "New sub-group"),
-      /* @__PURE__ */ react_default.createElement(Item, { k: "edit" }, sub ? "Edit sub-group" : "Edit group"),
-      !sub && /* @__PURE__ */ react_default.createElement(Item, { k: "mass" }, "Mass-edit groups"),
-      /* @__PURE__ */ react_default.createElement(Item, { k: "move", disabled: !subs.length }, sub ? "Move sub-group" : "Move a sub-group"),
-      /* @__PURE__ */ react_default.createElement(Item, { k: "merge", disabled: !subs.length }, sub ? "Merge sub-group" : "Merge sub-groups"),
-      /* @__PURE__ */ react_default.createElement(Item, { k: "delete" }, sub ? "Delete sub-group" : "Delete groups")
-    ), /* @__PURE__ */ react_default.createElement(
-      Menu,
-      {
-        id: "gm-view-actions",
-        text: ticked.length ? `Scene Actions (${ticked.length})` : "Scene Actions",
-        onSelect: select,
-        onOpen: () => {
-          recountOwn();
-          recountAll();
-          recountMarked();
-          refind();
-        }
-      },
-      /* @__PURE__ */ react_default.createElement(Item, { k: "scenes", disabled: none2 }, "Mass-edit ", some2(chosen)),
-      /* @__PURE__ */ react_default.createElement(Item, { k: "movescenes", disabled: none2 }, "Move ", some2(chosen)),
-      /* @__PURE__ */ react_default.createElement(Item, { k: "mark", disabled: none2 }, chosen.length ? `Mark ${some2(chosen)} for moving` : "Mark for moving"),
-      /* @__PURE__ */ react_default.createElement(Item, { k: "here" }, "Bring scenes here", marked !== null ? ` (${marked} marked)` : ""),
-      /* @__PURE__ */ react_default.createElement(Dropdown.Divider, null),
-      chosen.length || nothing ? /* @__PURE__ */ react_default.createElement(Item, { k: "reviewall", disabled: nothing }, "Review ", some2(chosen)) : sub ? /* @__PURE__ */ react_default.createElement(Item, { k: "reviewall", disabled: all === 0 }, "Review scenes in sub-group", n(all)) : loose ? /* @__PURE__ */ react_default.createElement(Item, { k: "reviewall", disabled: all === 0 }, "Review scenes without a sub-group", n(all)) : !subs.length ? /* @__PURE__ */ react_default.createElement(Item, { k: "reviewall", disabled: all === 0 }, "Review scenes in group", n(all)) : /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Item, { k: "review", disabled: own === 0 }, "Review scenes in group", n(own)), /* @__PURE__ */ react_default.createElement(Item, { k: "reviewall", disabled: all === 0 }, "Review scenes in group and its sub-groups", n(all)))
-    ), open === "new" && /* @__PURE__ */ react_default.createElement(NewGroupModal, { parentId: main.id, lockParent: true, onHide: close, onSaved: created }), open === "edit" && /* @__PURE__ */ react_default.createElement(EditGroupModal, { groupId: on.id, among, onHide: close, onSaved: saved }), open === "mass" && /* @__PURE__ */ react_default.createElement(MassEditGroupsModal, { mainId: main.id, onHide: close }), open === "move" && /* @__PURE__ */ react_default.createElement(MoveGroupModal, { groupId: on.sub ? on.id : void 0, from: subs, onHide: close, onSaved: follow }), open === "merge" && /* @__PURE__ */ react_default.createElement(MergeGroupsModal, { groupId: on.sub ? on.id : void 0, from: subs, label: "Sub-group", onHide: close, onSaved: follow }), open === "delete" && /* @__PURE__ */ react_default.createElement(DeleteGroupsModal, { ...on.sub ? { groupId: on.id, among } : { mainId: on.id }, onHide: close, onSaved: saved }), open === "scenes" && /* @__PURE__ */ react_default.createElement(MassEditScenesModal, { ...withTicks }), open === "movescenes" && /* @__PURE__ */ react_default.createElement(MoveScenesModal, { ...withTicks, only, several }), open === "mark" && /* @__PURE__ */ react_default.createElement(MarkScenesModal, { groupId: on.id, among, loose: on.loose, onHide: close }), open === "here" && /* @__PURE__ */ react_default.createElement(MoveHereModal, { ...scenes }), open === "review" && /* @__PURE__ */ react_default.createElement(ReviewQueue, { title: `Review scenes in ${on.name}`, scenes: (l) => groupScenes(l, on.id), ...review }), open === "reviewall" && /* @__PURE__ */ react_default.createElement(ReviewQueue, { title: `Review scenes in ${on.name}${on.sub || use.length ? "" : on.loose ? " without a sub-group" : subs.length ? " and its sub-groups" : ""}`, scenes: scenesOf(on.id, use, on.loose), onUsed: clearTicked, ...review }));
+    const groupText = sub ? "Sub-group Actions" : "Group Actions";
+    const sceneText = ticked.length ? `Scene Actions (${ticked.length})` : "Scene Actions";
+    const recount = () => {
+      recountOwn();
+      recountAll();
+      recountMarked();
+      refind();
+    };
+    const groupItems = /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Item, { k: "new" }, "New sub-group"), /* @__PURE__ */ react_default.createElement(Item, { k: "edit" }, sub ? "Edit sub-group" : "Edit group", " (", capped(shortName(main.name, at.name)), ")"), !sub && /* @__PURE__ */ react_default.createElement(Item, { k: "mass" }, "Mass-edit groups"), /* @__PURE__ */ react_default.createElement(Item, { k: "move", disabled: !subs.length }, sub ? "Move sub-group" : "Move a sub-group"), /* @__PURE__ */ react_default.createElement(Item, { k: "merge", disabled: !subs.length }, sub ? "Merge sub-group" : "Merge sub-groups"), /* @__PURE__ */ react_default.createElement(Item, { k: "delete" }, sub ? "Delete sub-group" : "Delete groups"));
+    const sceneItems = /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Item, { k: "scenes", disabled: none2 }, "Mass-edit ", some2(chosen)), /* @__PURE__ */ react_default.createElement(Item, { k: "movescenes", disabled: none2 }, "Move ", some2(chosen)), /* @__PURE__ */ react_default.createElement(Item, { k: "mark", disabled: none2 }, chosen.length ? `Mark ${some2(chosen)} for moving` : "Mark for moving"), /* @__PURE__ */ react_default.createElement(Item, { k: "here" }, "Bring scenes here", marked !== null ? ` (${marked} marked)` : ""), /* @__PURE__ */ react_default.createElement(Dropdown.Divider, null), chosen.length || nothing ? /* @__PURE__ */ react_default.createElement(Item, { k: "reviewall", disabled: nothing }, "Review ", some2(chosen)) : sub ? /* @__PURE__ */ react_default.createElement(Item, { k: "reviewall", disabled: all === 0 }, "Review scenes in sub-group", n(all)) : loose ? /* @__PURE__ */ react_default.createElement(Item, { k: "reviewall", disabled: all === 0 }, "Review scenes without a sub-group", n(all)) : !subs.length ? /* @__PURE__ */ react_default.createElement(Item, { k: "reviewall", disabled: all === 0 }, "Review scenes in group", n(all)) : /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Item, { k: "review", disabled: own === 0 }, "Review scenes in group", n(own)), /* @__PURE__ */ react_default.createElement(Item, { k: "reviewall", disabled: all === 0 }, "Review scenes in group and its sub-groups", n(all))));
+    return /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, narrow ? /* @__PURE__ */ react_default.createElement(NestedMenu, { id: "gm-all-actions", text: "Actions", onSelect: select, onOpen: recount, menus: [[groupText, groupItems], [sceneText, sceneItems]] }) : /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(Menu, { id: "gm-actions", text: groupText, onSelect: select }, groupItems), /* @__PURE__ */ react_default.createElement(Menu, { id: "gm-view-actions", text: sceneText, onSelect: select, onOpen: recount }, sceneItems)), open === "new" && /* @__PURE__ */ react_default.createElement(NewGroupModal, { parentId: main.id, lockParent: true, onHide: close, onSaved: created }), open === "edit" && /* @__PURE__ */ react_default.createElement(EditGroupModal, { groupId: on.id, among, onHide: close, onSaved: saved }), open === "mass" && /* @__PURE__ */ react_default.createElement(MassEditGroupsModal, { mainId: main.id, onHide: close }), open === "move" && /* @__PURE__ */ react_default.createElement(MoveGroupModal, { groupId: on.sub ? on.id : void 0, from: subs, onHide: close, onSaved: follow }), open === "merge" && /* @__PURE__ */ react_default.createElement(MergeGroupsModal, { groupId: on.sub ? on.id : void 0, from: subs, label: "Sub-group", onHide: close, onSaved: follow }), open === "delete" && /* @__PURE__ */ react_default.createElement(DeleteGroupsModal, { ...on.sub ? { groupId: on.id, among } : { mainId: on.id }, onHide: close, onSaved: saved }), open === "scenes" && /* @__PURE__ */ react_default.createElement(MassEditScenesModal, { ...withTicks }), open === "movescenes" && /* @__PURE__ */ react_default.createElement(MoveScenesModal, { ...withTicks, only, several }), open === "mark" && /* @__PURE__ */ react_default.createElement(MarkScenesModal, { groupId: on.id, among, loose: on.loose, onHide: close }), open === "here" && /* @__PURE__ */ react_default.createElement(MoveHereModal, { ...scenes }), open === "review" && /* @__PURE__ */ react_default.createElement(ReviewQueue, { title: `Review scenes in ${on.name}`, scenes: (l) => groupScenes(l, on.id), ...review }), open === "reviewall" && /* @__PURE__ */ react_default.createElement(ReviewQueue, { title: `Review scenes in ${on.name}${on.sub || use.length ? "" : on.loose ? " without a sub-group" : subs.length ? " and its sub-groups" : ""}`, scenes: scenesOf(on.id, use, on.loose), onUsed: clearTicked, ...review }));
   };
   var SceneButton = ({ scene: scene2 }) => {
     const [open, setOpen] = useState(null);

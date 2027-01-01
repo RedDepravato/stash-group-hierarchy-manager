@@ -5,7 +5,7 @@ import { Dropdown } from "react-bootstrap";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { PluginApi } from "../shim/api";
 import type { Library } from "../model/types";
-import { PAGE, pageUrl } from "../actions/page";
+import { PAGE, pageUrl, shortName } from "../actions/page";
 import { groupScenes, markIn, markScene, scenesIn } from "../actions/scenes";
 import { DeleteGroupsModal, EditGroupModal, MassEditGroupsModal, MergeGroupsModal, MoveGroupModal, NewGroupModal } from "./modals/groups";
 import { client, countMarked, countScenes, errorText, looseFilter, sceneIds } from "./stash";
@@ -150,6 +150,72 @@ const Item: React.FC<{ k: string; disabled?: boolean; children: React.ReactNode 
   </Dropdown.Item>
 );
 
+/** A group's name in a menu. */
+const capped = (name: string) => (name.length > 20 ? `${name.slice(0, 19).trimEnd()}…` : name);
+
+const NARROW = window.matchMedia("(max-width: 575px)");
+
+/** A phone: the two menus don't fit beside each other. */
+function useNarrow(): boolean {
+  const [narrow, setNarrow] = useState(NARROW.matches);
+  useEffect(() => {
+    const l = () => setNarrow(NARROW.matches);
+    NARROW.addEventListener("change", l);
+    return () => NARROW.removeEventListener("change", l);
+  }, []);
+  return narrow;
+}
+
+/** Several menus behind one button: pick the menu first, then the item. */
+const NestedMenu: React.FC<{ id: string; text: string; onSelect: (k: string | null) => void; onOpen: () => void; menus: [string, React.ReactNode][] }> = ({ id, text, onSelect, onOpen, menus }) => {
+  const [show, setShow] = useState(false);
+  const [at, setAt] = useState<number | null>(null);
+  /** going to another menu: that click would also close it */
+  const going = useRef(false);
+  const go = (to: number | null) => {
+    going.current = true;
+    setTimeout(() => (going.current = false));
+    setAt(to);
+  };
+  return (
+    <Dropdown
+      show={show}
+      onToggle={(o: boolean) => {
+        if (going.current) return;
+        if (o) {
+          setAt(null);
+          onOpen();
+        }
+        setShow(o);
+      }}
+      onSelect={(k: string | null) => {
+        if (k === "back") go(null);
+        else if (k?.startsWith("menu-")) go(Number(k.slice(5)));
+        else onSelect(k);
+      }}
+    >
+      <Dropdown.Toggle variant="info" className="gm-entry" id={id}>
+        <Label text={text} />
+      </Dropdown.Toggle>
+      <Dropdown.Menu className="gm-menu gm-nested bg-secondary text-white" popperConfig={POPPER}>
+        {at === null ? (
+          menus.map(([name], i) => (
+            <Item key={name} k={`menu-${i}`}>
+              {name}
+            </Item>
+          ))
+        ) : (
+          <>
+            <Item k="back">← Back</Item>
+            <Dropdown.Divider />
+            {menus[at][1]}
+          </>
+        )}
+      </Dropdown.Menu>
+    </Dropdown>
+  );
+};
+
 // ---------- Actions: the page with all groups ----------
 export const GroupActionsMenu: React.FC = () => {
   const [open, setOpen] = useState<Open>(null);
@@ -212,6 +278,7 @@ export const ActionsMenu: React.FC<{ main: { id: string; name: string }; sub: { 
   const [all, recountAll] = useCount(loose ? looseFilter(main.id, subs) : count(-1));
   const [marked, recountMarked] = useMarked();
   const ticked = useTicked();
+  const narrow = useNarrow();
   const shown = useShown();
   const narrowed = several.length > 0 || !!shown;
   const place = loose ? looseFilter(main.id, subs) : { groups: { value: several.length ? several : [at.id], modifier: "INCLUDES", depth: -1 } };
@@ -244,69 +311,79 @@ export const ActionsMenu: React.FC<{ main: { id: string; name: string }; sub: { 
   const withTicks = { ...scenes, loose: on.loose, ticked: use, onUsed: clearTicked };
   const none = nothing || all === 0;
   const review = { scope: on.name, onHide: close };
+  const groupText = sub ? "Sub-group Actions" : "Group Actions";
+  const sceneText = ticked.length ? `Scene Actions (${ticked.length})` : "Scene Actions";
+  const recount = () => {
+    recountOwn();
+    recountAll();
+    recountMarked();
+    refind();
+  };
+  const groupItems = (
+    <>
+      <Item k="new">New sub-group</Item>
+      <Item k="edit">{sub ? "Edit sub-group" : "Edit group"} ({capped(shortName(main.name, at.name))})</Item>
+      {!sub && <Item k="mass">Mass-edit groups</Item>}
+      <Item k="move" disabled={!subs.length}>{sub ? "Move sub-group" : "Move a sub-group"}</Item>
+      <Item k="merge" disabled={!subs.length}>{sub ? "Merge sub-group" : "Merge sub-groups"}</Item>
+      <Item k="delete">{sub ? "Delete sub-group" : "Delete groups"}</Item>
+    </>
+  );
+  const sceneItems = (
+    <>
+      <Item k="scenes" disabled={none}>
+        Mass-edit {some(chosen)}
+      </Item>
+      <Item k="movescenes" disabled={none}>
+        Move {some(chosen)}
+      </Item>
+      <Item k="mark" disabled={none}>
+        {chosen.length ? `Mark ${some(chosen)} for moving` : "Mark for moving"}
+      </Item>
+      <Item k="here">Bring scenes here{marked !== null ? ` (${marked} marked)` : ""}</Item>
+      <Dropdown.Divider />
+      {chosen.length || nothing ? (
+        <Item k="reviewall" disabled={nothing}>
+          Review {some(chosen)}
+        </Item>
+      ) : sub ? (
+        <Item k="reviewall" disabled={all === 0}>
+          Review scenes in sub-group{n(all)}
+        </Item>
+      ) : loose ? (
+        <Item k="reviewall" disabled={all === 0}>
+          Review scenes without a sub-group{n(all)}
+        </Item>
+      ) : !subs.length ? (
+        <Item k="reviewall" disabled={all === 0}>
+          Review scenes in group{n(all)}
+        </Item>
+      ) : (
+        <>
+          <Item k="review" disabled={own === 0}>
+            Review scenes in group{n(own)}
+          </Item>
+          <Item k="reviewall" disabled={all === 0}>
+            Review scenes in group and its sub-groups{n(all)}
+          </Item>
+        </>
+      )}
+    </>
+  );
   return (
     <>
-      <Menu
-        id="gm-actions"
-        text={sub ? "Sub-group Actions" : "Group Actions"}
-        onSelect={select}
-      >
-        <Item k="new">New sub-group</Item>
-        <Item k="edit">{sub ? "Edit sub-group" : "Edit group"}</Item>
-        {!sub && <Item k="mass">Mass-edit groups</Item>}
-        <Item k="move" disabled={!subs.length}>{sub ? "Move sub-group" : "Move a sub-group"}</Item>
-        <Item k="merge" disabled={!subs.length}>{sub ? "Merge sub-group" : "Merge sub-groups"}</Item>
-        <Item k="delete">{sub ? "Delete sub-group" : "Delete groups"}</Item>
-      </Menu>
-      <Menu
-        id="gm-view-actions"
-        text={ticked.length ? `Scene Actions (${ticked.length})` : "Scene Actions"}
-        onSelect={select}
-        onOpen={() => {
-          recountOwn();
-          recountAll();
-          recountMarked();
-          refind();
-        }}
-      >
-        <Item k="scenes" disabled={none}>
-          Mass-edit {some(chosen)}
-        </Item>
-        <Item k="movescenes" disabled={none}>
-          Move {some(chosen)}
-        </Item>
-        <Item k="mark" disabled={none}>
-          {chosen.length ? `Mark ${some(chosen)} for moving` : "Mark for moving"}
-        </Item>
-        <Item k="here">Bring scenes here{marked !== null ? ` (${marked} marked)` : ""}</Item>
-        <Dropdown.Divider />
-        {chosen.length || nothing ? (
-          <Item k="reviewall" disabled={nothing}>
-            Review {some(chosen)}
-          </Item>
-        ) : sub ? (
-          <Item k="reviewall" disabled={all === 0}>
-            Review scenes in sub-group{n(all)}
-          </Item>
-        ) : loose ? (
-          <Item k="reviewall" disabled={all === 0}>
-            Review scenes without a sub-group{n(all)}
-          </Item>
-        ) : !subs.length ? (
-          <Item k="reviewall" disabled={all === 0}>
-            Review scenes in group{n(all)}
-          </Item>
-        ) : (
-          <>
-            <Item k="review" disabled={own === 0}>
-              Review scenes in group{n(own)}
-            </Item>
-            <Item k="reviewall" disabled={all === 0}>
-              Review scenes in group and its sub-groups{n(all)}
-            </Item>
-          </>
-        )}
-      </Menu>
+      {narrow ? (
+        <NestedMenu id="gm-all-actions" text="Actions" onSelect={select} onOpen={recount} menus={[[groupText, groupItems], [sceneText, sceneItems]]} />
+      ) : (
+        <>
+          <Menu id="gm-actions" text={groupText} onSelect={select}>
+            {groupItems}
+          </Menu>
+          <Menu id="gm-view-actions" text={sceneText} onSelect={select} onOpen={recount}>
+            {sceneItems}
+          </Menu>
+        </>
+      )}
       {open === "new" && <NewGroupModal parentId={main.id} lockParent onHide={close} onSaved={created} />}
       {open === "edit" && <EditGroupModal groupId={on.id} among={among} onHide={close} onSaved={saved} />}
       {open === "mass" && <MassEditGroupsModal mainId={main.id} onHide={close} />}

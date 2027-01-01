@@ -7,6 +7,9 @@
 .gm-modal .text-danger, .gm-modal .btn-link.text-danger { color: #ffa39e !important; }
 /* Stash caps every dropdown menu at 300px: these only scroll when the window is too low for them */
 .dropdown-menu.gm-menu { max-height: 90vh !important; overflow-x: hidden !important; overflow-y: auto !important; }
+/* one width for all its menus, so it stays in place */
+.gm-menu.gm-nested { width: min(20rem, calc(100vw - 2rem)); }
+.gm-nested .dropdown-item { white-space: normal; }
 .gm-menu .dropdown-divider { border-top-color: rgba(255, 255, 255, 0.25); }
 .gm-menu .dropdown-item.disabled { opacity: 0.45; }
 .gm-menu .dropdown-item:hover:not(.disabled), .gm-menu .dropdown-item:focus:not(.disabled) { background: var(--primary); color: #fff; }

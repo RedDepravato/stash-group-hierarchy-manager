@@ -174,7 +174,7 @@ test("New sub-group: next to the picked one, in the same main group", async ({ p
 test("Another sub-group can be picked in every window", async ({ page, stash }) => {
   await open(page, stash, "Pets/Cats");
   for (const item of ["Move sub-group", "Merge sub-group", "Delete sub-group", "Mass-edit scenes", "Move scenes", "Mark for moving", "Bring scenes here", "Edit sub-group"]) {
-    const d = await menu(page, "Actions", item);
+    const d = await menu(page, item.endsWith("sub-group") ? "Sub-group Actions" : "Scene Actions", item);
     await expect(d.locator(".gm-gs-toggle").first()).toContainText("Pets/Cats");
     await pick(d, 0, "Pets/Dogs");
     if (item === "Mass-edit scenes") await expect(d.locator("tbody tr")).toHaveCount(2);
