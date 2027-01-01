@@ -5397,7 +5397,20 @@
       Menu,
       {
         id: "gm-actions",
-        text: ticked.length ? `Actions (${ticked.length})` : "Actions",
+        text: sub ? "Sub-group Actions" : "Group Actions",
+        onSelect: select
+      },
+      /* @__PURE__ */ react_default.createElement(Item, { k: "new" }, "New sub-group"),
+      /* @__PURE__ */ react_default.createElement(Item, { k: "edit" }, sub ? "Edit sub-group" : "Edit group"),
+      !sub && /* @__PURE__ */ react_default.createElement(Item, { k: "mass" }, "Mass-edit groups"),
+      /* @__PURE__ */ react_default.createElement(Item, { k: "move", disabled: !subs.length }, sub ? "Move sub-group" : "Move a sub-group"),
+      /* @__PURE__ */ react_default.createElement(Item, { k: "merge", disabled: !subs.length }, sub ? "Merge sub-group" : "Merge sub-groups"),
+      /* @__PURE__ */ react_default.createElement(Item, { k: "delete" }, sub ? "Delete sub-group" : "Delete groups")
+    ), /* @__PURE__ */ react_default.createElement(
+      Menu,
+      {
+        id: "gm-view-actions",
+        text: ticked.length ? `Scene Actions (${ticked.length})` : "Scene Actions",
         onSelect: select,
         onOpen: () => {
           recountOwn();
@@ -5406,13 +5419,6 @@
           refind();
         }
       },
-      /* @__PURE__ */ react_default.createElement(Item, { k: "new" }, "New sub-group"),
-      /* @__PURE__ */ react_default.createElement(Item, { k: "edit" }, sub ? "Edit sub-group" : "Edit group"),
-      !sub && /* @__PURE__ */ react_default.createElement(Item, { k: "mass" }, "Mass-edit groups"),
-      /* @__PURE__ */ react_default.createElement(Item, { k: "move", disabled: !subs.length }, sub ? "Move sub-group" : "Move a sub-group"),
-      /* @__PURE__ */ react_default.createElement(Item, { k: "merge", disabled: !subs.length }, sub ? "Merge sub-group" : "Merge sub-groups"),
-      /* @__PURE__ */ react_default.createElement(Item, { k: "delete" }, sub ? "Delete sub-group" : "Delete groups"),
-      /* @__PURE__ */ react_default.createElement(Dropdown.Divider, null),
       /* @__PURE__ */ react_default.createElement(Item, { k: "scenes", disabled: none2 }, "Mass-edit ", some2(chosen)),
       /* @__PURE__ */ react_default.createElement(Item, { k: "movescenes", disabled: none2 }, "Move ", some2(chosen)),
       /* @__PURE__ */ react_default.createElement(Item, { k: "mark", disabled: none2 }, chosen.length ? `Mark ${some2(chosen)} for moving` : "Mark for moving"),
@@ -5433,7 +5439,7 @@
         (e) => toast(errorText(e), true)
       );
     };
-    return /* @__PURE__ */ react_default.createElement(Mount, { selector: ".scene-tabs > div:first-child", className: "gm-scene-button" }, /* @__PURE__ */ react_default.createElement(Menu, { id: "gm-scene-actions", text: "Actions", onSelect: select, onOpen: recount }, /* @__PURE__ */ react_default.createElement(Item, { k: "manage" }, "Manage group(s)"), /* @__PURE__ */ react_default.createElement(Item, { k: "move" }, "Move scene"), /* @__PURE__ */ react_default.createElement(Item, { k: "mark", disabled: marked }, marked ? "Marked for moving" : "Mark for moving")), open === "manage" && /* @__PURE__ */ react_default.createElement(SceneGroupsModal, { sceneId: scene2.id, onHide: close }), open === "move" && /* @__PURE__ */ react_default.createElement(MoveSceneModal, { sceneId: scene2.id, onHide: close }));
+    return /* @__PURE__ */ react_default.createElement(Mount, { selector: ".scene-tabs > div:first-child", className: "gm-scene-button" }, /* @__PURE__ */ react_default.createElement(Menu, { id: "gm-scene-actions", text: "Scene Actions", onSelect: select, onOpen: recount }, /* @__PURE__ */ react_default.createElement(Item, { k: "manage" }, "Manage group(s)"), /* @__PURE__ */ react_default.createElement(Item, { k: "move" }, "Move scene"), /* @__PURE__ */ react_default.createElement(Item, { k: "mark", disabled: marked }, marked ? "Marked for moving" : "Mark for moving")), open === "manage" && /* @__PURE__ */ react_default.createElement(SceneGroupsModal, { sceneId: scene2.id, onHide: close }), open === "move" && /* @__PURE__ */ react_default.createElement(MoveSceneModal, { sceneId: scene2.id, onHide: close }));
   };
 
   // src/actions/settings.ts
@@ -5706,10 +5712,9 @@
 
   // src/ui/components/SubsList.tsx
   var EDGE = 8;
-  var SubsList = ({ toggle, children }) => {
+  var SubsList = ({ off, toggle, children }) => {
     const box = useRef(null);
     const list = useRef(null);
-    const open = useRef(false);
     const place = (wide) => {
       const el2 = list.current;
       const more = el2.lastElementChild;
@@ -5757,36 +5762,142 @@
       el2.style.left = `${Math.max(EDGE, Math.min(x, page - EDGE - width)) - at.left}px`;
       el2.style.top = `${y - at.top}px`;
     };
-    const enter = () => {
-      if (open.current) return;
-      open.current = true;
-      place(false);
-    };
     return /* @__PURE__ */ react_default.createElement(
       "div",
       {
         ref: box,
         className: "gm-main-more",
-        onMouseEnter: enter,
-        onFocus: enter,
-        onMouseLeave: () => open.current = box.current.contains(document.activeElement),
-        onBlur: (e) => open.current = box.current.contains(e.relatedTarget) || box.current.matches(":hover")
+        onPointerEnter: (e) => {
+          if (off || e.pointerType !== "mouse") return;
+          list.current.classList.add("gm-show");
+          place(false);
+        },
+        onPointerLeave: () => list.current?.classList.remove("gm-show")
       },
       toggle,
-      /* @__PURE__ */ react_default.createElement("div", { ref: list, className: "gm-finder gm-main-subs" }, children, /* @__PURE__ */ react_default.createElement(
-        "button",
-        {
-          type: "button",
-          className: "gm-chip gm-chip-more",
-          onClick: (e) => {
-            const next = list.current.querySelector("[hidden]");
-            place(true);
-            if (e.detail === 0) next?.focus({ preventScroll: true });
-          }
-        }
-      ))
+      !off && /* @__PURE__ */ react_default.createElement("div", { ref: list, className: "gm-finder gm-main-subs" }, children, /* @__PURE__ */ react_default.createElement("button", { type: "button", className: "gm-chip gm-chip-more", onClick: () => place(true) }))
     );
   };
+
+  // src/ui/masonry.ts
+  function placeCards(cards, columns, gap, bottom, keep = /* @__PURE__ */ new Map()) {
+    const ends = Array(columns).fill(0);
+    const places = cards.map((c, i) => {
+      const own = i % columns;
+      const row = cards.slice(i - own, i - own + columns);
+      const height = Math.max(...row.map((x) => x.height)) + c.extra;
+      let column = keep.get(c.id) ?? own;
+      if (!keep.has(c.id) && ends[own] + height > bottom) {
+        const best = Math.min(...ends);
+        if (ends[own] - best > 1) column = ends.indexOf(best);
+      }
+      const y = ends[column];
+      ends[column] = y + height + gap;
+      return { column, y };
+    });
+    return { places, height: Math.max(0, ...ends.map((e) => e - gap)) };
+  }
+
+  // src/ui/useCards.ts
+  var MS = 150;
+  function useCards() {
+    const ref2 = useRef(null);
+    const now = useRef(/* @__PURE__ */ new Map());
+    const click = useRef(null);
+    const size = useRef("");
+    const last = useRef("");
+    const ending = useRef(0);
+    const place = () => {
+      const el2 = ref2.current;
+      if (!el2) return;
+      const style = getComputedStyle(el2);
+      const widths = style.gridTemplateColumns.split(" ").map(parseFloat);
+      const gapX = parseFloat(style.columnGap), gapY = parseFloat(style.rowGap);
+      const els = [...el2.children];
+      els.forEach((c) => c.style.width = `${widths[0]}px`);
+      const cards = els.map((c) => {
+        const grow = c.querySelector(".gm-main-grow");
+        return {
+          id: c.dataset.id,
+          height: c.firstElementChild.getBoundingClientRect().height + c.offsetHeight - c.clientHeight,
+          extra: grow?.classList.contains("gm-main-open") ? grow.firstElementChild.getBoundingClientRect().height : 0
+        };
+      });
+      const key = JSON.stringify([el2.clientWidth, window.innerHeight, cards]);
+      if (key === last.current) return void (click.current = null);
+      last.current = key;
+      const at = click.current ? cards.findIndex((c) => c.id === click.current) : -1;
+      const keep = new Map(cards.slice(0, at + 1).flatMap((c) => now.current.has(c.id) ? [[c.id, now.current.get(c.id)]] : []));
+      const under = parseFloat(getComputedStyle(el2.parentElement).paddingBottom) || 0;
+      const bottom = window.innerHeight - (el2.getBoundingClientRect().top + window.scrollY) - under;
+      const { places, height } = placeCards(cards, widths.length, gapY, bottom, keep);
+      if (at >= 0) {
+        window.clearTimeout(ending.current);
+        ending.current = window.setTimeout(() => el2.classList.remove("gm-moving"), MS + 50);
+      } else if (size.current !== `${el2.clientWidth}x${window.innerHeight}`) el2.classList.remove("gm-moving");
+      size.current = `${el2.clientWidth}x${window.innerHeight}`;
+      els.forEach((c, i) => {
+        c.style.transform = `translate(${places[i].column * (widths[0] + gapX)}px, ${places[i].y}px)`;
+        const grow = c.querySelector(".gm-main-grow");
+        if (grow) grow.style.height = `${cards[i].extra}px`;
+      });
+      el2.style.height = `${height}px`;
+      now.current = new Map(cards.map((c, i) => [c.id, places[i].column]));
+      click.current = null;
+    };
+    const latest = useRef(place);
+    latest.current = place;
+    useLayoutEffect(place);
+    useEffect(() => {
+      let width = ref2.current?.clientWidth ?? 0, narrowed = 0;
+      const again = () => {
+        if (!ref2.current || size.current === `${ref2.current.clientWidth}x${window.innerHeight}`) return;
+        const wider = ref2.current.clientWidth - width;
+        if (wider > 0 && wider <= 20 && Date.now() - narrowed < 500) return;
+        if (wider < 0) narrowed = Date.now();
+        width = ref2.current.clientWidth;
+        latest.current();
+      };
+      const ro = new ResizeObserver(again);
+      if (ref2.current) ro.observe(ref2.current);
+      window.addEventListener("resize", again);
+      return () => {
+        ro.disconnect();
+        window.removeEventListener("resize", again);
+        window.clearTimeout(ending.current);
+      };
+    }, []);
+    return {
+      ref: ref2,
+      clicked: (id) => {
+        click.current = id;
+        ref2.current?.classList.add("gm-moving");
+      }
+    };
+  }
+
+  // src/ui/openCards.ts
+  var KEY = "gm-open-cards";
+  function savedOpen() {
+    try {
+      const v = JSON.parse(localStorage.getItem(KEY) ?? "[]");
+      return v === "all" ? v : Array.isArray(v) ? v.map(String) : [];
+    } catch {
+      return [];
+    }
+  }
+  function saveOpen(v) {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(v));
+    } catch {
+    }
+  }
+  var isOpen = (v, id) => v === "all" || v.includes(id);
+  function toggleCard(v, id, ids2) {
+    if (isOpen(v, id)) return ids2.filter((x) => x !== id && isOpen(v, x));
+    const next = ids2.filter((x) => x === id || isOpen(v, x));
+    return next.length === ids2.length ? "all" : next;
+  }
 
   // src/ui/sizes.ts
   var KEYS = { groups: "gm-size-groups", scenes: "gm-size-scenes" };
@@ -5832,6 +5943,8 @@
     const all = useGroups();
     const [size, setSize] = useState(() => savedSize("groups"));
     const [q, setQ] = useState("");
+    const [open, setOpen] = useState(savedOpen);
+    const [peek, setPeek] = useState([]);
     const view = all && at ? resolvePage(all, at) : null;
     useEffect(() => {
       if (at && view && at.id !== view.main) history.replace(pageUrl(view.main, view.subs) + search);
@@ -5839,12 +5952,24 @@
     const { LoadingIndicator } = PluginApi.components;
     if (!all) return /* @__PURE__ */ react_default.createElement(LoadingIndicator, null);
     const mains2 = all.filter(isMain).sort(by);
+    const withSubs = mains2.filter((m) => subsOf2(all, m.id).length).map((m) => m.id);
+    const words = q.trim().toLocaleLowerCase();
     const main = view && all.find((g) => g.id === view.main);
     const picked = view?.subs ?? [];
     const loose = !!view?.loose;
     const names = picked.map((id) => all.find((g) => g.id === id)).filter((g) => !!g);
+    const openCards = (v) => {
+      setOpen(v);
+      saveOpen(v);
+    };
     const about = names.length === 1 ? names[0].synopsis : names.length || loose ? null : main?.synopsis;
-    return /* @__PURE__ */ react_default.createElement("div", { className: "gm-page", onInput: keepSize }, /* @__PURE__ */ react_default.createElement("div", { className: "gm-page-bar" }, main && /* @__PURE__ */ react_default.createElement("h2", null, /* @__PURE__ */ react_default.createElement(Link, { to: PAGE }, "All groups"), " \u203A ", picked.length || loose ? /* @__PURE__ */ react_default.createElement(Link, { to: pageUrl(main.id) }, main.name) : main.name, names.length > 0 && /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, " \u203A ", names.map((g) => shortName(main.name, g.name)).join(", ")), loose && /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, " \u203A ", MAIN_ONLY)), !at && /* @__PURE__ */ react_default.createElement("input", { type: "search", className: "form-control text-input gm-search", placeholder: "Search", "aria-label": "Search groups", value: q, onChange: (e) => setQ(e.target.value) }), !at && /* @__PURE__ */ react_default.createElement(SizeSlider, { size, onChange: setSize }), main ? /* @__PURE__ */ react_default.createElement(ActionsMenu, { main, sub: names.length === 1 ? names[0] : null, subs: subsOf2(all, main.id).map((g) => g.id), several: picked.length > 1 ? picked : [], loose }) : !at && /* @__PURE__ */ react_default.createElement(GroupActionsMenu, null)), about && /* @__PURE__ */ react_default.createElement("p", { className: "gm-about" }, about), at && !main && /* @__PURE__ */ react_default.createElement("p", null, "No group with id ", at.id, "."), main ? /* @__PURE__ */ react_default.createElement(GroupView, { all, main, picked: loose ? [LOOSE] : picked }) : !at && /* @__PURE__ */ react_default.createElement(MainTiles, { all, mains: mains2, size, q: q.trim().toLocaleLowerCase() }));
+    return /* @__PURE__ */ react_default.createElement("div", { className: "gm-page", onInput: keepSize }, /* @__PURE__ */ react_default.createElement("div", { className: "gm-page-bar" }, main && /* @__PURE__ */ react_default.createElement("h2", null, /* @__PURE__ */ react_default.createElement(Link, { to: PAGE }, "All groups"), " \u203A ", picked.length || loose ? /* @__PURE__ */ react_default.createElement(Link, { to: pageUrl(main.id) }, main.name) : main.name, names.length > 0 && /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, " \u203A ", names.map((g) => shortName(main.name, g.name)).join(", ")), loose && /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, " \u203A ", MAIN_ONLY)), !at && /* @__PURE__ */ react_default.createElement("input", { type: "search", className: "form-control text-input gm-search", placeholder: "Search", "aria-label": "Search groups", value: q, onChange: (e) => {
+      setQ(e.target.value);
+      setPeek([]);
+    } }), !at && withSubs.length > 0 && /* @__PURE__ */ react_default.createElement("label", { className: "gm-show-subs" }, /* @__PURE__ */ react_default.createElement("input", { type: "checkbox", checked: withSubs.every((id) => isOpen(open, id)), onChange: (e) => {
+      openCards(e.target.checked ? "all" : []);
+      setPeek(e.target.checked ? "all" : []);
+    } }), " Show sub-groups"), !at && /* @__PURE__ */ react_default.createElement(SizeSlider, { size, onChange: setSize }), main ? /* @__PURE__ */ react_default.createElement(ActionsMenu, { main, sub: names.length === 1 ? names[0] : null, subs: subsOf2(all, main.id).map((g) => g.id), several: picked.length > 1 ? picked : [], loose }) : !at && /* @__PURE__ */ react_default.createElement(GroupActionsMenu, null)), about && /* @__PURE__ */ react_default.createElement("p", { className: "gm-about" }, about), at && !main && /* @__PURE__ */ react_default.createElement("p", null, "No group with id ", at.id, "."), main ? /* @__PURE__ */ react_default.createElement(GroupView, { all, main, picked: loose ? [LOOSE] : picked }) : !at && /* @__PURE__ */ react_default.createElement(MainTiles, { all, mains: mains2, size, q: words, open, peek, onToggle: (id, searching) => searching ? setPeek(toggleCard(peek, id, withSubs)) : openCards(toggleCard(open, id, withSubs)) }));
   };
   var MAIN_ONLY = "Scenes in main group only";
   var keepSize = (e) => {
@@ -5867,21 +5992,39 @@
     }
   ));
   var WIDTHS = ["11.5rem", "16rem", "21rem", "26.5rem"];
-  var MainTiles = ({ all, mains: mains2, size, q }) => {
+  var MainTiles = ({ all, mains: mains2, size, q, open, peek, onToggle }) => {
     const { Link } = PluginApi.libraries.ReactRouterDOM;
     const found = (m) => q ? subsOf2(all, m.id).filter((s) => shortName(m.name, s.name).toLocaleLowerCase().includes(q)) : [];
     const list = mains2.filter((m) => !q || m.name.toLocaleLowerCase().includes(q) || found(m).length);
-    if (!list.length && q) return /* @__PURE__ */ react_default.createElement("p", { className: "gm-no-scenes" }, "No groups");
-    return /* @__PURE__ */ react_default.createElement("div", { className: "gm-mains", style: { "--gm-size": WIDTHS[size] } }, list.map((m) => {
-      const n = subsOf2(all, m.id).length;
-      return /* @__PURE__ */ react_default.createElement("div", { key: m.id, className: "gm-main card group-card" }, /* @__PURE__ */ react_default.createElement(Link, { to: pageUrl(m.id), className: "gm-main-link" }, m.front_image_path && /* @__PURE__ */ react_default.createElement("img", { src: m.front_image_path, alt: "" })), /* @__PURE__ */ react_default.createElement("div", { className: "gm-main-text" }, /* @__PURE__ */ react_default.createElement(Link, { to: pageUrl(m.id), className: "gm-main-link" }, /* @__PURE__ */ react_default.createElement("b", null, m.name), /* @__PURE__ */ react_default.createElement("span", null, m.scene_count, " ", m.scene_count === 1 ? "scene" : "scenes", ` \u2022 ${n === 0 ? "No sub-groups" : `${n} ${n === 1 ? "sub-group" : "sub-groups"}`}`)), n > 0 && /* @__PURE__ */ react_default.createElement(
+    const { ref: ref2, clicked } = useCards();
+    return /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, !list.length && q && /* @__PURE__ */ react_default.createElement("p", { className: "gm-no-scenes" }, "No groups"), /* @__PURE__ */ react_default.createElement("div", { ref: ref2, className: "gm-mains", style: { "--gm-size": WIDTHS[size] } }, list.map((m) => {
+      const subs = topSubs(subsOf2(all, m.id));
+      const n = subs.length;
+      const hits = found(m);
+      const full = n > 0 && isOpen(hits.length ? peek : open, m.id);
+      const pills = (gs) => gs.map((s) => /* @__PURE__ */ react_default.createElement(Link, { key: s.id, to: pageUrl(s.id), className: "gm-chip" }, shortName(m.name, s.name)));
+      return /* @__PURE__ */ react_default.createElement("div", { key: m.id, "data-id": m.id, className: "gm-main card group-card" }, /* @__PURE__ */ react_default.createElement("div", { className: "gm-main-head" }, /* @__PURE__ */ react_default.createElement(Link, { to: pageUrl(m.id), className: "gm-main-link" }, m.front_image_path && /* @__PURE__ */ react_default.createElement("img", { src: m.front_image_path, alt: "" })), /* @__PURE__ */ react_default.createElement("div", { className: "gm-main-text" }, /* @__PURE__ */ react_default.createElement(Link, { to: pageUrl(m.id), className: "gm-main-link" }, /* @__PURE__ */ react_default.createElement("b", null, m.name), /* @__PURE__ */ react_default.createElement("span", null, m.scene_count, " ", m.scene_count === 1 ? "scene" : "scenes", ` \u2022 ${n === 0 ? "No sub-groups" : `${n} ${n === 1 ? "sub-group" : "sub-groups"}`}`)), n > 0 && /* @__PURE__ */ react_default.createElement(
         SubsList,
         {
-          toggle: /* @__PURE__ */ react_default.createElement("button", { type: "button", className: "btn btn-secondary btn-sm gm-main-caret", "aria-label": `Sub-groups of ${m.name}` }, /* @__PURE__ */ react_default.createElement(FontAwesomeIcon, { icon: PluginApi.libraries.FontAwesomeSolid.faCaretDown }))
+          off: full,
+          toggle: /* @__PURE__ */ react_default.createElement(
+            "button",
+            {
+              type: "button",
+              className: "btn btn-secondary btn-sm gm-main-caret",
+              "aria-label": `Sub-groups of ${m.name}`,
+              "aria-expanded": full,
+              onClick: () => {
+                clicked(m.id);
+                onToggle(m.id, hits.length > 0);
+              }
+            },
+            /* @__PURE__ */ react_default.createElement(FontAwesomeIcon, { icon: PluginApi.libraries.FontAwesomeSolid[full ? "faCaretUp" : "faCaretDown"] })
+          )
         },
-        topSubs(subsOf2(all, m.id)).map((s) => /* @__PURE__ */ react_default.createElement(Link, { key: s.id, to: pageUrl(s.id), className: "gm-chip" }, shortName(m.name, s.name)))
-      )), q && found(m).length > 0 && /* @__PURE__ */ react_default.createElement("div", { className: "gm-finder gm-found" }, found(m).map((s) => /* @__PURE__ */ react_default.createElement(Link, { key: s.id, to: pageUrl(s.id), className: "gm-chip" }, shortName(m.name, s.name)))));
-    }));
+        pills(subs)
+      ))), n > 0 && /* @__PURE__ */ react_default.createElement("div", { className: full || hits.length ? "gm-main-grow gm-main-open" : "gm-main-grow" }, /* @__PURE__ */ react_default.createElement("div", { className: full || !hits.length ? "gm-finder gm-main-all" : "gm-finder gm-found" }, pills(full || !hits.length ? subs : hits))));
+    })));
   };
   var topSubs = (subs) => [...subs].sort((a, b) => b.scene_count - a.scene_count || by(a, b));
   var refocus = null;
@@ -5895,11 +6038,11 @@
     const loose = picked.includes(LOOSE);
     const looseCount = useSceneCount(loose ? looseFilter(main.id, subs.map((s) => s.id)) : null);
     const shown2 = picked.length && !loose ? all.filter((g) => picked.includes(g.id)) : [main];
-    const allView = !picked.length && subs.length > 0;
+    const named = loose || picked.length === 1 ? [] : subs.filter((s) => !picked.length || picked.includes(s.id));
     useEffect(() => {
-      setCardSubs(allView ? { main: main.id, subs: new Map(subs.map((s) => [s.id, shortName(main.name, s.name)])) } : null);
+      setCardSubs(named.length ? { main: main.id, subs: new Map(named.map((s) => [s.id, shortName(main.name, s.name)])) } : null);
       return () => setCardSubs(null);
-    }, [main.id, allView, subs.map((s) => s.id + s.name).join()]);
+    }, [main.id, named.map((s) => s.id + s.name).join()]);
     const go = (id) => (e) => {
       e.preventDefault();
       refocus = e.detail === 0 ? { pill: id ?? "all", until: Date.now() + 3e3 } : null;
@@ -5988,6 +6131,9 @@
     const result = args[args.length - 1];
     return /* @__PURE__ */ react_default.createElement(react_default.Fragment, null, /* @__PURE__ */ react_default.createElement(CardSubs, { key: "gm-card-subs", scene: props.scene }), result);
   });
+  patch.before("SceneCard.Popovers", (props) => [
+    window.location.pathname.includes(PAGE) ? { ...props, scene: { ...props.scene, groups: [] } } : props
+  ]);
   patch.after("FilteredSceneList", (...args) => {
     const props = args[0];
     const result = args[args.length - 1];

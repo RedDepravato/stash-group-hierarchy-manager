@@ -9,6 +9,8 @@ import { LOOSE, PAGE, pageUrl, parsePage, pickSub, resolvePage, shortName, type 
 import { ActionsMenu, GroupActionsMenu, Mount, POPPER } from "./menus";
 import { SubsList } from "./components/SubsList";
 import { SetupModal } from "./modals/setup";
+import { useCards } from "./useCards";
+import { isOpen, saveOpen, savedOpen, toggleCard, type OpenCards } from "./openCards";
 import { compare } from "../model/names";
 import { noScenes } from "../model/messages";
 import { NORMAL, savedSize, saveSize } from "./sizes";
@@ -51,6 +53,9 @@ export const GroupManagerPage: React.FC = () => {
   const all = useGroups();
   const [size, setSize] = useState(() => savedSize("groups"));
   const [q, setQ] = useState("");
+  const [open, setOpen] = useState(savedOpen);
+  /** opened while searching, when a card shows only the sub-groups found: not saved */
+  const [peek, setPeek] = useState<OpenCards>([]);
   const view = all && at ? resolvePage(all, at) : null;
   // a sub-group's own address becomes its main group's, with it picked
   useEffect(() => {
@@ -59,11 +64,17 @@ export const GroupManagerPage: React.FC = () => {
   const { LoadingIndicator } = PluginApi.components;
   if (!all) return <LoadingIndicator />;
   const mains = all.filter(isMain).sort(by);
+  const withSubs = mains.filter((m) => subsOf(all, m.id).length).map((m) => m.id);
+  const words = q.trim().toLocaleLowerCase();
   const main = view && all.find((g) => g.id === view.main);
   const picked = view?.subs ?? [];
   const loose = !!view?.loose;
   const names = picked.map((id) => all.find((g) => g.id === id)).filter((g): g is G => !!g);
   /** the description of the one group the page is about */
+  const openCards = (v: OpenCards) => {
+    setOpen(v);
+    saveOpen(v);
+  };
   const about = names.length === 1 ? names[0].synopsis : names.length || loose ? null : main?.synopsis;
   return (
     <div className="gm-page" onInput={keepSize}>
@@ -75,7 +86,18 @@ export const GroupManagerPage: React.FC = () => {
             {loose && <> › {MAIN_ONLY}</>}
           </h2>
         )}
-        {!at && <input type="search" className="form-control text-input gm-search" placeholder="Search" aria-label="Search groups" value={q} onChange={(e) => setQ(e.target.value)} />}
+        {!at && <input type="search" className="form-control text-input gm-search" placeholder="Search" aria-label="Search groups" value={q} onChange={(e) => {
+          setQ(e.target.value);
+          setPeek([]);
+        }} />}
+        {!at && withSubs.length > 0 && (
+          <label className="gm-show-subs">
+            <input type="checkbox" checked={withSubs.every((id) => isOpen(open, id))} onChange={(e) => {
+              openCards(e.target.checked ? "all" : []);
+              setPeek(e.target.checked ? "all" : []);
+            }} /> Show sub-groups
+          </label>
+        )}
         {!at && <SizeSlider size={size} onChange={setSize} />}
         {main ? (
           <ActionsMenu main={main} sub={names.length === 1 ? names[0] : null} subs={subsOf(all, main.id).map((g) => g.id)} several={picked.length > 1 ? picked : []} loose={loose} />
@@ -85,7 +107,7 @@ export const GroupManagerPage: React.FC = () => {
       </div>
       {about && <p className="gm-about">{about}</p>}
       {at && !main && <p>No group with id {at.id}.</p>}
-      {main ? <GroupView all={all} main={main} picked={loose ? [LOOSE] : picked} /> : !at && <MainTiles all={all} mains={mains} size={size} q={q.trim().toLocaleLowerCase()} />}
+      {main ? <GroupView all={all} main={main} picked={loose ? [LOOSE] : picked} /> : !at && <MainTiles all={all} mains={mains} size={size} q={words} open={open} peek={peek} onToggle={(id, searching) => (searching ? setPeek(toggleCard(peek, id, withSubs)) : openCards(toggleCard(open, id, withSubs)))} />}
     </div>
   );
 };
@@ -120,57 +142,73 @@ const SizeSlider: React.FC<{ size: number; onChange: (size: number) => void }> =
 /** The least width of a main group's card per size, they grow to fill the row. */
 const WIDTHS = ["11.5rem", "16rem", "21rem", "26.5rem"];
 
-const MainTiles: React.FC<{ all: G[]; mains: G[]; size: number; q: string }> = ({ all, mains, size, q }) => {
+const MainTiles: React.FC<{ all: G[]; mains: G[]; size: number; q: string; open: OpenCards; peek: OpenCards; onToggle: (id: string, searching: boolean) => void }> = ({ all, mains, size, q, open, peek, onToggle }) => {
   const { Link } = PluginApi.libraries.ReactRouterDOM;
   const found = (m: G) => (q ? subsOf(all, m.id).filter((s) => shortName(m.name, s.name).toLocaleLowerCase().includes(q)) : []);
   const list = mains.filter((m) => !q || m.name.toLocaleLowerCase().includes(q) || found(m).length);
-  if (!list.length && q) return <p className="gm-no-scenes">No groups</p>;
+  const { ref, clicked } = useCards();
   return (
-    <div className="gm-mains" style={{ "--gm-size": WIDTHS[size] } as React.CSSProperties}>
-      {list.map((m) => {
-        const n = subsOf(all, m.id).length;
-        return (
-          <div key={m.id} className="gm-main card group-card">
-            <Link to={pageUrl(m.id)} className="gm-main-link">
-              {m.front_image_path && <img src={m.front_image_path} alt="" />}
-            </Link>
-            <div className="gm-main-text">
-              <Link to={pageUrl(m.id)} className="gm-main-link">
-                <b>{m.name}</b>
-                <span>
-                  {m.scene_count} {m.scene_count === 1 ? "scene" : "scenes"}
-                  {` • ${n === 0 ? "No sub-groups" : `${n} ${n === 1 ? "sub-group" : "sub-groups"}`}`}
-                </span>
+    <>
+      {!list.length && q && <p className="gm-no-scenes">No groups</p>}
+      <div ref={ref} className="gm-mains" style={{ "--gm-size": WIDTHS[size] } as React.CSSProperties}>
+        {list.map((m) => {
+          const subs = topSubs(subsOf(all, m.id));
+          const n = subs.length;
+          const hits = found(m);
+          const full = n > 0 && isOpen(hits.length ? peek : open, m.id);
+          const pills = (gs: G[]) =>
+            gs.map((s) => (
+              <Link key={s.id} to={pageUrl(s.id)} className="gm-chip">
+                {shortName(m.name, s.name)}
               </Link>
+            ));
+          return (
+            <div key={m.id} data-id={m.id} className="gm-main card group-card">
+              <div className="gm-main-head">
+                <Link to={pageUrl(m.id)} className="gm-main-link">
+                  {m.front_image_path && <img src={m.front_image_path} alt="" />}
+                </Link>
+                <div className="gm-main-text">
+                  <Link to={pageUrl(m.id)} className="gm-main-link">
+                    <b>{m.name}</b>
+                    <span>
+                      {m.scene_count} {m.scene_count === 1 ? "scene" : "scenes"}
+                      {` • ${n === 0 ? "No sub-groups" : `${n} ${n === 1 ? "sub-group" : "sub-groups"}`}`}
+                    </span>
+                  </Link>
+                  {n > 0 && (
+                    <SubsList
+                      off={full}
+                      toggle={
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm gm-main-caret"
+                          aria-label={`Sub-groups of ${m.name}`}
+                          aria-expanded={full}
+                          onClick={() => {
+                            clicked(m.id);
+                            onToggle(m.id, hits.length > 0);
+                          }}
+                        >
+                          <FontAwesomeIcon icon={PluginApi.libraries.FontAwesomeSolid[full ? "faCaretUp" : "faCaretDown"]} />
+                        </button>
+                      }
+                    >
+                      {pills(subs)}
+                    </SubsList>
+                  )}
+                </div>
+              </div>
               {n > 0 && (
-                <SubsList
-                  toggle={
-                    <button type="button" className="btn btn-secondary btn-sm gm-main-caret" aria-label={`Sub-groups of ${m.name}`}>
-                      <FontAwesomeIcon icon={PluginApi.libraries.FontAwesomeSolid.faCaretDown} />
-                    </button>
-                  }
-                >
-                  {topSubs(subsOf(all, m.id)).map((s) => (
-                    <Link key={s.id} to={pageUrl(s.id)} className="gm-chip">
-                      {shortName(m.name, s.name)}
-                    </Link>
-                  ))}
-                </SubsList>
+                <div className={full || hits.length ? "gm-main-grow gm-main-open" : "gm-main-grow"}>
+                  <div className={full || !hits.length ? "gm-finder gm-main-all" : "gm-finder gm-found"}>{pills(full || !hits.length ? subs : hits)}</div>
+                </div>
               )}
             </div>
-            {q && found(m).length > 0 && (
-              <div className="gm-finder gm-found">
-                {found(m).map((s) => (
-                  <Link key={s.id} to={pageUrl(s.id)} className="gm-chip">
-                    {shortName(m.name, s.name)}
-                  </Link>
-                ))}
-              </div>
-            )}
-          </div>
-        );
-      })}
-    </div>
+          );
+        })}
+      </div>
+    </>
   );
 };
 
@@ -190,11 +228,12 @@ const GroupView: React.FC<{ all: G[]; main: G; picked: string[] }> = ({ all, mai
   const loose = picked.includes(LOOSE);
   const looseCount = useSceneCount(loose ? looseFilter(main.id, subs.map((s) => s.id)) : null);
   const shown = picked.length && !loose ? all.filter((g) => picked.includes(g.id)) : [main];
-  const allView = !picked.length && subs.length > 0;
+  /** the sub-groups to name on the scene cards: with one picked it's obvious */
+  const named = loose || picked.length === 1 ? [] : subs.filter((s) => !picked.length || picked.includes(s.id));
   useEffect(() => {
-    setCardSubs(allView ? { main: main.id, subs: new Map(subs.map((s) => [s.id, shortName(main.name, s.name)])) } : null);
+    setCardSubs(named.length ? { main: main.id, subs: new Map(named.map((s) => [s.id, shortName(main.name, s.name)])) } : null);
     return () => setCardSubs(null);
-  }, [main.id, allView, subs.map((s) => s.id + s.name).join()]);
+  }, [main.id, named.map((s) => s.id + s.name).join()]);
   const go = (id: string | null) => (e: React.MouseEvent) => {
     e.preventDefault();
     // detail 0: with the keyboard. Stash draws its list anew, and the pills with it

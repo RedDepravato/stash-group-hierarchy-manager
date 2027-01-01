@@ -42,8 +42,8 @@ test("Chips pick sub-groups, and the address keeps them", async ({ page, stash }
   await chip("Cats (1)").click({ modifiers: ["Shift"] });
   await expect(cards).toHaveCount(3);
   await expect(page).toHaveURL(new RegExp(`/group-manager/${pets}/${dogs},${cats}(\\?|$)`));
-  // two sub-groups: Actions is about the main group
-  await page.locator(".gm-entry", { hasText: /Actions$/ }).click();
+  // two sub-groups: Group Actions is about the main group
+  await page.locator(".gm-entry", { hasText: /^Group Actions$/ }).click();
   await expect(page.locator(".gm-menu.show").getByText("Edit group", { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.locator(".gm-band .gm-chip-on")).toHaveText(["Cats (1)", "Dogs (2)"]);
@@ -80,7 +80,7 @@ test("Scenes in main group only: just the main group's own scenes, on the page a
   const cards = page.locator(".scene-card");
   await expect(cards).toHaveCount(1);
   await expect(cards).toContainText("World Map");
-  const d = await menu(page, "Actions", "Move scenes");
+  const d = await menu(page, "Scene Actions", "Move scenes");
   await expect(d.locator(".gm-scene-row")).toHaveCount(1);
   await d.getByRole("checkbox", { name: "World Map" }).check();
   await pick(d, 0, "Travel/Museums");
@@ -118,7 +118,7 @@ test("Search finds main groups and sub-groups", async ({ page, stash }) => {
 });
 
 const item = async (page: Page, text: string) => {
-  await page.locator(".gm-entry", { hasText: /Actions/ }).click();
+  await page.locator(".gm-entry", { hasText: /^Scene Actions/ }).click();
   await expect(page.locator(".gm-menu.show").getByText(text, { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
 };
@@ -128,7 +128,7 @@ test("Actions follow the search: only the scenes the page shows", async ({ page,
   await page.locator(".gm-page .filtered-list-toolbar input").first().fill("beach");
   await expect(page.locator(".scene-card")).toHaveCount(3);
   await item(page, "Mass-edit 3 scenes");
-  const d = await menu(page, "Actions", "Move 3 scenes");
+  const d = await menu(page, "Scene Actions", "Move 3 scenes");
   await expect(d.locator(".gm-scene-row")).toHaveCount(3);
   await expect(d.locator(".gm-here-pills .gm-pill")).toHaveText([/Beach Day/, /Beach Weekend/, /Dog Beach/]);
 });
@@ -137,11 +137,11 @@ test("Actions follow several sub-groups: scenes leave only those", async ({ page
   const url = `/group-manager/${stash.group("Travel").id}/${stash.group("Travel/Beach").id},${stash.group("Travel/Hiking").id}`;
   await page.goto(url);
   const n = await page.locator(".scene-card").first().waitFor().then(() => page.locator(".scene-card").count());
-  await choose(page, "Actions", `Mark ${n} scenes for moving`);
+  await choose(page, "Scene Actions", `Mark ${n} scenes for moving`);
   await expectToast(page, `${n} scenes marked for moving`);
   expect((await stash.marked()).map((m) => m.split(":")[0]).sort()).toEqual(["Travel/Beach", "Travel/Hiking"]);
 
-  const d = await menu(page, "Actions", `Move ${n} scenes`);
+  const d = await menu(page, "Scene Actions", `Move ${n} scenes`);
   await expect(d.locator(".gm-scene-row")).toHaveCount(n);
   await pick(d, 0, "Archive");
   await button(d, "Move").click();

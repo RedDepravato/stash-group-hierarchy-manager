@@ -1,4 +1,4 @@
-// The plugin's Actions menus. Its own page: for all groups, or inside a main group for that one or the one picked sub-group. A scene's page: Actions for that scene.
+// The plugin's Actions menus. Its own page: for all groups, or inside a main group Group Actions (Sub-group Actions with one picked) and Scene Actions. A scene's page: Scene Actions for that scene.
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Dropdown } from "react-bootstrap";
@@ -187,7 +187,7 @@ export const GroupActionsMenu: React.FC = () => {
   );
 };
 
-// ---------- Actions: inside a main group ----------
+// ---------- Group Actions and Scene Actions: inside a main group ----------
 interface Target {
   id: string;
   name: string;
@@ -248,7 +248,19 @@ export const ActionsMenu: React.FC<{ main: { id: string; name: string }; sub: { 
     <>
       <Menu
         id="gm-actions"
-        text={ticked.length ? `Actions (${ticked.length})` : "Actions"}
+        text={sub ? "Sub-group Actions" : "Group Actions"}
+        onSelect={select}
+      >
+        <Item k="new">New sub-group</Item>
+        <Item k="edit">{sub ? "Edit sub-group" : "Edit group"}</Item>
+        {!sub && <Item k="mass">Mass-edit groups</Item>}
+        <Item k="move" disabled={!subs.length}>{sub ? "Move sub-group" : "Move a sub-group"}</Item>
+        <Item k="merge" disabled={!subs.length}>{sub ? "Merge sub-group" : "Merge sub-groups"}</Item>
+        <Item k="delete">{sub ? "Delete sub-group" : "Delete groups"}</Item>
+      </Menu>
+      <Menu
+        id="gm-view-actions"
+        text={ticked.length ? `Scene Actions (${ticked.length})` : "Scene Actions"}
         onSelect={select}
         onOpen={() => {
           recountOwn();
@@ -257,13 +269,6 @@ export const ActionsMenu: React.FC<{ main: { id: string; name: string }; sub: { 
           refind();
         }}
       >
-        <Item k="new">New sub-group</Item>
-        <Item k="edit">{sub ? "Edit sub-group" : "Edit group"}</Item>
-        {!sub && <Item k="mass">Mass-edit groups</Item>}
-        <Item k="move" disabled={!subs.length}>{sub ? "Move sub-group" : "Move a sub-group"}</Item>
-        <Item k="merge" disabled={!subs.length}>{sub ? "Merge sub-group" : "Merge sub-groups"}</Item>
-        <Item k="delete">{sub ? "Delete sub-group" : "Delete groups"}</Item>
-        <Dropdown.Divider />
         <Item k="scenes" disabled={none}>
           Mass-edit {some(chosen)}
         </Item>
@@ -320,7 +325,7 @@ export const ActionsMenu: React.FC<{ main: { id: string; name: string }; sub: { 
   );
 };
 
-// ---------- Actions: a scene's page ----------
+// ---------- Scene Actions: a scene's page ----------
 export const SceneButton: React.FC<{ scene: { id: string } }> = ({ scene }) => {
   const [open, setOpen] = useState<Open>(null);
   /** marked on this page: it will leave all its groups */
@@ -336,7 +341,7 @@ export const SceneButton: React.FC<{ scene: { id: string } }> = ({ scene }) => {
   };
   return (
     <Mount selector=".scene-tabs > div:first-child" className="gm-scene-button">
-      <Menu id="gm-scene-actions" text="Actions" onSelect={select} onOpen={recount}>
+      <Menu id="gm-scene-actions" text="Scene Actions" onSelect={select} onOpen={recount}>
         <Item k="manage">Manage group(s)</Item>
         <Item k="move">Move scene</Item>
         <Item k="mark" disabled={marked}>

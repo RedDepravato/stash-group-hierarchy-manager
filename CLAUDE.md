@@ -27,6 +27,7 @@ What it does and how to install it: `README.md`, short and for users only. Build
 - React, react-bootstrap 1.x (Bootstrap 4), Apollo and Font Awesome 7 come from `window.PluginApi`. `src/shim/` maps the imports to them (esbuild `alias`). Never bundle a second React.
 - Patched: `ScenePage`, `SceneCard.Details` and `MainNavBar.UtilityItems` (after), `MainNavBar.MenuItems` (before, its children are the menu items, keyed by `eventKey`). `register.route` adds the page. The scene header (`.scene-tabs > div:first-child`) and the chip band (after the list's `.pagination-index-container`) can't be patched, so `Mount` in `menus.tsx` portals into them.
 - Ticked scenes: `FilteredSceneList` is patched too, and `ReadTicks` (`src/ui/selection.tsx`) reads the `listSelect` prop of the toolbar Stash draws in it. `onSelectNone` clears them. Its `filter` prop is the search and filter the user set, without the page's group (`useShown`): the scene items are about what the page shows.
+- The main groups' cards are placed by `src/ui/masonry.ts` and `useCards.ts`, not by the CSS grid. The grid only gives the number of columns and their width. The card that was clicked must never move.
 - Long lists are drawn 100 rows at a time (`useGrowing`). Thousands of rows with dropdowns freeze the page.
 - A click on a group in the picker leaves the focus where it was, so Enter still saves the scene.
 - The message after a save is the `say` argument of `saver.run`, with its text from `src/model/messages.ts`.

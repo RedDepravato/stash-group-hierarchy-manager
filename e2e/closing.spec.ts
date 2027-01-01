@@ -25,7 +25,7 @@ test("Unsaved changes: ×, Escape and a click outside ask first, Cancel doesn't"
 
 test("Another sub-group after a change: asks first", async ({ page, stash }) => {
   await open(page, stash, "Pets/Cats");
-  const d = await menu(page, "Actions", "Edit sub-group");
+  const d = await menu(page, "Sub-group Actions", "Edit sub-group");
   await field(d, "Description").fill("Purrs");
   const other = async () => {
     await d.locator(".gm-gs-toggle").first().click();
@@ -88,7 +88,7 @@ test("Merge's confirm step: Back, and the corrected scenes are kept", async ({ p
 
 test("Escape at the empty groups keeps them, and the message still comes", async ({ page, stash }) => {
   await open(page, stash, "Home/DIY");
-  const d = await menu(page, "Actions", "Move scenes");
+  const d = await menu(page, "Scene Actions", "Move scenes");
   await d.getByRole("checkbox", { name: "Shelf Build" }).check();
   await pick(d, 1, "Archive");
   await button(d, "Move").click();
@@ -102,7 +102,7 @@ test("Escape at the empty groups keeps them, and the message still comes", async
 
 test("A group left empty is offered for deletion, and Keep keeps it", async ({ page, stash }) => {
   await page.goto(`/scenes/${stash.scene("Shelf Build").id}`);
-  await choose(page, "Actions", "Manage group(s)");
+  await choose(page, "Scene Actions", "Manage group(s)");
   const d = await dialog(page);
   await chip(d, "Home", "DIY").click();
   await button(d, "Save").click();

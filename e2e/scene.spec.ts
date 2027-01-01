@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
 
 async function manage(page: Page, stash: Stash, clip: string) {
   await page.goto(`/scenes/${stash.scene(clip).id}`);
-  await choose(page, "Actions", "Manage group(s)");
+  await choose(page, "Scene Actions", "Manage group(s)");
   return dialog(page);
 }
 
@@ -54,7 +54,7 @@ test("Manage group(s): + makes a sub-group, + New group a main group", async ({ 
 
 test("Move scene: out of one of its groups, and to a new sub-group", async ({ page, stash }) => {
   await page.goto(`/scenes/${stash.scene("Trail Race").id}`);
-  let d = await menu(page, "Actions", "Move scene");
+  let d = await menu(page, "Scene Actions", "Move scene");
   await expect(button(d, "Move")).toBeDisabled();
   await pick(d, 0, "Sports/Running");
   await pick(d, 1, "Nature");
@@ -63,7 +63,7 @@ test("Move scene: out of one of its groups, and to a new sub-group", async ({ pa
   await stash.load();
   expect(stash.groupsOf("Trail Race")).toEqual(["Nature", "Travel/Mountains"]);
 
-  d = await menu(page, "Actions", "Move scene");
+  d = await menu(page, "Scene Actions", "Move scene");
   await d.locator(".gm-gs-toggle").first().click();
   await d.locator(".gm-gs-menu.show").getByRole("button", { name: "All its groups", exact: true }).click();
   await d.locator(".gm-gs-toggle").nth(1).click();
@@ -77,10 +77,10 @@ test("Move scene: out of one of its groups, and to a new sub-group", async ({ pa
 
 test("Mark for moving: the scene leaves all its groups when it's moved", async ({ page, stash }) => {
   await page.goto(`/scenes/${stash.scene("Gym Warmup").id}`);
-  await choose(page, "Actions", "Mark for moving");
+  await choose(page, "Scene Actions", "Mark for moving");
   await expectToast(page, "1 scene marked for moving");
   await open(page, stash, "Archive");
-  const d = await menu(page, "Actions", "Bring scenes here");
+  const d = await menu(page, "Scene Actions", "Bring scenes here");
   await d.getByRole("checkbox", { name: "Gym Warmup" }).check();
   await button(d, "Move").click();
   await finish(page, d, "Move");

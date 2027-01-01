@@ -1,13 +1,12 @@
-// The arrow on a main group's card with its sub-groups. The list takes the height it needs, down first and then up.
+// The arrow on a main group's card, and its sub-groups while the mouse is on it. The list takes the height it needs, down first and then up.
 // What still doesn't fit is behind "Show 12 remaining sub-groups", which makes the list wider.
 import React, { useRef } from "react";
 
 const EDGE = 8;
 
-export const SubsList: React.FC<{ toggle: React.ReactNode; children: React.ReactNode[] }> = ({ toggle, children }) => {
+export const SubsList: React.FC<{ off: boolean; toggle: React.ReactNode; children: React.ReactNode[] }> = ({ off, toggle, children }) => {
   const box = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const open = useRef(false);
 
   // straight on the page: it has to measure every pill before anything is drawn
   const place = (wide: boolean) => {
@@ -61,34 +60,25 @@ export const SubsList: React.FC<{ toggle: React.ReactNode; children: React.React
     el.style.top = `${y - at.top}px`;
   };
 
-  const enter = () => {
-    if (open.current) return;
-    open.current = true;
-    place(false);
-  };
   return (
     <div
       ref={box}
       className="gm-main-more"
-      onMouseEnter={enter}
-      onFocus={enter}
-      onMouseLeave={() => (open.current = box.current!.contains(document.activeElement))}
-      onBlur={(e) => (open.current = box.current!.contains(e.relatedTarget as Node | null) || box.current!.matches(":hover"))}
+      // after closing the card, the mouse has to leave and come back first
+      onPointerEnter={(e) => {
+        if (off || e.pointerType !== "mouse") return;
+        list.current!.classList.add("gm-show");
+        place(false);
+      }}
+      onPointerLeave={() => list.current?.classList.remove("gm-show")}
     >
       {toggle}
-      <div ref={list} className="gm-finder gm-main-subs">
-        {children}
-        <button
-          type="button"
-          className="gm-chip gm-chip-more"
-          onClick={(e) => {
-            const next = list.current!.querySelector<HTMLElement>("[hidden]");
-            place(true);
-            // with the keyboard: the button is gone, and the list closes without the focus
-            if (e.detail === 0) next?.focus({ preventScroll: true });
-          }}
-        />
-      </div>
+      {!off && (
+        <div ref={list} className="gm-finder gm-main-subs">
+          {children}
+          <button type="button" className="gm-chip gm-chip-more" onClick={() => place(true)} />
+        </div>
+      )}
     </div>
   );
 };

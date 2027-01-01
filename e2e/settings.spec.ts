@@ -49,13 +49,13 @@ test.describe("covers on", () => {
 
   test("A new sub-group gets a cover, a custom one stays", async ({ page, stash }) => {
     await open(page, stash, "Pets");
-    let d = await menu(page, "Actions", "New sub-group");
+    let d = await menu(page, "Group Actions", "New sub-group");
     await field(d, "Name").fill("Birds");
     await finish(page, d, "Create");
     await stash.load();
     expect(stash.group("Pets/Birds")).toMatchObject({ hasCover: true });
 
-    d = await menu(page, "Actions", "Edit sub-group");
+    d = await menu(page, "Sub-group Actions", "Edit sub-group");
     await d.getByLabel("Custom cover image").check();
     const chooser = page.waitForEvent("filechooser");
     await d.getByRole("button", { name: "Upload image" }).click();

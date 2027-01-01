@@ -4,7 +4,7 @@ import { button, choose, expect, expectToast, finish, menu, open, pick, test, ti
 test("Move scenes: the ticked scenes are picked already, and more can be added", async ({ page, stash }) => {
   await open(page, stash, "Sports");
   await tick(page, ["Lake Swim", "Hill Climb"]);
-  const d = await menu(page, "Actions", "Move 2 scenes");
+  const d = await menu(page, "Scene Actions", "Move 2 scenes");
   const pills = d.locator(".gm-here-pills .gm-pill");
   await expect(pills).toHaveText([/Hill Climb/, /Lake Swim/]);
   await d.getByRole("button", { name: /^Remove Hill Climb/ }).click();
@@ -23,16 +23,16 @@ test("Move scenes: the ticked scenes are picked already, and more can be added",
   expect(stash.groupsOf("Hill Climb")).toEqual(["Sports/Cycling"]);
 });
 
-test("Actions shows how many scenes are ticked", async ({ page, stash }) => {
+test("Scene Actions shows how many scenes are ticked", async ({ page, stash }) => {
   await open(page, stash, "Sports");
   await tick(page, ["Lake Swim", "Hill Climb"]);
-  await expect(page.getByRole("button", { name: "Actions (2)", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Scene Actions (2)", exact: true })).toBeVisible();
 });
 
 test("Mark for moving: at once, without a window", async ({ page, stash }) => {
   await open(page, stash, "Sports");
   await tick(page, ["Trail Race", "Lake Swim"]);
-  await choose(page, "Actions", "Mark 2 scenes for moving");
+  await choose(page, "Scene Actions", "Mark 2 scenes for moving");
   await expectToast(page, "2 scenes marked for moving");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.locator(".scene-card input:checked")).toHaveCount(0);
@@ -42,7 +42,7 @@ test("Mark for moving: at once, without a window", async ({ page, stash }) => {
 test("Mass-edit scenes: only the ticked ones", async ({ page, stash }) => {
   await open(page, stash, "Travel/Beach");
   await tick(page, ["Beach Day"]);
-  const d = await menu(page, "Actions", "Mass-edit 1 scene");
+  const d = await menu(page, "Scene Actions", "Mass-edit 1 scene");
   await expect(d.locator("tbody tr")).toHaveCount(1);
   await d.locator("tbody input").fill("A day at the beach");
   await finish(page, d, "Save");
@@ -54,7 +54,7 @@ test("Mass-edit scenes: only the ticked ones", async ({ page, stash }) => {
 test("Mass-edit scenes in a main group: only the ticked ones, from its sub-groups", async ({ page, stash }) => {
   await open(page, stash, "Sports");
   await tick(page, ["Lake Swim", "Hill Climb"]);
-  const d = await menu(page, "Actions", "Mass-edit 2 scenes");
+  const d = await menu(page, "Scene Actions", "Mass-edit 2 scenes");
   await expect(d.locator("tbody tr")).toHaveCount(2);
   await d.locator("tbody tr", { hasText: "Lake Swim" }).locator("input").fill("Morning swim");
   await finish(page, d, "Save");
@@ -66,7 +66,7 @@ test("Mass-edit scenes in a main group: only the ticked ones, from its sub-group
 test("Review scenes: only the ticked ones, with a message at the end", async ({ page, stash }) => {
   await open(page, stash, "Sports");
   await tick(page, ["Lake Swim", "Hill Climb"]);
-  const d = await menu(page, "Actions", "Review 2 scenes");
+  const d = await menu(page, "Scene Actions", "Review 2 scenes");
   await expect(d.locator(".gm-queue-status")).toHaveText("1 of 2");
   await d.locator(".gm-scene-side input").first().fill("Reviewed");
   await button(d, "Save and next").click();

@@ -76,6 +76,11 @@ patch.after("SceneCard.Details", (...args: Args) => {
   );
 });
 
+// No button with the scene's groups on the plugin's page: the sub-groups are under the title
+patch.before("SceneCard.Popovers", (props: { scene: { groups?: unknown[] } }) => [
+  window.location.pathname.includes(PAGE) ? { ...props, scene: { ...props.scene, groups: [] } } : props,
+]);
+
 // Stash's scene list on the plugin's page: which scenes are ticked
 patch.after("FilteredSceneList", (...args: Args) => {
   const props = args[0] as { view?: string };

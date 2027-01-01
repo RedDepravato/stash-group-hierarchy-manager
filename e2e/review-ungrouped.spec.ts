@@ -44,7 +44,7 @@ test("Review ungrouped scenes: save and next, skip, delete, stop", async ({ page
 
 test("Skip and Delete questions: Enter is the button in the question, and never saves", async ({ page, stash }) => {
   await open(page, stash, "Pets");
-  const d = await menu(page, "Actions", "Review scenes in group and its sub-groups");
+  const d = await menu(page, "Scene Actions", "Review scenes in group and its sub-groups");
   const status = d.locator(".gm-queue-status");
   await chip(d, "Home", "DIY").click();
   await button(d, "Skip").click();
@@ -65,7 +65,7 @@ test("Skip and Delete questions: Enter is the button in the question, and never 
 
 test("Enter in Title is Save and next, and Stop says how many scenes were saved", async ({ page, stash }) => {
   await open(page, stash, "Pets");
-  const d = await menu(page, "Actions", "Review scenes in group and its sub-groups");
+  const d = await menu(page, "Scene Actions", "Review scenes in group and its sub-groups");
   await field(d, "Title").fill("Reviewed");
   await field(d, "Title").press("Enter");
   await expect(d.locator(".gm-queue-status")).toHaveText("2 of 3 (1 saved)");
